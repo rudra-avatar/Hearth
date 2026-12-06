@@ -47,13 +47,20 @@ function stringsFor (id: string): Record<string, string> | null | undefined {
 }
 
 let applied = 'en';
+/** p52k-3 (TheoGal, #64): the page's `lang` follows the language in use, so the web view picks fitting glyphs and hyphenation. */
+function markLang (id: string): void {
+	try {
+		const k = id === 'pack' ? readKept() : null;
+		document.documentElement.setAttribute('lang', id === 'pack' ? (k && k.code ? k.code : 'en') : id);
+	} catch (e) { /* the attribute stays as it was */ }
+}
 /** Start-up (i18n/boot.ts, before any screen module reads a text): switch to the language that was last in use. */
 export function applyKeptAtStart (): void {
 	let id = 'en';
 	try { id = localStorage.getItem(ACTIVE_KEY) || 'en'; } catch (e) { /* English */ }
 	if (id === 'en') return;
 	const s = stringsFor(id);
-	if (s) { setStrings(s); applied = id; }
+	if (s) { setStrings(s); applied = id; markLang(id); }
 }
 /** Makes the language named by the setting (`en`, `pack` or a bundled code) the one in use. Cheap when nothing changes; called while App renders. */
 export function applyLanguage (id: string): void {
@@ -62,6 +69,7 @@ export function applyLanguage (id: string): void {
 	if (s === undefined) return;                      // not loaded yet (bundled copy is fetched by App) or no kept file
 	setStrings(s);
 	applied = id;
+	markLang(id);
 	try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) { /* the choice still holds for this run */ }
 }
 /** After a bundled copy was refreshed: the next `applyLanguage` applies it again. */
@@ -74,6 +82,7 @@ export function removePack (): void {
 	try { localStorage.removeItem(PACK_KEY); localStorage.removeItem(ACTIVE_KEY); } catch (e) { /* nothing */ }
 	setStrings(null);
 	applied = 'en';
+	markLang('en');
 }
 
 /** T4: loads `languages/<code>.js` from the app folder (works on every webOS, also without root) and keeps its texts. Resolves true when they are stored. */

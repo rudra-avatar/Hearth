@@ -1,7 +1,7 @@
 // p23b: how the home rows look, in one place: the real Home screen and the Settings home preview (components/HomePreview.tsx) both
 // build their row sizes, CSS variables and class names here, so the preview can never drift from the real screen.
 import {labelColorValue} from './clockcolor';
-import {fontFamily, type ClockFont} from './clockfont';
+import {fontFamily, nearestWeight, type ClockFont} from './clockfont';
 import {varScope} from './cssvars';
 import {FONT, LAYOUT} from '../theme/tokens';
 import type {Appearance} from '../screens/Home';
@@ -24,7 +24,7 @@ export function rowsScope (a: Appearance) {
 		'--layout-tile-radius': `${Math.round(LAYOUT.tileRadius * scale)}px`,
 		'--font-tile-label': `${Math.min(30, Math.max(13, Math.round(FONT.tileLabel * scale * a.labelSize / 100)))}px`,
 		'--label-font': a.labelFont === 'default' ? undefined : fontFamily(a.labelFont as ClockFont),
-		'--label-weight': a.labelWeight === 400 ? undefined : String(a.labelWeight)
+		'--label-weight': nearestWeight(a.labelFont, a.labelWeight) === 400 ? undefined : String(nearestWeight(a.labelFont, a.labelWeight))
 	});
 }
 
@@ -42,7 +42,7 @@ export interface RowsState {
 
 /** The class list of the `.rows` box. `scopeClass` is the class `rowsScope` returned (legacy bundle), or ''. */
 export function rowsClasses (a: Appearance, s: RowsState, scopeClass: string): string {
-	return [scopeClass, 'rows', !a.showLabels && 'rows--no-labels', s.multi && 'rows--multi', s.favN > 0 && 'rows--fav', s.favN > 0 && s.open && 'rows--fav-open', s.favN > 0 && !s.open && s.shut && 'rows--fav-shut', a.iconOpacity < 100 && 'rows--dim', s.quiet && 'rows--quiet', labelColorValue(a.labelColor) && 'rows--label-color', a.labelFont !== 'default' && 'rows--label-font', a.labelWeight !== 400 && 'rows--label-weight', a.tileShape !== 'rounded' && `rows--shape-${a.tileShape}`].filter(Boolean).join(' ');
+	return [scopeClass, 'rows', !a.showLabels && 'rows--no-labels', s.multi && 'rows--multi', s.favN > 0 && 'rows--fav', s.favN > 0 && s.open && 'rows--fav-open', s.favN > 0 && !s.open && s.shut && 'rows--fav-shut', a.iconOpacity < 100 && 'rows--dim', s.quiet && 'rows--quiet', labelColorValue(a.labelColor) && 'rows--label-color', a.labelFont !== 'default' && 'rows--label-font', nearestWeight(a.labelFont, a.labelWeight) !== 400 && 'rows--label-weight', a.tileShape !== 'rounded' && `rows--shape-${a.tileShape}`].filter(Boolean).join(' ');
 }
 
 /** Inline position of the `.rows` box: side margins (the favourites row has its own), bottom margin, then the scope's variables. */

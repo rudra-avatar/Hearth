@@ -15,10 +15,14 @@ import {applyWholeTheme, mismatchText, removeThemeParts, themeMismatch} from './
 import {activeSlug, savedIndex} from './lib/themelist';
 import {isThemeFont} from './lib/clockfont';
 import {Picker, type WallpaperChoice} from './screens/Picker';
+import {PhoneUpload} from './screens/PhoneUpload';
+import {buildLook} from './lib/phonelook';
 import {CityPicker} from './screens/CityPicker';
 import {Recents} from './screens/Recents';
 import {lazyTab} from './lib/lazytab';
 import {SourceEditor} from './screens/SourceEditor';
+import {LinkForm} from './screens/LinkForm';
+import {isLinkId, linkApp, linkLaunch, removeLink} from './lib/links';
 import {iconFromFile} from './lib/customicon';
 import {log, logLines, allLogLines} from './lib/log';
 import {noteLife, previousLife} from './lib/lifemark';
@@ -28,19 +32,26 @@ import {HEARTH_VERSION} from './config/version';
 import {autoIcon, setEdit, type SourceEdit} from './lib/sourceicons';
 import {Toast, type ToastMessage} from './components/Toast';
 import {PhotoShow, Wallpaper} from './components/Wallpaper';
+import {VideoWallpaper} from './components/VideoWallpaper';
+import {applyVideoBlack, videoBlackOn} from './lib/videowall';
+import {INTERNAL_ROOT, listRoots, loadVideoFrameUrl, releasePicture} from './lib/wallpaper';
+import {THEME_FOLDER} from './lib/themecmd';
 import type {TileModel} from './components/Tile';
 import {forgetTv, pairWithTv} from './lib/ssap';
 import {NOROOT_MOCK} from './config/features';
-import {cacheApps, cachedApps, listApps, probeRoot, type AppEntry} from './lib/apps';
+import {cacheApps, cachedApps, clearIconCache, listApps, probeRoot, type AppEntry} from './lib/apps';
+import {checkUpdates} from './lib/updates';
+import {compareVersions, newerThan} from './lib/updatecore';
+import {NOTICE_DELAY_MS, noticeDue, readNoticeState, saveNoticeState} from './lib/updatenotice';
 import {failureText, lastFailure, lastFailureDetail, rootState, whySuffix} from './lib/failure';
 import {keepKnownIcons, sameApps} from './lib/appcache';
 import type {TimeFormat} from './lib/clock';
-import {listInputs, MOCK_INPUTS, readCecDevices, withDeviceNames, type CecDevice, type InputSource} from './lib/inputs';
+import {cacheInputs, cachedInputs, describeInputs, listInputs, MOCK_INPUTS, readCecDevices, sameInputs, withDeviceNames, type CecDevice, type InputSource} from './lib/inputs';
 import {launchApp, launchLgHome, launchSystemSettings} from './lib/launch';
 import {lgHomeLearnRequested, openLgHomeByKey} from './lib/lghome';
-import {exportThemeBase} from './lib/themeexport';
+import {customFilesOf, exportThemeBase} from './lib/themeexport';
 import {isWebOS} from './lib/luna';
-import {listening, resumeListening} from './lib/keydetect';
+import {listenOwner, listening, resumeListening} from './lib/keydetect';
 import {hearthCodes, keyLabel, readRecord, type AutoResult} from './lib/homekeycore';
 import {retirePointerBlock} from './lib/pointergone';
 import {setEngineAtBoot} from './lib/homeengine';
@@ -53,13 +64,15 @@ import {clearPowerOnApp, powerOnMessage, readPowerOn, restartTv, setPowerOnApp} 
 import {needsRestart, powerOnName} from './lib/poweroncmd';
 import {applyPreload} from './lib/preload';
 import {applyKeepReady, readKeepList, readKeepStatus} from './lib/keepready';
+import {applyPassiveHome} from './lib/passivehome';
+import {passiveMessage} from './lib/passivehomecmd';
 import {cleanupDone, cleanupOldBlock} from './lib/noupdate';
 import {KEEP_WARNING, keepMessage, keepProblemText, statusMatches} from './lib/keepreadycmd';
 import {askKeepAlive, askedRecently} from './lib/keepalive';
 import {hidePointerOnForeground, startPointerGuard} from './lib/pointer';
 import {startLogFile, writeReport, previousRunLines} from './lib/logfile';
 import {readStats, type SystemStats, getLogo, setLogo, closeLgHome} from './lib/system';
-import {readInputHookInUse} from './lib/hookguard';
+import {readAnyHookMapping, readInputHookInUse} from './lib/hookguard';
 import {getHookStatus, hookMessage, installHomeHook, launchParams, logLine, markAliveSoon, reapplyHomeHook, removeHomeHook, stockHome} from './lib/homehook';
 import {SAVER_PHOTOS, SAVER_VIDEO} from './lib/saverconfig';
 import {installSaver, reapplySaver, removeSaver, saverMessage, saverSettings, showSaver} from './lib/screensaver';
@@ -70,9 +83,10 @@ import {applyLanguage, removePack, bundledReady, loadBundled, reapply} from './i
 import {loadPackFile} from './lib/langpack';
 import {PACK_ID, isBundledLanguage} from './lib/languages';
 import {applyPref, disabledReason, essentialIds, findPref, homeReplacementOn, GROUP_PREFIX, optionsFor, resetLook, type Press, type PrefTab, type SystemInfo} from './lib/prefs';
+import {exportSettings, importSettings, SETTINGS_FILE} from './lib/settingsexport';
 import {storeReport} from './lib/storeguard';
 import {setProbeContext} from './lib/probecontext';
-import {loadConfig, saveConfig, saveConfigVerified, setSaveFailHandler, isMonoStyle, effectiveIconStyle, hasLightTile, toggleId, DEFAULT_WALLPAPER, withBackedUpLook, dropPrefsBackup, type UserConfig} from './lib/storage';
+import {loadConfig, saveConfig, saveConfigSoon, saveConfigVerified, setSaveFailHandler, isMonoStyle, effectiveIconStyle, hasLightTile, toggleId, DEFAULT_WALLPAPER, withBackedUpLook, dropPrefsBackup, type UserConfig} from './lib/storage';
 import {readLastOpened, writeLastOpened} from './lib/homefocus';
 import {checkColdBoot, markOpened, openedThisPage} from './lib/coldstart';
 import {applyTheme, THEMES} from './theme/tokens';
@@ -87,6 +101,7 @@ import {AppMenu} from './components/AppMenu';
 import {extendOrder, hiddenAfterUpgrade, toggleHidden, visibleApps} from './lib/apporder';
 import {buildTargets, type RemapTarget} from './lib/maptargets';
 import {keyFilterRetired, retireKeyFilter} from './lib/remapgone';
+import {markOpenedAgain, readClosed, writeClosed} from './lib/recentsown';
 import {noteRecent, noteUsage, orderByUsage, readRecent, readUsage, writeRecent, writeUsage} from './lib/recency';
 import {addTvInput, removeTvInput, TV_INPUT_LOG} from './lib/tvinput';
 import {guardAtStart, noteGuardChange, readBootTrace} from './lib/bootguard';
@@ -101,12 +116,12 @@ import {fetchWeather} from './lib/weathernet';
 import {FRESH_MS, isFresh, readWeatherCache, usableCached, weatherView, writeWeatherCache, type City, type WeatherData} from './lib/weather';
 import {CONNECT_APPS_NOTE} from './config/connectapps';
 
-type Screen = 'home' | 'settings' | 'picker' | 'saverpicker' | 'cities' | 'source' | 'iconpicker' | 'homekey' | 'preload' | 'poweron' | 'extrakeys' | 'themes' | 'languages' | 'updates' | 'essedit';
+type Screen = 'home' | 'settings' | 'picker' | 'saverpicker' | 'cities' | 'source' | 'iconpicker' | 'homekey' | 'preload' | 'poweron' | 'extrakeys' | 'themes' | 'languages' | 'updates' | 'essedit' | 'links' | 'videopicker' | 'phoneupload';
 
-const TAB = {apps: 'apps', sources: 'sources', appsSources: 'appsources', essentials: 'essentials', look: 'look', clock: 'clock', wallpaper: 'wallpaper', saver: 'saver', system: 'system', debug: 'debug', tests: 'tests'} as const;
+const TAB = {apps: 'apps', sources: 'sources', links: 'links', appsSources: 'appsources', essentials: 'essentials', look: 'look', clock: 'clock', wallpaper: 'wallpaper', saver: 'saver', system: 'system', debug: 'debug', tests: 'tests'} as const;
 const HOME_KEY_MS = 1000;               // p33e: a Home key seen this long before a relaunch makes it a Home press
 const DOUBLE_HOME_MIN_MS = 150;        // p33e: two relaunches between these two gaps = Home pressed twice (fallback)
-const DOUBLE_HOME_MS = 800;
+const DOUBLE_HOME_MS = 2000;           // p11 (user 2026-11-14): two Home presses up to 2 s apart leave Settings (was 800 ms)
 const HIDDEN_GRACE_MS = 3000;           // p24: hidden for less than this does not close Settings or the other screens
 const MISC = {lgHome: 'lg-home', settings: 'settings', system: 'system-settings'} as const;
 
@@ -119,7 +134,7 @@ const MISC_TILES: TileModel[] = [
 
 export function App () {
 	// W2: Hearth was left while listening for buttons (the user pressed Home) and starts again within the window: back to the button screen, which finishes the mapping and shows its pop-up
-	const [screen, setScreen] = useState<Screen>(() => (listening(resumeListening()) ? 'homekey' : 'home'));
+	const [screen, setScreen] = useState<Screen>(() => (listening(resumeListening()) ? (listenOwner() === 'extrakeys' ? 'extrakeys' : 'homekey') : 'home'));
 	const settingsOpen = screen !== 'home';   // Settings stays open under its sub-screens (editor, pickers)
 	const [config, setConfig] = useState<UserConfig>(loadConfig);
 	applyLanguage(config.language);       // T2b: the texts follow the saved language (cheap when nothing changed; a loaded pack was already applied at start-up)
@@ -149,7 +164,7 @@ export function App () {
 	const [notice, setNotice] = useState<{title: string; text: string; buttons: NoticeButton[]; onBack?: () => void} | null>(null);       // a pop-up (warning or question)
 	const [hidePractice, setHidePractice] = useState(false);     // R10: the person is trying the Hold OK way before the Settings tile is hidden
 	const [tileBack, setTileBack] = useState(false);               // R10: Down x5 showed the hidden Settings tile again, until the next start
-	const [menu, setMenu] = useState<{key: string; title: string; app: AppEntry | null; direct?: boolean} | null>(null);   // the tile whose Move / Hide / Uninstall menu is open
+	const [menu, setMenu] = useState<{key: string; title: string; app: AppEntry | null; direct?: boolean; link?: boolean} | null>(null);   // the tile whose Move / Hide / Uninstall menu is open
 	const [focus, setFocus] = useState<{key: string; seq: number} | undefined>(undefined);               // asks Home to follow a moved tile
 	const [moveMode, setMoveMode] = useState<{picked: string | null} | null>(null);                     // 2.0.3 T2: the home row's move mode (`picked` = the tile held up)
 	const keysRef = useRef<string[]>([]);                                                               // the saved order as it is right now (a second key press before the redraw builds on it)
@@ -165,6 +180,7 @@ export function App () {
 		log(`home: opened tile noted ${key}`);
 		const next = noteRecent(recentRef.current || readRecent(), key);
 		recentRef.current = next;
+		writeClosed(markOpenedAgain(readClosed(), key));          // p52j (#69): opened again = no longer closed in the own recent list
 		writeRecent(next);          // the row itself reorders when Hearth next comes to the front (see orderedTiles)
 		const counts = noteUsage(usageRef.current || readUsage(), key);
 		usageRef.current = counts;
@@ -190,14 +206,19 @@ export function App () {
 		});
 	}, []);
 	const replaceRef = useRef(config.replaceHome || config.samHome);
-	const [allInputs, setInputs] = useState<InputSource[]>([]);
+	const [allInputs, setInputs] = useState<InputSource[]>(() => (isWebOS() ? cachedInputs() : []));      // p12: last known inputs, drawn with the apps at once
 	// the launcher itself may be in the TV's input list (see Options): it is not offered as a source
 	const inputs = useMemo(() => allInputs.filter((i) => i.appId !== APP_ID), [allInputs]);
+	const editsRef = useRef(config.sourceEdits);          // p30: for the log lines of the input list (read inside an effect that runs once)
+	editsRef.current = config.sourceEdits;
+	const cachedAtStart = useRef<InputSource[] | null>(allInputs);          // the list drawn at the first paint (the cache)
 	const tvInput: boolean | null = allInputs.length === 0 ? null : allInputs.some((i) => i.appId === APP_ID);
 	const [weather, setWeather] = useState<WeatherData | null>(() => (WEATHER_ENABLED ? readWeatherCache() : null));
 	const weatherRef = useRef(weather);
 	weatherRef.current = weather;
 	const [toast, setToast] = useState<ToastMessage | null>(null);
+	const [exporting, setExporting] = useState(false);          // p54i: spinner while Export theme runs
+	const [locBusy, setLocBusy] = useState(false);          // p54l: spinner (and no input) while Export location reads the USB drives
 	const toastTimer = useRef(0);
 	const closedAt = useRef(0);
 	const [systemInfo, setSystemInfo] = useState<SystemInfo>({homeHook: null});
@@ -250,7 +271,24 @@ export function App () {
 		const a = config.fadeStrength / 100;
 		setRootVars({'--fade-display': a > 0 ? 'block' : 'none', '--fade-height': `${config.fadeHeight}%`, '--fade-a': String(a), '--fade-b': (a * 0.55).toFixed(3), '--fade-c': (a * 0.2).toFixed(3)});
 	}, [config.fadeStrength, config.fadeHeight]);
-	useEffect(() => { applyTheme(config.theme); applyBackground(config.background, THEMES[config.theme], config.wallpaper.mode === 'gradient'); }, [config.theme, config.background, config.wallpaper.mode]);
+	useEffect(() => { applyVideoBlack(videoBlackOn(config.videoWall, config.videoWallPath)); }, [config.videoWall, config.videoWallPath]);          // p41
+	const [videoStill, setVideoStill] = useState<{path: string; url: string} | null>(null);
+	useEffect(() => {          // p46: while a video wallpaper is on, the Settings preview shows one still frame of that video (gst, one call, kept in memory only); made when Settings opens, not at start-up
+		const path = config.videoWall && config.videoWallPath ? config.videoWallPath : '';
+		if (!path) { setVideoStill((was) => { if (was) releasePicture(was.url); return null; }); return undefined; }
+		if (screen !== 'settings' || (videoStill && videoStill.path === path)) return undefined;
+		let cancelled = false;
+		loadVideoFrameUrl(path, () => cancelled).then(
+			(url) => { if (cancelled) { releasePicture(url); return; } setVideoStill((was) => { if (was) releasePicture(was.url); return {path, url}; }); },
+			() => undefined
+		);
+		return () => { cancelled = true; };
+	}, [screen, config.videoWall, config.videoWallPath]);
+	const videoOn = !!(config.videoWall && config.videoWallPath);
+	const videoStillUrl = videoOn && videoStill && videoStill.path === config.videoWallPath ? videoStill.url : undefined;
+	useEffect(() => { applyTheme(config.theme); applyBackground(config.background, THEMES[config.theme], config.wallpaper.mode === 'gradient', config.wallpaperOpacity); }, [config.theme, config.background, config.wallpaper.mode, config.wallpaperOpacity]);
+	// p54e: Wallpaper: opacity also dims a video wallpaper (black layer of the missing share; the video plane itself cannot fade)
+	useEffect(() => { const share = ((100 - config.wallpaperOpacity) / 100).toFixed(2); setRootVars({'--video-dim': config.wallpaperOpacity < 100 ? `rgba(0,0,0,${share})` : 'transparent'}); }, [config.wallpaperOpacity]);
 	// P77 Icon colour: overrides the shape colours of the mono styles after the theme's own; Follow theme re-applies the theme (once, only after an override).
 	const inkOverridden = useRef(false);
 	useEffect(() => {
@@ -381,6 +419,27 @@ export function App () {
 		}, 1500);
 		return () => window.clearTimeout(timer);
 	}, [config.keepReady, config.keepRelaunch]);
+	// 2.2.1 p35 Home key reader (experimental, one switch). A change in Settings is applied 1.5 s after the last press; a failure puts the switch back to Off and shows the reason.
+	const passiveSeen = useRef(config.passiveHome);
+	useEffect(() => {
+		if (config.passiveHome === passiveSeen.current || !isWebOS()) return undefined;
+		const on = config.passiveHome;
+		passiveSeen.current = on;
+		const timer = window.setTimeout(() => {
+			applyPassiveHome(on).then((why) => {
+				if (why && on) {
+					passiveSeen.current = false;
+					setConfig((c) => { const next = {...c, passiveHome: false}; saveConfig(next); return next; });
+					log(`passive Home reader: failed, switched off: ${why}`);
+					applyPassiveHome(false);
+					showToast(tt('app.passiveHomeIs', {why}), 'error');
+					return;
+				}
+				showToast(passiveMessage(on, !why, why), why ? 'error' : 'info');
+			});
+		}, 1500);
+		return () => window.clearTimeout(timer);
+	}, [config.passiveHome]);
 	// At every start with the switch on: ask the TV to keep this page alive (a page the TV started itself has no keepAlive), and
 	// read what the TV script did (a failure switches the setting off, a script that is still working is left alone, a TV
 	// that lost the setting gets it again).
@@ -519,7 +578,7 @@ export function App () {
 	// not a black screen. The state is also re-read every second as a safety net.
 	replaceRef.current = config.replaceHome || config.samHome;
 	// X1: Home pressed while the key mapper listens: it stays open (and keeps reading the key log) when Hearth comes back; every other screen goes home
-	const keepKeyMapper = (s: Screen): Screen => (s === 'homekey' && listening(resumeListening()) ? s : 'home');
+	const keepKeyMapper = (s: Screen): Screen => ((s === 'homekey' || s === 'extrakeys') && listening(resumeListening()) && (listenOwner() === 'extrakeys') === (s === 'extrakeys') ? s : 'home');
 	useEffect(() => {
 		let hiddenTimer = 0;
 		const leaveScreens = (why: string) => {
@@ -571,7 +630,7 @@ export function App () {
 			// p24: a relaunch while Hearth is in front and a screen (Settings, a picker) is open does not close it: the TV, the helper or an update send
 			// such relaunches by themselves, nothing tells them from a Home press, and they threw the person out of Settings (Back still leaves it)
 			// p33e (user 2026-11-11): Home leaves an open screen when it is a real Home press. A: a Home key (773/774/125) reached the page within 1 s
-			// before the relaunch; C (fallback, when the key never reaches the page): two relaunches 150-800 ms apart = Home pressed twice.
+			// before the relaunch; C (fallback, when the key never reaches the page): two relaunches 150-2000 ms apart = Home pressed twice.
 			const nowT = Date.now();
 			const homeKey = nowT - homeKeyAt.current < HOME_KEY_MS;
 			const twice = lastRelaunchAt.current > 0 && nowT - lastRelaunchAt.current >= DOUBLE_HOME_MIN_MS && nowT - lastRelaunchAt.current <= DOUBLE_HOME_MS;
@@ -582,7 +641,12 @@ export function App () {
 			else { setScreen(keepKeyMapper); setMenu(null); setRecents(false); setWakes((n) => n + 1); }
 			// p22b: Hearth was in front already, so nobody came back: the highlight stays where the person put it (the TV, the helper or an update
 			// send such relaunches in bursts, and each one used to put the highlight back on the first app while the person was browsing)
-			if (inFront && screenRef.current === 'home') log('home: relaunch while in front, highlight kept');
+			// p11 (user 2026-11-13): a real Home press with Hearth in front puts the highlight back as *When Home is pressed* says.
+			// 2.2.1 audit (user 2026-12-06): ONLY a Home key the page saw restarts the highlight. The old "pressed twice" guess (two relaunches
+			// 150-2000 ms apart) also fired on relaunch bursts from the TV, the helper or an update and threw the highlight back to the start
+			// while the person was browsing (sim-browser S1/S2). `twice` still decides leaving a screen above (p33e), never the highlight.
+			if (inFront && homeKey) { setHomeResets((n) => n + 1); log('home: Home key seen in front, highlight restarted'); }
+			else if (inFront && screenRef.current === 'home') log(`home: relaunch while in front, highlight kept${twice ? ' (two relaunches close together, no Home key seen)' : ''}`);
 			// a burst of presses makes one note and one touch set per 2.5 s
 			const now = Date.now();
 			if (now - lastRelaunchNote < 2500) return;
@@ -595,6 +659,7 @@ export function App () {
 		return () => { document.removeEventListener('visibilitychange', onVisibility); document.removeEventListener('webOSRelaunch', onRelaunch); window.removeEventListener('keydown', onHomeKey, true); window.clearInterval(poll); };
 	}, []);
 
+	const recentKnown = useMemo(() => apps.map((a) => ({id: a.id, title: a.title})), [apps]);          // p52j (#69)
 	const recentIcons = useMemo(() => { const m: Record<string, string | undefined> = {}; apps.forEach((a) => { m[a.id] = a.iconUrl; }); return m; }, [apps]);
 
 	// The bundled-photo slideshow is drawn (and timed) by PhotoShow; it pauses while the launcher is in the background.
@@ -610,6 +675,8 @@ export function App () {
 		let stopped = false;
 		let retry = 0;
 		let cecTimer = 0;
+		let lastInputsLine = '';
+		if (cachedAtStart.current) { log(`inputs: cache ${describeInputs(cachedAtStart.current, editsRef.current)}`); cachedAtStart.current = null; }          // p30: once, at the first read
 		let cecSeen: CecDevice[] = [];   // device names read earlier, so a refresh does not blink them away
 		const DELAYS = [2500, 6000, 15000, 30000];   // the TV's input service can answer late right after a boot: ask again quietly
 		const refresh = () => {
@@ -622,12 +689,16 @@ export function App () {
 			};
 			listInputs().then((list) => {
 				if (stopped) return;
-				setInputs(cecNames ? withDeviceNames(list, cecSeen) : list);
+				const next = cecNames ? withDeviceNames(list, cecSeen) : list;
+				const shownNow = describeInputs(next, editsRef.current);          // p30 (#11): logged when it differs from the last line, to catch an input list that does not match the saved icons
+				if (shownNow !== lastInputsLine) { lastInputsLine = shownNow; log(`inputs: read ${shownNow}${document.hidden ? ' (hidden)' : ''}`); }
+				if (list.length) cacheInputs(next);
+				setInputs((prev) => (list.length === 0 && prev.length > 0) || sameInputs(prev, next) ? prev : next);          // p12: an empty or unchanged read leaves the row as drawn
 				if (list.length === 0) again('empty list'); else retry = 0;
 				// P62: device names need one root command; it waits for the late start-up tier, is read only when something is plugged in, and is not repeated on a timer
 				if (cecNames && list.some((i) => i.connected && i.id.indexOf('HDMI') === 0)) {
 					window.clearTimeout(cecTimer);
-					cecTimer = window.setTimeout(() => { readCecDevices().then((cec) => { if (stopped || !cec.length) return; cecSeen = cec; setInputs(withDeviceNames(list, cec)); }); }, startDelay(TIER3_MS, 1500));
+					cecTimer = window.setTimeout(() => { readCecDevices().then((cec) => { if (stopped || !cec.length) return; cecSeen = cec; const named = withDeviceNames(list, cec); cacheInputs(named); setInputs((prev) => (sameInputs(prev, named) ? prev : named)); }); }, startDelay(TIER3_MS, 1500));
 				}
 			}, (e) => { again(`read failed: ${e && e.message ? e.message : e}`); });
 		};
@@ -665,9 +736,9 @@ export function App () {
 					log(`settings: root check answered +${since()} ms`);
 					if (!live) return undefined;
 					if (root === 'no') { setSystemInfo({homeApp: null, homeHook: null, logo: null, powerOn: null, root, rootDetail}); return undefined; }
-					return Promise.all([getHookStatus(), getLogo(), readPowerOn(), readHomeApp(), readInputHookInUse(), root === 'yes' ? readHomebrewVersion() : Promise.resolve(undefined), getSamStatus()]).then(([homeHook, logo, powerOn, homeApp, inputHook, homebrew, samHome]) => {
+					return Promise.all([getHookStatus(), getLogo(), readPowerOn(), readHomeApp(), readInputHookInUse(), readAnyHookMapping(), root === 'yes' ? readHomebrewVersion() : Promise.resolve(undefined), getSamStatus()]).then(([homeHook, logo, powerOn, homeApp, inputHook, hookMapped, homebrew, samHome]) => {
 						if (!live) return;
-						setSystemInfo((previous) => ({homeApp, homeHook, samHome, logo, powerOn, root, rootDetail, inputHook, keepList: previous.keepList, samBusy: previous.samBusy}));
+						setSystemInfo((previous) => ({homeApp, homeHook, samHome, logo, powerOn, root, rootDetail, inputHook, hookMapped, keepList: previous.keepList, samBusy: previous.samBusy}));
 						readKeepList().then((keepList) => { if (live && keepList !== null) setSystemInfo((previous) => ({...previous, keepList})); });     // K2: apart, so the other rows never wait for it
 						if (homebrew) setVersions((p) => ({...p, homebrew}));
 						log(`settings: status reads done +${since()} ms`);
@@ -889,7 +960,8 @@ export function App () {
 		if (outcome.iconsFailed) notes.push(`${outcome.iconsFailed} icons could not be read or kept.`);
 		setNotice({title: diff || outcome.iconsFailed ? tt('app.withDifferences', {title}) : title, text: notes.join(' '), buttons: [{label: tt('app.ok'), tone: 'light', run: () => setNotice(null)}], onBack: () => setNotice(null)});
 	};
-	const updateConfig = (next: UserConfig) => { setConfig(next); saveConfig(next); };
+	// p2a: Settings presses (holding an arrow steps a value many times a second) are saved once the presses stop (storage.ts saveConfigSoon)
+	const updateConfig = (next: UserConfig) => { setConfig(next); saveConfigSoon(next); };
 	// I2: for callbacks that run later (after an await): applies the change to the CURRENT settings, never to the copy from click time
 	const patchConfig = (patch: Partial<UserConfig> | ((c: UserConfig) => Partial<UserConfig>)) => setConfig((c) => { const next = {...c, ...(typeof patch === 'function' ? patch(c) : patch)}; saveConfig(next); return next; });
 
@@ -943,9 +1015,11 @@ export function App () {
 	const onRemoteModel = (m: UserConfig['remoteModel']) => setConfig((c) => { const next = {...c, remoteModel: m}; saveConfig(next); return next; });
 
 	// ----- derived lists -----
+	// the TV's apps plus the user's web shortcuts (p3): a shortcut is an app of the row (order, hide, favourites, edit all apply)
+	const appsAll = useMemo(() => (config.links.length ? apps.concat(config.links.map(linkApp)) : apps), [apps, config.links]);
 	const shownApps = useMemo(
-		() => visibleApps(apps, config.appIds, config.hiddenIds),
-		[apps, config.appIds, config.hiddenIds]
+		() => visibleApps(appsAll, config.appIds, config.hiddenIds),
+		[appsAll, config.appIds, config.hiddenIds]
 	);
 	const shownInputs = useMemo(() => pickInOrder(inputs, config.sourceIds, (s) => s.appId), [inputs, config.sourceIds]);
 
@@ -1008,6 +1082,7 @@ export function App () {
 
 	// which group is open on each option tab (none stored: the first one; '': all closed)
 	const [openGroups, setOpenGroups] = useState<Record<string, string>>({});
+	const [extraRev, setExtraRev] = useState(0);          // p54d-3: bumped when Map additional keys closes, so the Settings row shows the new count
 	const noRoot = rootState() === 'no';                       // the Screen saver tab is for rooted TVs only
 	const groupsOf = (tab: PrefTab, info?: SystemInfo) => optionsFor(tab, config, info, openGroups[tab] || '');
 	// ----- When the TV turns on, open... (P55b; from PR #25 by Obednal97, adapted) -----
@@ -1065,15 +1140,20 @@ export function App () {
 		restartTv().then((started) => { if (!started) showToast(tt('app.theTvDidNot', {why: whySuffix()}), 'error'); });
 	}, [showToast]);
 
+	const [linkEdit, setLinkEdit] = useState('');          // p3d: the shortcut the form changes ('' = a new one)
 	const tabs: SettingsTab[] = useMemo(() => [
 		{id: TAB.appsSources, label: tt('app.appsSources'), items: [], shown: [], subs: [
 			lazyTab({id: TAB.apps, label: tt('app.apps'), refresh: true, fav: true, remove: rootState() !== 'no', recent: {on: config.orderByRecent}, items: [], shown: [], edit: true}, {
-				items: () => orderTiles(apps.map((a) => appTile(a, appEditsShown)), (t) => t.key, config.appIds),
-				shown: () => shownApps.map((a) => appTile(a, appEditsShown))
+				items: () => orderTiles(apps.map((a) => appTile(a, appEditsShown)), (t) => t.key, config.appIds),         // p54i: web shortcuts live only in the Web shortcuts tab
+				shown: () => shownApps.filter((a) => !isLinkId(a.id)).map((a) => appTile(a, appEditsShown))
 			}),
 			lazyTab({id: TAB.sources, label: tt('app.sources'), fav: true, recent: {on: config.orderByRecent}, items: [], shown: [], edit: true}, {
 				items: () => inputs.map((i) => inputTile(i, config.sourceEdits, config.inputStatus)),
 				shown: () => shownInputs.map((i) => inputTile(i, config.sourceEdits, config.inputStatus))
+			}),
+			lazyTab({id: TAB.links, label: tt('app.webShortcuts'), links: true, items: [], shown: []}, {
+				items: () => config.links.map((l) => appTile(linkApp(l), appEditsShown)),
+				shown: () => shownApps.filter((a) => isLinkId(a.id)).map((a) => appTile(a, appEditsShown))
 			})
 		]},
 		lazyTab({id: TAB.essentials, label: tt('app.essentials'), items: [], shown: []}, {options: () => groupsOf('essentials', systemInfo)}),
@@ -1084,18 +1164,18 @@ export function App () {
 		lazyTab({id: TAB.system, label: tt('app.system'), items: [], shown: []}, {options: () => groupsOf('system', {...systemInfo, tvInput, powerOnNames})}),
 		...(config.showDebug ? [{id: TAB.debug, label: tt('app.debug'), items: [], shown: [], pages: debugPagesNow}] : []),
 		...(PROBE_ENABLED && config.showDebug ? [{id: TAB.tests, label: tt('app.tests'), items: [], shown: [], options: probeOptions(probe)}] : [])
-	], [apps, inputs, shownApps, shownInputs, config, systemInfo, tvInput, probe, debugPagesNow, openGroups, noRoot, powerOnNames, themeRev, langTick]);    // eslint-disable-line react-hooks/exhaustive-deps
+	], [apps, appsAll, inputs, shownApps, shownInputs, config, systemInfo, tvInput, probe, debugPagesNow, openGroups, noRoot, powerOnNames, themeRev, langTick, extraRev]);    // eslint-disable-line react-hooks/exhaustive-deps
 
 	const editedSource = editKey ? inputs.filter((i) => i.appId === editKey)[0] : undefined;
-	const editedApp = editKey && !editedSource ? apps.filter((a) => a.id === editKey)[0] : undefined;
+	const editedApp = editKey && !editedSource ? appsAll.filter((a) => a.id === editKey)[0] : undefined;
 	const editedKey = editedSource ? editedSource.appId : editedApp ? editedApp.id : '';
 	const storeKey: 'sourceEdits' | 'appEdits' = editedSource ? 'sourceEdits' : 'appEdits';
 	const changeEdit = (patch: SourceEdit) => setConfig((c) => { const next = {...c, [storeKey]: setEdit(c[storeKey], editedKey, patch)}; saveConfig(next); return next; });
 
 	setMonoIcons(isMonoStyle(iconStyle));
 	const appearance: Appearance = useMemo(
-		() => ({iconScale: config.iconScale, iconOpacity: config.iconOpacity, labelColor: config.labelColor, labelFont: config.labelFont, labelSize: config.labelSize, labelWeight: config.labelWeight, scrollSpeed: config.scrollSpeed, iconGap: config.iconGap, tileShape: config.tileShape, iconStyle, quietSec: config.quietSec, quietDimSec: config.quietDimSec, quietDimLevel: config.quietDimLevel, quietPowerOff: config.quietPowerOff, oledShift: config.oledShift, sideMargin: config.sideMargin, bottomMargin: config.bottomMargin, favSideMargin: config.favSideMargin, favBottomMargin: config.favBottomMargin, showLabels: config.showLabels, rows: config.rows, clock: config.clock}),
-		[config.iconScale, config.iconOpacity, config.labelColor, config.labelFont, config.labelSize, config.labelWeight, config.scrollSpeed, config.iconGap, config.tileShape, iconStyle, config.quietSec, config.quietDimSec, config.quietPowerOff, config.quietDimLevel, config.oledShift, config.sideMargin, config.bottomMargin, config.favSideMargin, config.favBottomMargin, config.showLabels, config.rows, config.clock, config.theme]
+		() => ({iconScale: config.iconScale, iconOpacity: config.iconOpacity, labelColor: config.labelColor, labelFont: config.labelFont, labelSize: config.labelSize, labelWeight: config.labelWeight, scrollSpeed: config.scrollSpeed, iconGap: config.iconGap, tileShape: config.tileShape, iconStyle, quietSec: config.quietSec, quietDimSec: config.quietDimSec, quietDimLevel: config.quietDimLevel, quietPowerOff: config.quietPowerOff, oledShift: config.oledShift, sideMargin: config.sideMargin, bottomMargin: config.bottomMargin, favSideMargin: config.favSideMargin, favBottomMargin: config.favBottomMargin, favAlign: config.favAlign || 'center', homeAlign: config.homeAlign || 'center', showLabels: config.showLabels, rows: config.rows, clock: config.clock}),
+		[config.iconScale, config.iconOpacity, config.labelColor, config.labelFont, config.labelSize, config.labelWeight, config.scrollSpeed, config.iconGap, config.tileShape, iconStyle, config.quietSec, config.quietDimSec, config.quietPowerOff, config.quietDimLevel, config.oledShift, config.sideMargin, config.bottomMargin, config.favSideMargin, config.favBottomMargin, config.favAlign, config.homeAlign, config.showLabels, config.rows, config.clock, config.theme]
 	);
 
 	// ----- actions -----
@@ -1115,21 +1195,23 @@ export function App () {
 		// can never mistake this moment for a failure, and its log shows what happened if an app does not open.
 		if (config.replaceHome || config.samHome) markAliveSoon(`launcher: opening ${item.key}`, false);
 		noteOpened(item.key);
-		launchApp(item.key).catch(() => {
+		// a web shortcut opens its address in the LG browser (`target`; test 70)
+		const link = isLinkId(item.key) ? config.links.filter((l) => l.id === item.key)[0] : undefined;
+		(link ? (() => { const l = linkLaunch(link); return launchApp(l.id, l.params); })() : launchApp(item.key)).catch(() => {
 			if (config.replaceHome || config.samHome) logLine(`launcher: the TV refused to open ${item.key}`);
 			showToast(tt('app.couldnTOpen', {label: item.label}), 'error');
 		});
-	}, [showToast, config.replaceHome, config.samHome]);
+	}, [showToast, config.replaceHome, config.samHome, config.links]);
 
 	const onToggle = useCallback((tabId: string, key: string) => {
-		if (tabId === TAB.apps) {
+		if (tabId === TAB.apps || tabId === TAB.links) {
 			// apps are shown unless hidden: OK adds the app to the hide-list, or takes it off
-			const hidden = config.hiddenIds !== null ? config.hiddenIds : hiddenAfterUpgrade(apps, config.appIds);
+			const hidden = config.hiddenIds !== null ? config.hiddenIds : hiddenAfterUpgrade(appsAll, config.appIds);
 			updateConfig({...config, hiddenIds: toggleHidden(hidden, key)});
 		} else {
 			updateConfig({...config, sourceIds: toggleId(config.sourceIds, key)});
 		}
-	}, [config, apps]);
+	}, [config, appsAll]);
 
 	/** OK on a tile while picking favourites (Settings → Apps or Sources → Favourites). */
 	const onFavourite = useCallback((_tabId: string, key: string) => {
@@ -1160,6 +1242,18 @@ export function App () {
 		const blocked = disabledReason(optionId, systemInfo, config);
 		if (blocked) { showToast(blocked, 'error'); return; }
 		if (optionId === 'weatherOn' && !config.weather.city) { showToast(tt('app.chooseACityFirst')); setScreen('cities'); return; }
+		if (optionId === 'passiveHome' && press === 'ok' && !config.passiveHome) {       // 2.2.1 p35: a notice before it is turned on
+			setNotice({
+				title: tt('app.passiveHomeTitle'),
+				text: tt('app.passiveHomeText'),
+				buttons: [
+					{label: tt('app.keepItOff'), tone: 'light', run: () => setNotice(null)},
+					{label: tt('app.passiveHomeTurnOn'), detail: tt('app.passiveHomeTurnOnDetail'), tone: 'danger', run: () => { setNotice(null); updateConfig({...config, passiveHome: true}); }}
+				],
+				onBack: () => setNotice(null)
+			});
+			return;
+		}
 		if (optionId === 'keepReady' && press === 'ok' && !config.keepReady) {       // P73: a warning before it is turned on
 			setNotice({
 				title: tt('app.keepHearthReady'),
@@ -1187,6 +1281,7 @@ export function App () {
 		if (optionId === 'theme' && press === 'ok' && systemInfo.root === 'yes') { setScreen('themes'); return; }       // OK (rooted TVs): load a theme zip; ← → step the built-in themes
 		if (optionId === 'language' && press === 'ok' && systemInfo.root === 'yes') { setScreen('languages'); return; }       // OK (rooted TVs): load a language file; ← → switch
 		if (optionId === 'essentialsEdit') { if (press === 'ok') setScreen('essedit'); return; }       // S3: edit and reorder the Essentials rows
+		if (optionId === 'videoWall' && press === 'ok') { setScreen('videopicker'); return; }       // p15/p54a: OK picks the video file (one row)
 		if (optionId === 'wallpaper' && press === 'ok') { setScreen('picker'); return; }       // OK: pick a picture or folder; ← → step the built-in backgrounds
 		if (pref.kind === 'action') {
 			if (optionId === 'weatherCity') setScreen('cities');
@@ -1196,7 +1291,16 @@ export function App () {
 				else { dropPrefsBackup(); showToast(tt('app.noEarlierSettingsFound'), 'error'); }
 			}
 			else if (optionId === 'languageRemove') { removePack(); updateConfig({...config, language: 'en'}); showToast(tt('app.languageRemoved')); }
-			else if (optionId === 'resetLook') { updateConfig(resetLook(config)); showToast(tt('app.visualSettingsResetTo')); }
+			else if (optionId === 'resetLook') {       // p2 (user 2026-11-13): a pop-up says first that Essentials is emptied and the icon cache cleared
+				setNotice({
+					title: tt('resetlook.title'),
+					text: tt('resetlook.text'),
+					buttons: [
+						{label: tt('app.ok'), tone: 'danger', run: () => { setNotice(null); updateConfig(resetLook(config)); clearIconCache(); showToast(tt('app.visualSettingsResetTo')); }},
+						{label: tt('appmenu.cancel'), tone: 'light', run: () => setNotice(null)}
+					]
+				});
+			}
 			else if (optionId === 'undoAll') {       // U1: takes every Hearth change on the TV back, writes one log, then uninstalls Hearth
 				setNotice({
 					title: tt('undoall.title'),
@@ -1212,11 +1316,47 @@ export function App () {
 					onBack: () => setNotice(null)
 				});
 			}
+			else if (optionId === 'themeExportDir') {          // p54h: where Export theme writes its zip: the TV's themes folder or a USB drive found in /proc/mounts (the same list as the pickers)
+				setLocBusy(true);
+				listRoots().then((roots) => {
+					setLocBusy(false);
+					const usb = roots.filter((r) => r.path !== INTERNAL_ROOT.path);
+					const pick = (dir: string) => { setNotice(null); updateConfig({...config, themeExportDir: dir}); };
+					setNotice({
+						title: tt('themeexport.whereTitle'),
+						text: usb.length ? tt('themeexport.whereText') : tt('themeexport.whereNoUsb'),
+						buttons: [
+							{label: tt('themeexport.tvStorage'), detail: THEME_FOLDER, tone: 'dark', run: () => pick('')},
+							...usb.map((r) => ({label: r.label, detail: r.path, tone: 'dark' as const, run: () => pick(r.path)})),
+							{label: tt('appmenu.cancel'), tone: 'dark' as const, run: () => setNotice(null)}
+						],
+						onBack: () => setNotice(null)
+					});
+				}, () => { setLocBusy(false); showToast(tt('themeexport.noDrives'), 'error'); });
+			}
 			else if (optionId === 'themeExport') {
-				showToast(tt('app.writingTheThemeBase'));
-				// S1b: every app, hidden ones too, in the Apps-tab order
-				exportThemeBase(orderTiles(apps.map((a) => appTile(a, appEditsShown)), (t) => t.key, config.appIds).map((t) => ({id: t.key, name: t.label, image: t.imageUrl}))).then((r) => {
-					showToast(r.ok ? tt('app.savedThemeBaseZip', {apps: r.apps, icons: r.icons}) : (r.reason || tt('app.notSaved')), r.ok ? 'info' : 'error');
+				// S1b: every app, hidden ones too, in the Apps-tab order; p54g: the user's own wallpaper / screen saver files are bundled too (only custom ones), after a size warning
+				const jobs = customFilesOf(config);
+				const dir = config.themeExportDir;
+				const go = () => {
+					showToast(tt('app.writingTheThemeBase'));
+					setExporting(true);
+					exportThemeBase(orderTiles(apps.map((a) => appTile(a, appEditsShown)), (t) => t.key, config.appIds).map((t) => ({id: t.key, name: t.label, image: t.imageUrl})), dir, jobs).then((r) => {
+						setExporting(false);
+						if (!r.ok) { showToast(r.reason || tt('app.notSaved'), 'error'); return; }
+						const base = r.added ? tt('themeexport.savedWithFiles', {path: r.path || '', apps: r.apps, icons: r.icons, files: r.added, mb: Math.max(1, Math.round((r.bytes || 0) / 1048576))}) : tt('themeexport.savedAt', {path: r.path || '', apps: r.apps, icons: r.icons});
+						showToast(r.note ? `${base} ${tt('themeexport.notBundled', {why: r.note})}` : base, r.note ? 'error' : 'info');
+					});
+				};
+				if (!jobs.length) go();
+				else setNotice({
+					title: tt('themeexport.bigTitle'),
+					text: tt(dir ? 'themeexport.bigTextUsb' : 'themeexport.bigTextTv', {what: jobs.map((j) => tt(j.kind === 'wallpaper' ? 'themeexport.kindWallpaper' : 'themeexport.kindSaver')).join(' + ')}),
+					buttons: [
+						{label: tt('themeexport.exportAnyway'), tone: 'danger', run: () => { setNotice(null); go(); }},
+						{label: tt('appmenu.cancel'), tone: 'light', run: () => setNotice(null)}
+					],
+					onBack: () => setNotice(null)
 				});
 			}
 			else if (optionId === 'themeSave') saveLoadedTheme().then((r) => { showToast(r.ok ? tt('app.themeSavedInHearth') : (r.reason || tt('app.notSaved')), r.ok ? 'info' : 'error'); patchConfig({}); });
@@ -1347,7 +1487,7 @@ export function App () {
 				} else {
 					setNotice({
 						title: tt('app.replaceLgHomeWithSam'),
-						text: tt('app.samExplain'),
+						text: tt('app.samExplain') + ' ' + tt('app.samBlackRare'),
 						buttons: [
 							{label: tt('app.keepItOff'), tone: 'light', run: () => setNotice(null)},
 							{label: tt('app.turnOnExperimental'), detail: tt('app.samMayRestart'), tone: 'danger', run: () => {
@@ -1404,6 +1544,50 @@ export function App () {
 					showToast(ok ? (wantOn ? tt('app.theLgLogoWill') : tt('app.theLgLogoIs')) : tt('app.theTvDidnT3', {why: whySuffix()}), ok ? 'info' : 'error');
 				}));
 			}
+			else if (optionId === 'settingsExport') {
+				setNotice({
+					title: tt('export.confirmTitle'),
+					text: tt('export.confirmText', {path: SETTINGS_FILE}),
+					buttons: [
+						{label: tt('appmenu.cancel'), run: () => setNotice(null)},
+						{
+							label: tt('act.export'), tone: 'light', run: () => {
+								setNotice(null);
+								showToast(tt('app.exportingSettings'));
+								exportSettings(config).then((res) => {
+									if (res.ok) showToast(tt('app.settingsExported', {path: res.path || SETTINGS_FILE}));
+									else showToast(tt('app.settingsExportFailed', {err: res.error || ''}), 'error');
+								});
+							}
+						}
+					],
+					onBack: () => setNotice(null)
+				});
+			}
+			else if (optionId === 'settingsImport') {
+				setNotice({
+					title: tt('import.confirmTitle'),
+					text: tt('import.confirmText', {path: SETTINGS_FILE}),
+					buttons: [
+						{label: tt('appmenu.cancel'), run: () => setNotice(null)},
+						{
+							label: tt('act.import'), tone: 'danger', run: () => {
+								setNotice(null);
+								showToast(tt('app.importingSettings'));
+								importSettings(config).then((res) => {
+									if (res.ok && res.config) {
+										updateConfig(res.config);
+										showToast(tt('app.settingsImported'));
+									} else {
+										showToast(tt('app.settingsImportFailed', {err: res.error || ''}), 'error');
+									}
+								});
+							}
+						}
+					],
+					onBack: () => setNotice(null)
+				});
+			}
 			return;
 		}
 		const next = applyPref(config, optionId, press);
@@ -1454,7 +1638,7 @@ export function App () {
 	const onLongPress = useCallback((item: TileModel) => {
 		if (item.key === MISC.lgHome || item.key === MISC.settings || item.key === MISC.system) return;
 		const app = apps.find((a) => a.id === item.key) || null;
-		setMenu({key: item.key, title: item.label, app});
+		setMenu({key: item.key, title: item.label, app, link: !app && isLinkId(item.key)});     // p54i: a web shortcut is no TV app: its menu has Hide + Delete shortcut
 	}, [apps]);
 
 	// R10: the menu entry that opens Hearth Settings; during the practice it also hides the tile for good
@@ -1470,11 +1654,22 @@ export function App () {
 
 	const showTileAgain = useCallback(() => { setTileBack(true); showToast(tt('app.settingsTileBack')); }, [showToast]);
 
-	const hideTile = useCallback((tile: {key: string; title: string; app: AppEntry | null}) => {
-		onToggle(tile.app ? TAB.apps : TAB.sources, tile.key);
+	const hideTile = useCallback((tile: {key: string; title: string; app: AppEntry | null; link?: boolean}) => {
+		onToggle(tile.app ? TAB.apps : tile.link ? TAB.links : TAB.sources, tile.key);      // p54i: a shortcut goes on the app hide list, never on the Inputs list
 		setMenu(null);
-		showToast(tt('app.tileHidden', {title: tile.title, tab: tile.app ? tt('app.tabApps') : tt('app.tabSources')}));
+		showToast(tt('app.tileHidden', {title: tile.title, tab: tile.app ? tt('app.tabApps') : tile.link ? tt('app.tabWebShortcuts') : tt('app.tabSources')}));
 	}, [onToggle, showToast]);
+
+	// p54i: long-press menu on a web shortcut: Delete shortcut (no root needed); favourites, hide list and saved order lose the id too
+	const deleteLinkTile = useCallback((key: string) => {
+		setMenu(null);
+		setConfig((c) => {
+			const next = {...c, links: removeLink(c.links, key), favourites: c.favourites.filter((f) => f !== key), hiddenIds: c.hiddenIds ? c.hiddenIds.filter((f) => f !== key) : c.hiddenIds};
+			saveConfig(next);
+			return next;
+		});
+		showToast(tt('links.deleted'));
+	}, [showToast]);
 
 	// T2 move mode: OK on the long-press menu's *Reorder home row* starts it with that tile picked up.
 	const startMoveMode = useCallback((key: string) => { setMenu(null); setMoveMode({picked: key}); }, []);
@@ -1540,7 +1735,7 @@ export function App () {
 	// Settings -> Apps -> Uninstall apps: OK on a tile goes straight to the confirmation (or says why the app cannot be removed).
 	const onUninstallPick = useCallback((key: string) => {
 		const app = apps.find((a) => a.id === key);
-		if (!app) return;
+		if (!app) { if (isLinkId(key)) showToast(tt('links.removeHint')); return; }
 		const verdict = uninstallVerdict(app);
 		if (!verdict.ok) { showToast(verdict.reason, 'error'); return; }
 		setMenu({key, title: app.title, app, direct: true});
@@ -1553,9 +1748,10 @@ export function App () {
 		return buildTargets(
 			apps.map((a) => ({id: a.id, title: a.title})),
 			inputs.map((i) => ({appId: i.appId, label: (config.sourceEdits[i.appId] && config.sourceEdits[i.appId].label) || i.label})),
-			APP_ID
+			APP_ID,
+			config.links
 		);
-	}, [screen === 'extrakeys', apps, inputs, config.sourceEdits]);    // eslint-disable-line react-hooks/exhaustive-deps
+	}, [screen === 'extrakeys', apps, inputs, config.sourceEdits, config.links]);    // eslint-disable-line react-hooks/exhaustive-deps
 
 	/** Before a button gets the LG Home job: with a Home replacement on, LG Home would not stay in front, so ask first. */
 	const askLgHome = useCallback((go: () => void) => {
@@ -1594,17 +1790,61 @@ export function App () {
 	const menuBlocked = menuVerdict && !menuVerdict.ok ? menuVerdict.reason : null;
 	keysRef.current = orderedTiles.map((t) => t.key);
 
+	// p4 (user 2026-11-13): with the switch On, 30 s after Hearth is in front on the home screen and a day after the last check, read the update list once;
+	// a newer version than the one announced before gives ONE pop-up (Check for updates / Decline), then it stays silent until the next release. A failed read is not retried this session.
+	const noticeFailed = useRef(false);
+	useEffect(() => {
+		if (!config.updateNotify || screen !== 'home' || notice || menu || recents || asleep || noticeFailed.current) return;
+		const state = readNoticeState();
+		if (!noticeDue(state, Date.now())) return;
+		let cancelled = false;
+		const timer = window.setTimeout(() => {
+			checkUpdates().then((result) => {
+				if (cancelled) return;
+				if (!result.ok) { noticeFailed.current = true; return; }
+				const newest = newerThan(HEARTH_VERSION, result.entries)[0];
+				const announce = !!newest && (!state.notified || compareVersions(newest.version, state.notified) > 0);
+				saveNoticeState({checkedAt: Date.now(), notified: announce && newest ? newest.version : state.notified});
+				log(`updates: notice check, ${newest ? `newest ${newest.version}` : 'nothing newer'}${announce ? ', pop-up shown' : ''}`);
+				if (announce && newest) {
+					setNotice({
+						title: tt('updnote.title', {version: newest.version}),
+						text: tt('updnote.text'),
+						buttons: [
+							{label: tt('updnote.open'), tone: 'light', run: () => { setNotice(null); setScreen('updates'); }},
+							{label: tt('updnote.decline'), tone: 'light', run: () => setNotice(null)}
+						]
+					});
+				}
+			});
+		}, NOTICE_DELAY_MS);
+		return () => { cancelled = true; window.clearTimeout(timer); };
+	}, [config.updateNotify, screen, notice, menu, recents, asleep]);
+
+	const pickerPreview = (wallpaperUrl: string, wallpaperCanvas?: HTMLCanvasElement | null, loading?: boolean) => (
+		<HomePreview
+			items={homeItems}
+			favourites={config.favourites}
+			appearance={appearance}
+			timeFormat={timeFormat}
+			weather={weatherLine}
+			wallpaperUrl={wallpaperUrl || undefined}
+			wallpaperCanvas={wallpaperCanvas || undefined}
+			loading={loading}
+			blank={!wallpaperUrl && !wallpaperCanvas}
+		/>
+	);
 	return (
 		<>
-			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} intervalSec={config.wallpaper.intervalSec} shuffle={config.wallpaper.shuffle} paused={asleep} />}
+			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} shuffle={config.wallpaper.shuffle} paused={asleep} />}
+			<VideoWallpaper on={config.videoWall} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind) => showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded'), 'error')} />
 			{!photoShow && <Wallpaper config={config.wallpaper} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
 			{/* Home stays mounted under the other screens so it keeps its focus position. */}
-			<Home items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
-			{recents && screen === 'home' && <Recents icons={recentIcons} edits={config.appEdits} inputs={allInputs} sourceEdits={config.sourceEdits} width={config.recentsW} height={config.recentsH} onClose={closeRecents} onOpen={noteOpened} onToast={showToast} />}
+			<Home numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
+			{recents && screen === 'home' && <Recents icons={recentIcons} known={recentKnown} edits={config.appEdits} inputs={allInputs} sourceEdits={config.sourceEdits} width={config.recentsW} height={config.recentsH} onClose={closeRecents} onOpen={noteOpened} onToast={showToast} />}
 			{/* Settings stays mounted under the picker so it keeps its tab. */}
-			{screen === 'settings' && settingsTab === TAB.clock && appearance.clock.show && <WidgetPreview now={previewNow} format={timeFormat} config={appearance.clock} weather={weatherLine} />}
-			{(screen !== 'home') && <Settings tabs={tabs} active={screen === 'settings' && !notice && !menu} onToggle={onToggle} onRecent={onRecent} onOption={onOption} onRefresh={onRefresh} favourites={config.favourites} onFavourite={onFavourite} onUninstallPick={onUninstallPick} onEdit={(key) => { setEditKey(key); setScreen('source'); }} onAdjust={onAdjust} onTab={onTab} onCollapse={onCollapse} onClose={() => { onCollapse(); setScreen('home'); }} about={aboutText(versions, rootState(), lastFailure())} homePreview={() => <HomePreview items={homeItems} favourites={config.favourites} appearance={appearance} timeFormat={timeFormat} weather={weatherLine} wallpaperRev={`${JSON.stringify(config.wallpaper)}|${config.background}|${config.wallpaperOpacity}|${config.fadeStrength}|${config.fadeHeight}`} />} />}
-			{menu && <AppMenu title={menu.title} hideDetail={menu.app ? tt('app.youCanAddItBack') : tt('app.youCanAddItBack2')} showUninstall={!!menu.app} blockedReason={menuBlocked} isFavourite={config.favourites.indexOf(menu.key) !== -1} onFavourite={() => { onFavourite('', menu.key); setMenu(null); }} onReorder={config.orderByRecent || menu.key === MISC.lgHome || menu.key === MISC.settings || menu.key === MISC.system ? undefined : () => startMoveMode(menu.key)} onHide={() => hideTile(menu)} onUninstall={() => { if (menu.app) removeApp(menu.app); }} startAtConfirm={!!menu.direct} settingsDetail={menu.direct ? undefined : hidePractice ? tt('appmenu.settingsPractice') : config.hideSettings && !tileBack ? tt('appmenu.settingsDetail') : undefined} onSettings={onMenuSettings} onClose={() => setMenu(null)} />}
+			{(screen !== 'home') && <Settings tabs={tabs} active={screen === 'settings' && !notice && !menu && !exporting && !locBusy} onToggle={onToggle} onRecent={onRecent} onOption={onOption} onRefresh={onRefresh} favourites={config.favourites} onFavourite={onFavourite} onUninstallPick={onUninstallPick} onEdit={(key) => { setEditKey(key); setScreen('source'); }} onLinks={(key) => { setLinkEdit(key); setScreen('links'); }} onAdjust={onAdjust} onTab={onTab} onCollapse={onCollapse} onClose={() => { onCollapse(); setScreen('home'); }} about={aboutText(versions, rootState(), lastFailure())} textSize={config.textSize || 'medium'} widgetPreview={appearance.clock.show ? () => <WidgetPreview now={previewNow} format={timeFormat} config={appearance.clock} weather={weatherLine} /> : undefined} homePreview={() => <HomePreview items={homeItems} favourites={config.favourites} appearance={appearance} timeFormat={timeFormat} weather={weatherLine} wallpaperUrl={videoStillUrl} blank={videoOn && !videoStillUrl} wallpaperRev={`${JSON.stringify(config.wallpaper)}|${config.background}|${config.wallpaperOpacity}|${config.fadeStrength}|${config.fadeHeight}`} />} />}
+			{menu && <AppMenu title={menu.title} hideDetail={menu.app ? tt('app.youCanAddItBack') : menu.link ? tt('app.youCanAddItBack3') : tt('app.youCanAddItBack2')} showUninstall={!!menu.app} blockedReason={menuBlocked} isFavourite={config.favourites.indexOf(menu.key) !== -1} onFavourite={() => { onFavourite('', menu.key); setMenu(null); }} onReorder={config.orderByRecent || menu.key === MISC.lgHome || menu.key === MISC.settings || menu.key === MISC.system ? undefined : () => startMoveMode(menu.key)} onHide={() => hideTile(menu)} onUninstall={() => { if (menu.app) removeApp(menu.app); }} onDeleteLink={menu.link ? () => deleteLinkTile(menu.key) : undefined} startAtConfirm={!!menu.direct} settingsDetail={menu.direct ? undefined : hidePractice ? tt('appmenu.settingsPractice') : config.hideSettings && !tileBack ? tt('appmenu.settingsDetail') : undefined} onSettings={onMenuSettings} onClose={() => setMenu(null)} />}
 			{screen === 'source' && (editedSource || editedApp) && (
 				<SourceEditor
 					base={editedSource ? {label: editedSource.label, icon: autoIcon(editedSource.icon)} : {label: editedApp!.title, icon: '', image: editedApp!.iconUrl}}
@@ -1630,11 +1870,29 @@ export function App () {
 					onClose={() => setScreen('source')}
 				/>
 			)}
-			{screen === 'picker' && <Picker onChoose={onChooseWallpaper} onClose={() => setScreen('settings')} />}
+			{screen === 'picker' && (
+				<Picker
+					textSize={config.textSize || 'medium'}
+					onChoose={onChooseWallpaper}
+					onPhoneUpload={() => setScreen('phoneupload')}
+					onClose={() => setScreen('settings')}
+					homePreview={pickerPreview}
+				/>
+			)}
+			{screen === 'phoneupload' && (
+				<PhoneUpload
+					onClose={() => setScreen('picker')}
+					getLook={() => buildLook(homeItems, config.favourites, appearance, timeFormat, new Date())}
+					onSetWallpaper={(path) => {
+						onChooseWallpaper({mode: 'image', path});
+					}}
+				/>
+			)}
 			{screen === 'essedit' && <EssentialsEdit chosen={essentialIds(config)} onChange={(list) => patchConfig({essentials: list})} onClose={() => setScreen('settings')} />}
 			{screen === 'preload' && <Preload apps={apps} onClose={() => setScreen('settings')} onChanged={(n) => setConfig((c) => { if (c.preloadOff === n) return c; const next = {...c, preloadOff: n}; saveConfig(next); return next; })} onToast={showToast} />}
+			{screen === 'links' && <LinkForm key={linkEdit} editId={linkEdit} links={config.links} onChange={(list) => patchConfig({links: list})} onToast={showToast} onClose={() => setScreen('settings')} />}
 			{screen === 'updates' && <Updates debug={config.showDebug} paused={!!notice} notify={setNotice} closeNotice={() => setNotice(null)} onClose={() => setScreen('settings')} />}
-			{screen === 'extrakeys' && <ExtraKeys targets={remapTargets} model={config.remoteModel} onModel={onRemoteModel} paused={!!notice} onLgHomeCheck={askLgHome} onClose={() => setScreen('settings')} onToast={showToast} />}
+			{screen === 'extrakeys' && <ExtraKeys targets={remapTargets} model={config.remoteModel} onModel={onRemoteModel} paused={!!notice} onLgHomeCheck={askLgHome} onClose={() => { setExtraRev((n) => n + 1); setScreen('settings'); }} onToast={showToast} />}
 			{screen === 'themes' && <Picker forTheme onChoose={() => undefined} onClose={() => setScreen('settings')} onTheme={(path) => loadThemeZip(path, apps.map((a) => a.id)).then((outcome: LoadOutcome) => {
 				if (outcome.ok) { setScreen('settings'); afterTheme(outcome, tt('app.themeLoaded')); }
 				else setNotice({title: tt('app.themeNotLoaded'), text: tt('app.nothingWasChanged', {reason: outcome.reason}), buttons: [{label: tt('app.ok4'), tone: 'light', run: () => setNotice(null)}], onBack: () => setNotice(null)});
@@ -1659,10 +1917,13 @@ export function App () {
 				/>
 			)}
 			{screen === 'homekey' && <HomeKey model={config.remoteModel} onModel={onRemoteModel} onClose={() => setScreen('settings')} onChanged={(code) => setSystemInfo((previous) => ({...previous, homeKey: code}))} onToast={showToast}  onAuto={onAutoMap} paused={!!notice} />}
+			{screen === 'videopicker' && <Picker forVideo videoPreview={pickerPreview} onChoose={() => undefined} onClose={() => setScreen('settings')} onVideo={(path) => { updateConfig({...config, videoWall: true, videoWallPath: path}); setScreen('settings'); showToast(tt('app.videoWallpaperChosen')); return Promise.resolve(); }} />}
 			{screen === 'saverpicker' && <Picker forSaver onBuiltinVideo={onChooseSaverVideo} onChoose={onChooseSaver} onClose={() => setScreen('settings')} />}
 			{WEATHER_ENABLED && screen === 'cities' && <CityPicker allowShell={isWebOS()} onChoose={onChooseCity} onClose={() => setScreen('settings')} />}
 			{/* W2: last, so a pop-up is in front of every screen (all screens share one layer; the later one is on top) */}
 			{notice && <Notice title={notice.title} text={notice.text} buttons={notice.buttons} onBack={notice.onBack} />}
+			{(exporting || locBusy) && <div class="busyblock" />}
+			{(exporting || locBusy) && <div class="busyspin"><div class="busyspin__ring" /><div class="busyspin__text">{locBusy ? tt('themeexport.readingDrives') : tt('app.exportBusy')}</div></div>}
 			<Toast message={toast} />
 		</>
 	);

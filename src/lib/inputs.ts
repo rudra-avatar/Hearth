@@ -54,6 +54,43 @@ const LIVE_TV: InputSource = {
 	icon: 'tv.png'
 };
 
+/** p12 (user 2026-11-14): the input list as last read, so the inputs are drawn with the apps at the first paint (the real list is read after start and
+ *  replaces it only when it differs: no row shift, no re-render). */
+const INPUTS_CACHE_KEY = 'customlauncher-inputs-v1';
+let savedInputs: string | null = null;
+
+export function cachedInputs (): InputSource[] {
+	try {
+		const text = localStorage.getItem(INPUTS_CACHE_KEY);
+		savedInputs = text;
+		if (!text) return [];
+		const list = JSON.parse(text) as Partial<InputSource>[];
+		if (!Array.isArray(list)) return [];
+		return list.filter((i) => typeof i.id === 'string' && typeof i.appId === 'string' && typeof i.label === 'string').map((i) => ({
+			id: i.id as string, appId: i.appId as string, label: i.label as string, port: typeof i.port === 'number' ? i.port : 0,
+			connected: i.connected !== false, icon: typeof i.icon === 'string' ? i.icon : FALLBACK_ICON, deviceName: typeof i.deviceName === 'string' ? i.deviceName : undefined
+		}));
+	} catch { return []; }
+}
+
+/** Written only when it changed. */
+export function cacheInputs (list: InputSource[]): void {
+	if (!list.length) return;
+	const text = JSON.stringify(list);
+	if (text === savedInputs) return;
+	try { localStorage.setItem(INPUTS_CACHE_KEY, text); savedInputs = text; } catch { savedInputs = null; }
+}
+
+/** p30 (#11): one log line about a list and the user's edits: how many inputs, which app ids, how many saved edits match one (no names, no pictures). */
+export function describeInputs (list: InputSource[], edits: Record<string, unknown>): string {
+	let matched = 0;
+	for (const i of list) if (edits[i.appId]) matched++;
+	return `${list.length} (${list.map((i) => `${i.id}=${i.appId}`).join(',')}); edits ${Object.keys(edits).length}, matching ${matched}`;
+}
+
+/** Same inputs (what the row shows)? */
+export function sameInputs (a: InputSource[], b: InputSource[]): boolean { return JSON.stringify(a) === JSON.stringify(b); }
+
 export function listInputs (): Promise<InputSource[]> {
 	return Promise.all([listExternalInputs(), appExists(LIVE_TV.appId)])
 		.then(([external, hasTuner]) => (hasTuner ? [LIVE_TV] : []).concat(external));

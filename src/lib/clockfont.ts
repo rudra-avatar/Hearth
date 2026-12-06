@@ -29,7 +29,7 @@ export const BUILTIN_FONTS: readonly ClockFontInfo[] = [
 	{id: 'lora', label: 'Lora (classic serif)', family: '"Lora", Georgia, "Times New Roman", serif'},
 	{id: 'poiret', label: 'Poiret One (art deco)', family: '"Poiret One", "Helvetica Neue", Arial, sans-serif'},
 	{id: 'pixelify', label: 'Pixelify Sans (pixel)', family: '"Pixelify Sans", "Courier New", monospace'},
-	{id: 'nunito', label: 'Nunito (rounded, bold)', family: '"Nunito", "Inter Variable", "Helvetica Neue", Arial, sans-serif'},
+	{id: 'nunito', label: 'Nunito (rounded)', family: '"Nunito", "Inter Variable", "Helvetica Neue", Arial, sans-serif'},
 	{id: 'montserrat', label: 'Montserrat (minimal sans)', family: '"Montserrat", "Helvetica Neue", Arial, sans-serif'},
 	{id: 'jost', label: 'Jost (geometric sans)', family: '"Jost", "Helvetica Neue", Arial, sans-serif'},
 	{id: 'raleway', label: 'Raleway (hairline sans)', family: '"Raleway", "Helvetica Neue", Arial, sans-serif'},
@@ -43,6 +43,35 @@ export const BUILTIN_FONTS: readonly ClockFontInfo[] = [
 ];
 
 export const BUILTIN_FONT_IDS: readonly string[] = BUILTIN_FONTS.map((f) => f.id);
+
+// p29 (user 2026-11-16): the thickness rows offer only the weights a font really has. Steps are the saved weight values
+// (200 Thin ... 700 Bold). Bundled fonts: the weights of the files in `theme/global.css` (variable files are limited to 200-700).
+// `tv` = the TV's own font (unknown, all offered); a theme font is one file without a weight = Regular only.
+export const ALL_WEIGHTS: readonly number[] = [200, 300, 400, 500, 600, 700];
+const FROM_300: readonly number[] = [300, 400, 500, 600, 700];
+const FROM_400: readonly number[] = [400, 500, 600, 700];
+const REGULAR_ONLY: readonly number[] = [400];
+export const FONT_WEIGHTS: Record<string, readonly number[]> = {
+	inter: ALL_WEIGHTS, tv: ALL_WEIGHTS, poppins: ALL_WEIGHTS, oswald: ALL_WEIGHTS, mono: ALL_WEIGHTS, outfit: ALL_WEIGHTS, worksans: ALL_WEIGHTS,
+	bricolage: ALL_WEIGHTS, bigshoulders: ALL_WEIGHTS, jetbrains: ALL_WEIGHTS, nunito: ALL_WEIGHTS, montserrat: ALL_WEIGHTS, jost: ALL_WEIGHTS, raleway: ALL_WEIGHTS,
+	serif: FROM_300, jura: FROM_300,
+	tektur: FROM_400, lora: FROM_400, pixelify: FROM_400, playfair: FROM_400,
+	poiret: REGULAR_ONLY, bebas: REGULAR_ONLY, bevan: REGULAR_ONLY, alfaslab: REGULAR_ONLY, greatvibes: REGULAR_ONLY, pinyon: REGULAR_ONLY, kaushan: REGULAR_ONLY
+};
+
+/** The weights this font id offers ('default' = the labels' own font, Inter); an unknown id (a theme font) = Regular only. */
+export function fontWeights (id: string): readonly number[] {
+	return FONT_WEIGHTS[id === 'default' ? 'inter' : id] || REGULAR_ONLY;
+}
+
+/** The weight actually drawn: the saved value if the font has it, else the nearest one it has (the lighter on a tie).
+ *  The saved value itself is never changed. Also stops the browser from faking a bold on a font with one weight. */
+export function nearestWeight (id: string, saved: number): number {
+	const list = fontWeights(id);
+	let best = list[0];
+	for (let i = 0; i < list.length; i++) if (Math.abs(list[i] - saved) < Math.abs(best - saved)) best = list[i];
+	return best;
+}
 
 // P80: the fonts of the loaded theme are added to these two lists in place (so every holder of the lists sees them);
 // no theme = exactly the built-in fonts.

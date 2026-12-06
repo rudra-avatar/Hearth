@@ -2,7 +2,8 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {LAYOUT} from '../theme/tokens';
 import {clamp} from '../hooks/useKeys';
 import {Tile, type TileModel} from './Tile';
-import {hoverGate, hoverLater, hoverSelected, hoverShortPause, pointerClientX, edgeDirection, edgeDepth, keyPressedSince, pointerReallyMoved, pointerKeyQuiet, EDGE_SCROLL_FRAC, EDGE_SPEED_MIN, EDGE_SPEED_MAX, SETTLE_MS} from '../lib/pointer';
+import {log} from '../lib/log';
+import {hoverGate, hoverLater, hoverSelected, hoverShortPause, pointerClientX, edgeDirection, edgeDepth, keyPressedSince, pointerReallyMoved, pointerKeyQuiet, tileIndexAtX, elementUnderPointer, EDGE_SCROLL_FRAC, EDGE_SPEED_MIN, EDGE_SPEED_MAX, SETTLE_MS} from '../lib/pointer';
 import {t as tt} from '../i18n';
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
 	/** move mode: the key of the picked-up tile (it is lifted and shows arrows, the other tiles show no highlight) */
 	liftedKey?: string | null;
 	arrows?: {left: boolean; right: boolean};
+	/** p23: favourites alignment ('left' | 'center' | 'right') */
+	align?: 'left' | 'center' | 'right';
 	/** p24: multiplier of the pointer edge-scroll speed (*Row scroll speed*; 1 = Medium) */
 	edgeSpeed?: number;
 }
@@ -39,7 +42,7 @@ function shiftNow (el: HTMLElement): number {
 
 /** Horizontal strip of tiles. Centred when it fits; otherwise a carousel that keeps
  *  the selected tile in the middle (clamped at the ends). */
-export function Row ({label, items, focused, selected, emptyText, onSelect, onActivate, tileSize = LAYOUT.tileSize, tileGap = LAYOUT.tileGap, viewportWidth = LAYOUT.screenWidth - 2 * LAYOUT.edgePadding, sideMargin, liftedKey, arrows, edgeSpeed = 1}: Props) {
+export function Row ({label, items, focused, selected, emptyText, onSelect, onActivate, tileSize = LAYOUT.tileSize, tileGap = LAYOUT.tileGap, viewportWidth = LAYOUT.screenWidth - 2 * LAYOUT.edgePadding, sideMargin, liftedKey, arrows, align, edgeSpeed = 1}: Props) {
 	const step = tileSize + tileGap;
 	const total = items.length * step - tileGap;
 	// p22: the width the row really has (layout px, measured; CSS gives it as a percent of the screen); the prop is the first guess and the fallback
@@ -68,13 +71,22 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 	const free = useRef({raf: 0, dir: 0, offset: 0, t: 0, at: 0, settle: 0, pos: {x: -1, y: -1}});
 	const trackRef = useRef<HTMLDivElement>(null);
 	const [, bump] = useState(0);
+	// p12c: measured from the first TILE, not the track (a row that fits is centred inside a full-width track: the old origin was 1-2 places too far left, so the settle select picked a tile 1-2 places too far right)
 	const tileAt = (x: number): number => {
 		const vp = viewportRef.current;
 		const tr = trackRef.current;
-		const n = live.current.count;
-		if (!vp || !tr || !n || x < 0) return -1;
+		const first = tr ? tr.firstElementChild : null;
+		if (!vp || !first) return -1;
 		const k = vp.getBoundingClientRect().width / (vp.offsetWidth || 1) || 1;   // fit scale (#47): screen px per layout px
-		return clamp(Math.floor(((x - tr.getBoundingClientRect().left) / k + tileGap / 2) / step), 0, n - 1);
+		return tileIndexAtX(x, first.getBoundingClientRect().left, k, tileGap, step, live.current.count);
+	};
+	// p12c: the tile that is really under the pointer (the same hit test as the mouse-enter), or -1 in a gap / outside the tiles
+	const tileUnder = (): number => {
+		const tr = trackRef.current;
+		let el: Element | null = elementUnderPointer();
+		if (!tr || !el) return -1;
+		while (el && el.parentNode !== tr) el = el.parentNode as Element | null;
+		return el ? Array.prototype.indexOf.call(tr.children, el) : -1;
 	};
 	const endFree = (how: 'pointer' | 'end' | 'none') => {
 		const f = free.current;
@@ -116,8 +128,10 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		if ((f.dir < 0 && f.offset <= 0) || (f.dir > 0 && f.offset >= max)) { endFree('end'); return; }       // p22b: only the end the row runs towards (starting at offset 0 to the right ended at once and highlighted the last app)
 		f.raf = window.requestAnimationFrame(freeTick);
 	};
-	const hoverSelect = (i: number, x: number) => {
-		if (i === selected) return;
+	const hoverSelect = (i: number, x: number, how: string = 'hover') => {
+		const was = live.current.selected;       // p12c: the live value (a later / settle call comes from an older render)
+		if (i === was) return;
+		log(`pointer: ${how} select tile ${i + 1} (was ${was + 1}) at ${Math.round(x)}`);
 		const vp = viewportRef.current;
 		const r = vp ? vp.getBoundingClientRect() : null;
 		const edge = fits || !r || !r.width || x < 0 || (x - r.left) / r.width < EDGE_SCROLL_FRAC || (x - r.left) / r.width > 1 - EDGE_SCROLL_FRAC;
@@ -153,8 +167,8 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		f.settle = window.setTimeout(() => {
 			f.settle = 0;
 			if (f.dir) return;
-			const i = tileAt(pointerClientX());
-			if (i >= 0 && i !== live.current.selected && !keyPressedSince(Date.now() - SETTLE_MS - 20)) hoverSelect(i, pointerClientX());
+			const i = tileUnder();
+			if (i >= 0 && i !== live.current.selected && !keyPressedSince(Date.now() - SETTLE_MS - 20)) hoverSelect(i, pointerClientX(), 'settle');
 		}, SETTLE_MS);
 	};
 	const edgeLeave = () => { const f = free.current; if (f.settle) { window.clearTimeout(f.settle); f.settle = 0; } if (f.dir) endFree('pointer'); };
@@ -211,7 +225,7 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 			<div ref={viewportRef} class="row__viewport" onMouseMove={edgeMove} onMouseLeave={edgeLeave}>
 				{items.length === 0
 					? <div class="row__empty">{emptyText || tt('row.nothingHereYet')}</div>
-					: <div ref={trackRef} class={`row__track${fits ? ' row__track--centered' : ''}${last.current.fast ? ' row__track--fast' : ''}`} style={{transform: `translate3d(${-offset}px, 0, 0)`}}>
+					: <div ref={trackRef} class={`row__track${fits ? (align === 'left' ? ' row__track--left' : align === 'right' ? ' row__track--right' : ' row__track--centered') : ''}${last.current.fast ? ' row__track--fast' : ''}`} style={{transform: `translate3d(${-offset}px, 0, 0)`}}>
 						{items.map((item, i) => (
 							<Tile
 								key={item.key}
@@ -219,7 +233,7 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 								focused={focused && i === selected && !liftedKey}
 								lifted={!!liftedKey && item.key === liftedKey}
 								arrows={!!liftedKey && item.key === liftedKey ? arrows : undefined}
-								onHover={(e) => { if (free.current.dir) return; const v = hoverGate(e); if (v === 'yes') hoverSelect(i, e.clientX); else if (v === 'later') hoverLater(e.currentTarget as Element | null, () => { if (!free.current.dir) hoverSelect(i, pointerClientX()); }); }}
+								onHover={(e) => { if (free.current.dir) return; const v = hoverGate(e); if (v === 'yes') hoverSelect(i, e.clientX); else if (v === 'later') hoverLater(e.currentTarget as Element | null, () => { if (!free.current.dir) hoverSelect(i, pointerClientX(), 'later'); }); }}
 								onActivate={() => onActivate(i)}
 							/>
 						))}

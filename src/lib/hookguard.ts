@@ -19,6 +19,17 @@ export function inputHookInUse (app: boolean, binds: Keybinds, extras: Record<st
 	return others > 0 && ours === 0;
 }
 
+/** p48: does the keybinds file hold ANY mapping (Hearth's Home button, Hearth's extra buttons, or the Input Hook app's own)?
+ *  Recorder entries of the key finder do not count. */
+export function anyHookMapping (binds: Keybinds): boolean {
+	return Object.keys(binds).some((k) => !isGuardBind(binds[k]));
+}
+
+/** p48: the same read for the Home key reader row (false when anything cannot be read: the row stays usable). */
+export function readAnyHookMapping (): Promise<boolean> {
+	return readBinds().then((r) => (r.ok ? anyHookMapping(r.binds) : false), () => false);
+}
+
 /** False when anything cannot be read (the rows then stay usable; the screen's own check still asks first). */
 export function readInputHookInUse (): Promise<boolean> {
 	return Promise.all([readStatus(), readBinds()]).then(([s, r]) => (r.ok ? inputHookInUse(s.app, r.binds, readExtra()) : false), () => false);

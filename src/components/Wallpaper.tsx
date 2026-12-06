@@ -9,11 +9,10 @@ import {
 	wallpaperCacheId, writeWallpaperCache, takeEarlyStatic, endEarlyStatic, readLastShown, writeLastShown
 } from '../lib/wallpaper';
 import {t as tt} from '../i18n';
-import {inputIdle} from '../lib/inputidle';
+import {awayChangeMs} from '../lib/wallpaperaway';
 import {inNetFolder} from '../lib/netfoldercmd';
 
-/** R9 (Each visit, interval 0): away this long = a new picture on return. p31b/p31c (user, overrides W1 for Each visit): the change starts at once, no wait for a quiet moment; after a restart the saved picture shows first and the change starts as soon as the first frames are drawn */
-const AWAY_CHANGE_MS = 60000;         // R9: back in front after this long = a new picture (p31c: the 1 minute stays; p31b tried 3000, the user wanted only the quiet wait gone)
+/** p1 (user 2026-11-13): every interval means the same: back in front after being away that long = a new picture, and a new picture after each restart (no change while Hearth stays in front, no timer). The saved 0 (old Each visit) counts as 1 minute (`awayChangeMs`). The change starts at once, no wait for a quiet moment (p31b/p31c); after a restart the saved picture shows first and the change starts as soon as the first frames are drawn. */
 let restartHandled = false;
 
 interface Props {
@@ -43,7 +42,7 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 	report.current = onProblem;
 	// What the two layers hold lives here, not inside the effect: a change of wallpaper re-runs the effect, and the new run must
 	// cross-fade from the picture on screen (P63; before, the cleanup blanked both layers and the new picture faded in from nothing).
-	const shared = useRef({held: [null, null] as (string | null)[], front: -1});
+	const shared = useRef({held: [null, null] as (string | null)[], front: -1, hiddenAt: 0, pending: false, dueAt: 0});          // p1: hiddenAt and pending outlive a re-run of the effect (a setting changed while away)
 
 	useEffect(() => () => {                                  // only when the component goes away
 		const st = shared.current;
@@ -63,13 +62,12 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 		const held = st.held;                            // the picture URL each layer holds
 		const cacheId = wallpaperCacheId(config.mode, config.path + (config.recursive ? '|sub' : ''));
 		let disposed = false;
-		let hiddenAt = 0;
 		const atRestart = !restartHandled;            // R9: first run after the page started (a later setting change is no restart)
 		restartHandled = true;
 		let failed = false;
 		let told = false;
 		let busy = false;
-		let timer = 0;
+		let timer = 0;                        // only the retry of a change that is due (p1: no slideshow timer any more)
 		let files: string[] = [];
 		let position = -1;
 		let order: ReturnType<typeof createShuffleOrder> | null = null;
@@ -77,15 +75,11 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 		let snapshot: string | null = null;    // screen-sized copy of the picture on screen
 		let unsaved = false;                   // the copy isn't in the cache yet
 		let cacheKnown = false;                // the cache already holds a picture for this choice
-		let shownAt = Date.now();              // when the picture on screen appeared
-		let cancelWait: (() => void) | null = null;    // W1: a change waiting for a quiet moment
-		// p31 (Each visit): a due change stays pending until a new picture is really on screen. Before, it was lost when the page went hidden while it
-		// waited for a quiet moment, when the folder list could not be read (the shell answers late after a TV start) or when a picture was still loading.
-		let pending = false;
-		let dueAt = 0;
+		// p31/p1: a due change stays pending until a new picture is really on screen (kept in `st`, so a re-run of the effect does not lose it).
+		// Before p1 a timed slideshow had no such memory: one busy loader or one failed folder read ended its timer for good (the picture never changed).
 		let retries = 0;
 
-		const stopTimer = () => { window.clearTimeout(timer); timer = 0; if (cancelWait) { cancelWait(); cancelWait = null; } };
+		const stopTimer = () => { window.clearTimeout(timer); timer = 0; };
 
 		const saveCache = () => {
 			if (unsaved && snapshot && writeWallpaperCache(cacheId, snapshot)) unsaved = false;
@@ -154,16 +148,15 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 				else window.setTimeout(() => { if (st.front !== old) drop(old); }, WALLPAPER.fadeMs + 150);   // not tied to this run: a re-run must not leave the old layer on
 			}
 			st.front = back;
-			shownAt = Date.now();
 		};
 
 		// A failure keeps whatever picture is already showing (say, the USB drive was unplugged). Not for the network folder
 		// (user 2026-11-08): when the share cannot be reached the default background shows, not a picture left from before; the
 		// saved choice stays and is tried again at the next start or return.
 		const retryLater = () => {          // p31: a due Each visit change that failed or found the loader busy is tried again, 10 s, 30 s, 90 s; a return to the front tries too
-			if (!pending || disposed || document.hidden || retries >= 3) return;
-			const ms = [10000, 30000, 90000][retries++];
-			log(`wallpaper: each visit, change not done yet, next try in ${ms / 1000} s`);
+			if (!st.pending || disposed || document.hidden || retries >= 4) return;
+			const ms = [10000, 30000, 90000, 300000][retries++];
+			log(`wallpaper: change not done yet, next try in ${ms / 1000} s`);
 			window.clearTimeout(timer);
 			timer = window.setTimeout(() => advance(), ms);
 		};
@@ -179,7 +172,7 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 		const advance = () => {
 			if (disposed) return;
 			if (busy) { retryLater(); return; }
-			if (files.length === 1) { pending = false; return; }
+			if (files.length === 1) { st.pending = false; return; }
 			if (files.length) { next(0); return; }
 			listImages(config.path, config.recursive).then(
 				(list) => {
@@ -188,36 +181,19 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 					files = list;
 					order = config.shuffle ? createShuffleOrder(files, cacheId) : null;
 					if (!order && config.mode === 'folder') { const was = readLastShown(cacheId); const at = was ? files.indexOf(was) : -1; if (at >= 0) position = at; }          // p31b: carry on after the picture shown last
-					if (files.length === 1) { pending = false; return; }          // a one-picture folder: nothing to rotate
+					if (files.length === 1) { st.pending = false; return; }          // a one-picture folder: nothing to rotate
 					next(0);
 				},
 				() => { if (!disposed) fail(tt('wallpaper.couldnTReadTheWallpaper')); }
 			);
 		};
 
-		/** W1: a change of picture waits until nothing was pressed or moved for a few seconds (the decode and the fade must not run while someone navigates) */
-		const advanceQuiet = () => {
-			if (cancelWait) cancelWait();
-			cancelWait = inputIdle().whenQuiet((waited) => {
-				cancelWait = null;
-				if (disposed) return;
-				if (waited > 600) log(`wallpaper: change waited ${waited} ms for a quiet moment`);
-				advance();
-			});
-		};
-
-		const due = (why: string) => {          // p31: an Each visit change is due (restart, or back after a minute away)
-			if (!pending) { pending = true; dueAt = Date.now(); }
+		const due = (why: string) => {          // p1: a change is due (restart, or back after being away long enough)
+			if (!st.pending) { st.pending = true; st.dueAt = Date.now(); }
 			retries = 0;
-			log(`wallpaper: each visit, change due (${why})`);
+			log(`wallpaper: change due (${why})`);
 			stopTimer();
 			advance();          // p31b (user): at once, no quiet wait
-		};
-
-		const schedule = () => {
-			stopTimer();
-			const rotates = config.mode === 'folder' && (files.length === 0 || files.length > 1);
-			if (rotates && config.intervalSec > 0 && !document.hidden) timer = window.setTimeout(advanceQuiet, config.intervalSec * 1000);
 		};
 
 		const next = (attempt: number) => {
@@ -235,11 +211,10 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 					failed = false;
 					if (order) order.shown(path);
 					show(loaded.url);
-					if (pending) { pending = false; retries = 0; log(`wallpaper: each visit, new picture shown ${Date.now() - dueAt} ms after it was due`); }
+					if (st.pending) { st.pending = false; retries = 0; log(`wallpaper: new picture shown ${Date.now() - st.dueAt} ms after it was due`); }
 					snapshot = loaded.snapshot;
 					unsaved = !!loaded.snapshot;
 					if (!cacheKnown) { saveCache(); cacheKnown = !unsaved; }    // the first picture is cached at once
-					schedule();
 				},
 				(error: Error) => {
 					busy = false;
@@ -265,15 +240,12 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 				show(cached, true);                 // already known: no fade-in at start-up
 				window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
 					endEarlyStatic();
-					if (config.mode === 'folder' && config.intervalSec === 0 && atRestart && !disposed) { if (document.hidden) { pending = true; dueAt = Date.now(); } else due('restart, first frames drawn'); }          // hidden: done on the first return          // p31c (user): Each visit after a restart: the saved picture shows first, the new one follows at once
+					if (config.mode === 'folder' && atRestart && !disposed) { if (document.hidden) { st.pending = true; st.dueAt = Date.now(); } else due('restart, first frames drawn'); }          // hidden: done on the first return          // p1/p31c (user): after a restart the saved picture shows first, the new one follows at once
 				}));
 				snapshot = cached;
 				unsaved = false;
 				cacheKnown = true;
-				// the saved shuffle order picks the next picture after one interval: nothing is loaded at start-up
-				if (config.mode === 'folder') {
-					schedule();
-				}
+				// nothing is loaded at start-up (p1: no timer; a change comes at a restart or after being away)
 				return;
 			}
 			if (config.mode === 'image') { files = [config.path]; next(0); return; }
@@ -292,19 +264,15 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 
 		const onVisibility = () => {
 			if (config.mode === 'gradient') return;
-			if (document.hidden) { if (!hiddenAt) hiddenAt = Date.now(); stopTimer(); saveCache(); if (pending) log('wallpaper: each visit, change was waiting when the page went hidden'); return; }
-			const away = hiddenAt ? Date.now() - hiddenAt : 0;
-			hiddenAt = 0;
-			if (failed) start();                                   // the USB drive may be back
-			else if (config.mode === 'folder' && config.intervalSec === 0) {
-				if (pending) due('still pending on return');       // p31: a change that was cut short or failed before is done now
-				else if (away >= AWAY_CHANGE_MS) due(`back after ${Math.round(away / 1000)} s`);        // R9 Each visit: a new picture when back after AWAY_CHANGE_MS (p31b: at once)
-				else if (away > 0) log(`wallpaper: each visit, back after ${Math.round(away / 1000)} s (under ${AWAY_CHANGE_MS / 1000} s): same picture`);
-			} else if (config.mode === 'folder') {
-				// carry on where the interval left off: coming back to the front must not start a fade of its own
-				stopTimer();
-				timer = window.setTimeout(advanceQuiet, Math.max(1500, config.intervalSec * 1000 - (Date.now() - shownAt)));
-			}
+			if (document.hidden) { if (!st.hiddenAt) st.hiddenAt = Date.now(); stopTimer(); saveCache(); if (st.pending) log('wallpaper: change was waiting when the page went hidden'); return; }
+			const away = st.hiddenAt ? Date.now() - st.hiddenAt : 0;
+			st.hiddenAt = 0;
+			if (config.mode !== 'folder') { if (failed) start(); return; }
+			const need = awayChangeMs(config.intervalSec);
+			if (failed) { if (away >= need && !st.pending) { st.pending = true; st.dueAt = Date.now(); } start(); }          // the USB drive may be back
+			else if (st.pending) due('still pending on return');       // p31: a change that was cut short or failed before is done now
+			else if (away >= need) due(`back after ${Math.round(away / 1000)} s`);
+			else if (away > 0) log(`wallpaper: back after ${Math.round(away / 1000)} s (under ${need / 1000} s): same picture`);
 		};
 
 		start();
@@ -322,7 +290,7 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 	const vars = varScope('wallpaper', {'--wallpaper-opacity': opacity < 100 ? String(opacity / 100) : undefined});
 
 	return (
-		<div class={`wallpaper wallpaper--bare${config.fit === 'fit' ? ' wallpaper--fit' : ''}${vars.cls ? ' ' + vars.cls : ''}`} aria-hidden="true" ref={wrap} style={vars.css || undefined}>
+		<div class={`wallpaper wallpaper--bare${config.fit === 'fit' ? ' wallpaper--fit' : ''}${opacity < 100 && config.mode !== 'gradient' ? ' wallpaper--dim' : ''}${vars.cls ? ' ' + vars.cls : ''}`} aria-hidden="true" ref={wrap} style={vars.css || undefined}>
 			<div class="wallpaper__layer" ref={layerA} />
 			<div class="wallpaper__layer" ref={layerB} />
 			<div class="wallpaper__scrim" />
@@ -334,13 +302,13 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 /** The bundled-photo slideshow. Own component and own state, so a change of picture re-renders nothing else.
  *  The first photo appears at once; each next one is loaded and drawn invisibly for a moment (so the picture is
  *  already decoded), then fades in over the old one. Pauses while `paused` (launcher in the background). */
-export function PhotoShow ({intervalSec, shuffle, paused, fit}: {intervalSec: number; shuffle: boolean; paused: boolean; fit?: boolean}) {
+export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100}: {intervalSec: number; shuffle: boolean; paused: boolean; fit?: boolean; opacity?: number}) {
 	const layerA = useRef<HTMLDivElement>(null);
 	const layerB = useRef<HTMLDivElement>(null);
 	const wrap = useRef<HTMLDivElement>(null);
 	const firstPhoto = useRef(takeEarlyPhoto()).current;       // chosen and already loading since main.tsx, else random
 	const away = useRef(0);
-	const pending = useRef(false);          // p31: an Each visit change is due and no new photo is on screen yet (a re-run of the effect used to lose it)
+	const pending = useRef(false);          // p31/p1: a change is due (back after being away, or a failed load) and no new photo is on screen yet (a re-run of the effect used to lose it)
 	const state = useRef({front: -1, index: firstPhoto >= 0 ? firstPhoto : Math.floor(Math.random() * PHOTO_IDS.length), busy: false});
 
 	useEffect(() => { clearWallpaperCache(); }, []);
@@ -353,11 +321,10 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit}: {intervalSec: nu
 		let timer = 0;
 		let warm = 0;
 		let img: HTMLImageElement | null = null;
-		let back = false;                                      // R9 Each visit: back in front after 1+ min away
-		let cancelWait: (() => void) | null = null;            // W1: a change waiting for a quiet moment
+		let back = false;                                      // p1: back in front after being away long enough (awayChangeMs)
 		if (paused) { if (!away.current) away.current = Date.now(); }
-		else if (away.current) { if (intervalSec === 0 && Date.now() - away.current >= AWAY_CHANGE_MS) pending.current = true; away.current = 0; }
-		back = intervalSec === 0 && pending.current && !paused;
+		else if (away.current) { if (Date.now() - away.current >= awayChangeMs(intervalSec)) pending.current = true; away.current = 0; }
+		back = pending.current && !paused;
 
 		const show = (url: string) => {
 			const back = st.front === 0 ? 1 : 0;
@@ -404,23 +371,12 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit}: {intervalSec: nu
 			const go = () => { st.busy = false; if (!disposed) { log(`wallpaper: photo ready in ${Math.round(performance.now() - t0)} ms`); show(url); pending.current = false; then(); } };
 			// W1: where the browser can decode ahead (Chromium 64+), the photo is decoded before its layer is made; else the 0.01 opacity trick below
 			img.onload = () => { const i = img as HTMLImageElement & {decode?: () => Promise<void>}; if (typeof i.decode === 'function') i.decode().then(go, go); else go(); };
-			img.onerror = () => { st.busy = false; if (!disposed) then(); };
+			img.onerror = () => { st.busy = false; if (!disposed) { then(); if (pending.current) timer = window.setTimeout(() => { if (!disposed && !st.busy) change(); }, 10000); } };          // p1: a photo that failed to load is tried again
 			img.src = url;
 		};
 
-		// W1: the change itself waits until nothing was pressed or moved for a few seconds
-		const change = () => { st.index = nextPhoto(st.index, shuffle); load(schedule); };
-		const tick = () => {
-			if (disposed) return;
-			if (cancelWait) cancelWait();
-			cancelWait = inputIdle().whenQuiet((waited) => {
-				cancelWait = null;
-				if (disposed) return;
-				if (waited > 600) log(`wallpaper: photo change waited ${waited} ms for a quiet moment`);
-				change();
-			});
-		};
-		const schedule = () => { window.clearTimeout(timer); if (!paused && intervalSec > 0) timer = window.setTimeout(tick, intervalSec * 1000); };
+		// p1: no timer; a change comes when Hearth is back after being away long enough (`pending`), at once (p31b), no quiet wait
+		const change = () => { st.index = nextPhoto(st.index, shuffle); load(() => {}); };
 
 		// P63: a re-run (the launcher went to the background, a setting changed) may have cancelled the end of a fade: finish it,
 		// so the new picture is fully on and the old layer is empty (a stuck old layer showed through at a lowered picture opacity)
@@ -435,18 +391,20 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit}: {intervalSec: nu
 			void f.offsetWidth;
 			f.style.transition = ''; o.style.transition = '';
 		}
-		if (st.front < 0) load(schedule); else if (back) { log('wallpaper: each visit, back in front: a new photo at once'); if (!st.busy) change(); } else schedule();          // p31b (user): no quiet wait for Each visit
+		if (st.front < 0) load(() => {}); else if (back) { log('wallpaper: back in front after being away: a new photo at once'); if (!st.busy) change(); }          // p31b (user): no quiet wait
 		return () => {
 			disposed = true;
 			window.clearTimeout(timer);
 			window.clearTimeout(warm);
-			if (cancelWait) { cancelWait(); cancelWait = null; }
 			if (img) { img.onload = null; img.onerror = null; }
 		};
 	}, [intervalSec, shuffle, paused]);
 
+	// p29 (#63, TheoGal): the built-in photo show honours Wallpaper: opacity like the picture/folder wallpaper
+	const vars = varScope('wallpaper', {'--wallpaper-opacity': opacity < 100 ? String(opacity / 100) : undefined});
+
 	return (
-		<div class={fit ? 'wallpaper wallpaper--bare wallpaper--fit' : 'wallpaper wallpaper--bare'} aria-hidden="true" ref={wrap}>
+		<div class={`wallpaper wallpaper--bare${fit ? ' wallpaper--fit' : ''}${opacity < 100 ? ' wallpaper--dim' : ''}${vars.cls ? ' ' + vars.cls : ''}`} aria-hidden="true" ref={wrap} style={vars.css || undefined}>
 			<div class="wallpaper__layer" ref={layerA} />
 			<div class="wallpaper__layer" ref={layerB} />
 			<div class="wallpaper__scrim" />

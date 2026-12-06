@@ -146,7 +146,7 @@ function photoReady (url: string, id: string): boolean {
 /** Puts the chosen background on screen; 'theme' puts the theme's own colours back. */
 /** With no picture on screen the scrim shades only the plain background, so it is left out when that is pure black
  *  (it would change nothing) or when the theme has no scrim. */
-export function applyBackground (id: string, themeColors: {wallpaperStart: string; wallpaperMid: string; wallpaperEnd: string; scrimTop?: string; scrimMid?: string; scrimBottom?: string}, builtIn = true): void {
+export function applyBackground (id: string, themeColors: {wallpaperStart: string; wallpaperMid: string; wallpaperEnd: string; scrimTop?: string; scrimMid?: string; scrimBottom?: string}, builtIn = true, opacity = 100): void {
 	const b = BACKGROUNDS.filter((x) => x.id === id)[0];
 	const c: [string, string, string] = b && b.id !== 'theme' ? b.colors : [themeColors.wallpaperStart, themeColors.wallpaperMid, themeColors.wallpaperEnd];
 	const black = c.every((x) => /^#0{3}(0{3})?$/.test(x));
@@ -160,4 +160,9 @@ export function applyBackground (id: string, themeColors: {wallpaperStart: strin
 		'--wallpaper-image': copy ? `url("${copy}")` : url && b && photoReady(url, b.id) ? `url("${url}")` : 'none',
 		'--scrim-bare-display': (black && !(b && b.image)) || noScrim ? 'none' : 'block'
 	});
+	// p39: a single bundled photo is the `.wallpaper` element's own background (no layer), so Wallpaper: opacity cannot reach it; like P67 a black veil of the missing share stands in (exact on black themes). Not touched when no bundled photo is chosen (the early static picture owns the veil then).
+	if (builtIn) {
+		const share = ((100 - opacity) / 100).toFixed(2);
+		setRootVars({'--wallpaper-veil': url && opacity < 100 ? `linear-gradient(rgba(0,0,0,${share}),rgba(0,0,0,${share}))` : 'none'});
+	}
 }

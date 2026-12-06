@@ -2,7 +2,7 @@
 // entry for a job, and which buttons may not be mapped. See extrakeys.ts for setting and removing them.
 
 import {isKeybind, isHomeCode, isProtected, keyLabel, recordedCode, validCode, type Keybind, type Keybinds} from './homekeycore';
-import {keyActionCommand} from './keyactcmd';
+import {keyActionCommand, keyLinkCommand} from './keyactcmd';
 import {LGHOME_COMMAND} from './lghomecmd';
 import type {RemapAction} from './remapcmd';
 import {t as tt} from '../i18n';
@@ -52,6 +52,7 @@ export function actionToBind (action: RemapAction): Keybind {
 	if (action.t === 'lghome') return {action: 'exec', command: LGHOME_COMMAND};
 	if (action.t === 'key') return {action: 'replace', keycode: action.code};
 	if (action.t === 'act') return {action: 'exec', command: keyActionCommand(action.id)};
+	if (action.t === 'link') return {action: 'exec', command: keyLinkCommand(action.id)};
 	return {action: 'ignore'};
 }
 

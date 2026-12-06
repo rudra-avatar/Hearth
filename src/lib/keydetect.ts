@@ -10,6 +10,16 @@ import {isWebOS} from './luna';
 import {RAW_CLEAN_COMMAND, RAW_START_COMMAND, RAW_WINDOW_S, parseGuardHits, parseRawKeys, pollCommand, splitPoll} from './rawkeyscmd';
 
 const AT_KEY = 'customlauncher-rawkeys-at-v1';
+const OWNER_KEY = 'customlauncher-rawkeys-owner-v1';
+
+/** p54d-3: which screen started the listening, so a return from another app reopens THAT screen (Home button mapper or Map additional keys). */
+export type ListenOwner = 'homekey' | 'extrakeys';
+export function listenOwner (): ListenOwner {
+	try { return (typeof localStorage === 'undefined' ? '' : localStorage.getItem(OWNER_KEY)) === 'extrakeys' ? 'extrakeys' : 'homekey'; } catch (e) { return 'homekey'; }
+}
+function writeOwner (owner: ListenOwner | null): void {
+	try { if (typeof localStorage === 'undefined') return; if (owner) localStorage.setItem(OWNER_KEY, owner); else localStorage.removeItem(OWNER_KEY); } catch (e) { /* this visit only */ }
+}
 
 export const LISTEN_WINDOW_MS = RAW_WINDOW_S * 1000;
 
@@ -33,13 +43,14 @@ function writeAt (at: number): void {
 
 /** Starts listening and returns the start time. A start that is still fresh (the user pressed a button that took them out of Hearth
  *  and came back) is kept unless `forget`. */
-export function beginListening (forget: boolean): Promise<number> {
+export function beginListening (forget: boolean, owner: ListenOwner = 'homekey'): Promise<number> {
 	if (!isWebOS()) return Promise.resolve(0);
 	failLogged = false;
 	const saved = forget ? 0 : readAt();
 	if (saved) return Promise.resolve(saved);
 	const at = Date.now();
 	writeAt(at);
+	writeOwner(owner);
 	return Promise.all([exec(RAW_START_COMMAND, 8000).then((out) => { log(`keys: ${String(out).replace(/\s+/g, ' ').trim().slice(0, 100)}`); }, () => ''), startDetecting().catch(() => null), startHomeGuard()]).then(() => at);
 }
 
@@ -52,6 +63,7 @@ export function resumeListening (): number {
 export function endListening (): void {
 	failLogged = false;
 	writeAt(0);
+	writeOwner(null);
 	writeBaseline(null);
 	if (isWebOS()) { exec(RAW_CLEAN_COMMAND, 5000).catch(() => ''); stopHomeGuard(); }       // W1: the key files are not needed any more
 }

@@ -6,7 +6,7 @@
 
 export const KEYACT_DIR = '/media/developer/launcher-homekey';
 export const KEYACT_SCRIPT = `${KEYACT_DIR}/keyact.sh`;
-export const KEYACT_MARK = 'keyact-v1';
+export const KEYACT_MARK = 'keyact-v2';
 export const KEYACT_LOG = '/tmp/hearth-keyact.log';
 
 export interface KeyAction {
@@ -34,6 +34,19 @@ const IDS = KEY_ACTIONS.map((a) => a.id);
 /** The command the key hook runs for an action. */
 export const keyActionCommand = (id: string): string => `sh ${KEYACT_SCRIPT} ${id}`;
 
+/** p50: a web shortcut on a button. The key hook runs `sh keyact.sh link <code>`; the address sits in `link-<code>.url` next to the
+ *  script (no address inside the command, so no quoting). `id` is a saved shortcut id (`link:<code>`). */
+export const linkFile = (id: string): string => `${KEYACT_DIR}/link-${id.slice(5)}.url`;
+export const keyLinkCommand = (id: string): string => `sh ${KEYACT_SCRIPT} link ${id.slice(5)}`;
+
+/** The shortcut id of a command written by keyLinkCommand, or null. */
+export function keyLinkId (command: string): string | null {
+	const prefix = `sh ${KEYACT_SCRIPT} link `;
+	if (command.indexOf(prefix) !== 0) return null;
+	const code = command.slice(prefix.length);
+	return /^[a-z0-9]{3,16}$/.test(code) ? 'link:' + code : null;
+}
+
 /** The action id of a key-hook `exec` command written by keyActionCommand, or null. */
 export function keyActionId (command: string): string | null {
 	const prefix = `sh ${KEYACT_SCRIPT} `;
@@ -49,6 +62,7 @@ export const KEYACT_SCRIPT_TEXT = [
 	'PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH',
 	`LOG=\${HEARTH_LOG:-${KEYACT_LOG}}`,
 	'LUNA=${HEARTH_LUNA:-luna-send}',
+	`D=\${HEARTH_KEYDIR:-${KEYACT_DIR}}`,
 	'S=luna://com.webos.settingsservice',
 	'P=luna://com.webos.service.tvpower/power',
 	'say () { echo "$(date +%H:%M:%S) $1 $2" >> "$LOG"; }',
@@ -74,6 +88,7 @@ export const KEYACT_SCRIPT_TEXT = [
 	'  eyecomfort) flip eyeComfortMode ;;',
 	'  tonemap) flip dynamicToneMapping ;;',
 	'  reboot) call $P/reboot \'{"reason":"remoteKey"}\' reboot ;;',
+	'  link) case "$2" in \'\'|*[!a-z0-9]*) say link "bad code"; echo "keyact=fail link" ;; *) u=$(head -n 1 "$D/link-$2.url" 2>/dev/null | tr -d "\\r"); case "$u" in http://*|https://*) call luna://com.webos.service.applicationmanager/launch "{\\"id\\":\\"com.webos.app.browser\\",\\"params\\":{\\"target\\":\\"$u\\"}}" link ;; *) say link "no address for $2"; echo "keyact=fail link" ;; esac ;; esac ;;',
 	'  *) say "$1" "unknown action"; echo "keyact=fail unknown" ;;',
 	'esac',
 	'echo "keyact=done $1"',

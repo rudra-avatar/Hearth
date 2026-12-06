@@ -6,13 +6,13 @@ import type {ComponentChildren} from 'preact';
 export function HelpPanel ({title, body, left, children}: {title: string; body: string; left: string; children?: ComponentChildren}) {
 	return (
 		<div class="help" style={{left}} aria-hidden="true">
-			{body && (
+			{(body || children) && (
 				<div class="help__box">
-					<div class="help__title">{title}</div>
-					<div class="help__body">{body}</div>
+					{title && <div class="help__title">{title}</div>}
+					{body && <div class="help__body">{body}</div>}
+					{children}
 				</div>
 			)}
-			{children}
 		</div>
 	);
 }

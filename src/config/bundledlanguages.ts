@@ -2,10 +2,12 @@
 export const BUNDLED_LANGUAGES: readonly {id: string; name: string}[] = [
 	{id: "ar", name: "العربية"},
 	{id: "de", name: "Deutsch"},
+	{id: "el", name: "Ελληνικά"},
 	{id: "es", name: "Español"},
 	{id: "fr", name: "Français"},
 	{id: "id", name: "Bahasa Indonesia"},
 	{id: "it", name: "Italiano"},
+	{id: "nl", name: "Nederlands"},
 	{id: "pl", name: "Polski"},
 	{id: "pt-BR", name: "Português (Brasil)"},
 	{id: "ru", name: "Русский"},

@@ -10,6 +10,9 @@ import {setEngineAtBoot, startEngine} from './homeengine';
 import {describeBind, isHearthBind, keyLabel, unbind, type Keybinds} from './homekeycore';
 import {actionToBind, readExtra, whyNot, writeExtra} from './extrakeyscore';
 import {ensureKeyActScript} from './keyactions';
+import {keyLinkId, linkFile} from './keyactcmd';
+import {exec} from './apps';
+import {writeFileCommands} from './homehookcmd';
 import {ensureLgHomeScript} from './lghome';
 import {log} from './log';
 import type {RemapAction} from './remapcmd';
@@ -29,6 +32,14 @@ export function setExtraKey (code: number, action: RemapAction): Promise<Outcome
 	// K1: a TV action runs the keyact.sh script: it is on the TV before a button points to it
 	if (action.t === 'act') {
 		return ensureKeyActScript().then((ready): Promise<Outcome> => (ready ? applyExtraKey(code, action) : Promise.resolve({ok: false, text: tt('extrakeys.couldnTPutTheActionScript')})));
+	}
+	// p50: a web shortcut runs keyact.sh too; its address is written next to the script first (nothing is quoted in the key hook entry)
+	if (action.t === 'link') {
+		if (!action.url) return Promise.resolve({ok: false, text: tt('extrakeys.couldnTPutTheActionScript')});
+		const file = linkFile(action.id);
+		const write = writeFileCommands(file, action.url + '\n').join(' && ') + ` && [ -s '${file}' ] && echo link=ok`;
+		return ensureKeyActScript().then((ready) => (ready ? exec(write, 10000).then((out) => /link=ok/.test(out), () => false) : false))
+			.then((ready): Promise<Outcome> => (ready ? applyExtraKey(code, action) : Promise.resolve({ok: false, text: tt('extrakeys.couldnTPutTheActionScript')})));
 	}
 	return applyExtraKey(code, action);
 }
@@ -64,6 +75,8 @@ export function clearExtraKey (code: number): Promise<Outcome> {
 		if (!read.ok) return Promise.resolve({ok: false, text: read.why});
 		const record = readExtra();
 		const entry = record[String(code)];
+		const old = read.binds[String(code)];
+		const oldLink = old && old.action === 'exec' ? keyLinkId(old.command) : null;
 		const next = unbind(read.binds, code, entry ? entry.previous : null);
 		return writeBinds(next).then((written) => {
 			if (!written.ok) return written;
@@ -71,6 +84,8 @@ export function clearExtraKey (code: number): Promise<Outcome> {
 				if (!same) return {ok: false, text: tt('extrakeys.savedButReadingTheFile')};
 				delete record[String(code)];
 				writeExtra(record);
+				// p50: a web shortcut's address file goes with it, unless another button still points to the same shortcut
+				if (oldLink && !Object.keys(next).some((k) => { const b = next[k]; return b.action === 'exec' && keyLinkId(b.command) === oldLink; })) exec(`rm -f '${linkFile(oldLink)}'`, 5000).catch(() => undefined);
 				if (!Object.keys(next).length) setEngineAtBoot(false);
 				log(`extra key: button ${code} given back`);
 				return {ok: true, text: tt('extrakeys.buttonV1WorksAsLg', {v1: keyLabel(code)})};

@@ -76,3 +76,14 @@ export function WeatherGlyph ({icon}: {icon: 'sun' | 'moon' | 'partly' | 'cloud'
 		</svg>
 	);
 }
+
+/** #65 (design C): a thermometer for the day's high (full) or low (nearly empty), with a filled bulb; language-neutral, drawn like the weather icon. */
+export function RangeGlyph ({kind}: {kind: 'high' | 'low'}) {
+	return (
+		<svg class={'clock__weather-icon clock__weather-icon--range' + (kind === 'low' ? ' clock__weather-icon--low' : '')} viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M10 5.5a2 2 0 0 1 4 0v8.3a4 4 0 1 1-4 0z" />
+			<path d={kind === 'high' ? 'M12 8v8' : 'M12 13v3'} />
+			<circle cx="12" cy="17" r="1.2" fill="currentColor" />
+		</svg>
+	);
+}

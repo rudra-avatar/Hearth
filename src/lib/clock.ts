@@ -1,4 +1,5 @@
 import {t as tt, td} from '../i18n';
+import {DATE_FORMATS, type DateFormat} from './dateformat';
 // Time-of-day text. Pure functions so they are trivially testable.
 
 export type TimeFormat = '12h' | '24h';
@@ -31,6 +32,28 @@ export function dateText (date: Date): string {
 /** "Sunday, 11 October 2026" */
 export function fullDate (date: Date): string {
 	return `${dayName(date)}, ${dateText(date)} ${date.getFullYear()}`;
+}
+
+/** p3 (user 2026-11-13): how the date under the time is written. `full` is the earlier look and the default (saved settings keep it). */
+export {DATE_FORMATS, type DateFormat};
+
+/** The first three letters of a name; names that start in a non-Latin, non-Cyrillic script (Arabic, Thai ...) stay whole. */
+function abbr (name: string): string {
+	return name.charCodeAt(0) >= 0x590 ? name : name.slice(0, 3);
+}
+
+/** "13 November", "13.11.2026", "13/11/2026", "11/13/2026", "2026-11-13", "Fri 13 Nov" (no seconds); any other value gives the full date. */
+export function formatDate (date: Date, format?: DateFormat): string {
+	const d = date.getDate(), m = date.getMonth() + 1, y = date.getFullYear();
+	switch (format) {
+		case 'dayMonth': return dateText(date);
+		case 'dots': return `${pad(d)}.${pad(m)}.${y}`;
+		case 'dmy': return `${pad(d)}/${pad(m)}/${y}`;
+		case 'mdy': return `${pad(m)}/${pad(d)}/${y}`;
+		case 'iso': return `${y}-${pad(m)}-${pad(d)}`;
+		case 'short': return `${abbr(dayName(date))} ${d} ${abbr(td('clock.month' + date.getMonth()))}`;
+		default: return fullDate(date);
+	}
 }
 
 export interface TimeParts {

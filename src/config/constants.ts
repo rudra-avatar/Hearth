@@ -34,7 +34,7 @@ export const TIMING = {
 	lunaTimeoutMs: 4000,
 	toastMs: 2200,
 	clockTickMs: 1000,
-	longPressMs: 600,       // OK held this long opens the tile's menu
+	longPressMs: 400,       // OK held this long opens the tile's menu
 	/** Everything that is not needed to show the home screen (re-reading the app list, the helper check,
 	 *  closing LG Home) waits this long after the launcher appears, so the screen comes up first. */
 	backgroundWorkMs: 5000
@@ -50,7 +50,7 @@ export const WALLPAPER = {
 	probeTimeoutMs: 15000,
 	maxBytes: 8 * 1024 * 1024,    // pictures bigger than this file size are skipped
 	chunkBytes: 98304,            // read per shell call: ~128 KB of base64, safely under the service's output limit; a multiple of 3 so every chunk's base64 stands alone
-	parallelChunks: 3,
-	intervals: [0, 10, 20, 30, 60, 300, 900, 1800, 3600]   // seconds, the choices in Settings; 0 = Each visit (R9: new picture on restart and after 1+ min away)
+	parallelChunks: 6,
+	intervals: [60, 300, 900, 1800, 3600]   // seconds, the choices in Settings (p1): a new picture after Hearth was away this long, and after each restart. A saved 0 (the old Each visit) counts as 60; a saved 10/20/30 stays valid and works the same way (away that long)
 } as const;
 

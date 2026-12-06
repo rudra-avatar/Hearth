@@ -27,7 +27,7 @@ The bar is only a guide. The first part, the download, is a real percent. The in
 
 ## Hearth language
 
-The first row. Press Left or Right to switch between **English**, the languages that come with Hearth (**French, Polish and Brazilian Portuguese** checked by native speakers; **Italian and Thai** (by contributors), **Indonesian, Spanish, German, Arabic and Russian**; no root needed) and **your own language file** (press OK to load it, rooted TVs). The languages made by a computer helper say *(machine translated)* until a person who speaks the language checks them. Anything a language lacks stays in English. Everything changes at once. **Remove the language file** deletes your own file again. How to make or share a language: [Language files](../language_packs.md).
+The first row. Press Left or Right to switch between **English**, the languages that come with Hearth (**French, Polish and Brazilian Portuguese** checked by native speakers; **Italian, Thai, Greek and Dutch** (by contributors), **Indonesian, Spanish, German, Arabic and Russian**; no root needed) and **your own language file** (press OK to load it, rooted TVs). The languages made by a computer helper say *(machine translated)* until a person who speaks the language checks them. Anything a language lacks stays in English. Everything changes at once. **Remove the language file** deletes your own file again. How to make or share a language: [Language files](../language_packs.md).
 
 ## Remote control
 
@@ -62,6 +62,18 @@ Before the first button screen opens, Hearth shows a short warning. If the remot
 - **Set Hearth as the TV's Home app (experimental):** writes Hearth into the TV's own Home setting. It worked on webOS 4.5 and does **not** work on webOS 7.6. It cannot be used together with *Replace LG Home*.
 - **Remove Hearth from the TV's inputs:** shows only if an old Hearth added itself as an input; press OK to take it out.
 - **App list from the TV without root** and **Open Hearth without root: guide:** only on TVs that are not rooted. See [Without root](no-root.md).
+
+## Home key reader (experimental, rooted)
+
+Another way to open Hearth when Home is pressed, for TVs where the Home button mapping does not work (for example older webOS 3 TVs). A small program reads the remote's key events and starts Hearth. It never blocks a key, so LG's own Home screen may flash first. It needs Python on the TV. Use one Home method at a time: turn the reader off before you map the Home button. Off removes it.
+
+## Replace LG Home with SAM on webOS 7 and newer
+
+On webOS 7 the TV may keep a black picture behind Hearth after the takeover restarts the TV's app manager. Hearth now tries a gentler route first (it nudges the TV's own list of blocked apps instead of restarting), backs up the original list, and writes it back when you turn the takeover off or use *Uninstall Hearth and undo all system changes*. If the picture is still black, Hearth runs one careful repair, only when it is safe (no HDMI input or other video is open, the TV is awake), and writes a log. If a repair fails once, it stays off. The Tests tab has a test for this (see [Troubleshooting](../troubleshooting.md)).
+
+## Uninstall Hearth and undo all system changes
+
+The last row of the System tab, outside the groups. It takes back what Hearth changed on the TV, writes one log, restarts the TV when needed and uninstalls Hearth.
 
 ## Memory (rooted, experimental)
 

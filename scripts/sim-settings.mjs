@@ -92,7 +92,8 @@ async function runLang (lang, R, prog) {
       if (!r.helpBody && !r.helpTitle) R.noHelp.push(`${tabLabel} / ${r.label}`);
       if (r.labelClip) R.clipped.push(`${tabLabel} / ${r.label}`);
       if (r.helpClip || r.helpOff) R.helpClipped.push(`${tabLabel} / ${r.label}`);
-      if (r.rowOff) R.off.push(`${tabLabel} / ${r.label}`);
+      // a row seen outside the screen is measured again after the scroll animation (a slow, loaded browser reads it mid-scroll; 2.2.1 audit)
+      if (r.rowOff) { await sleep(700); const again = await read(page); if (again.label === r.label && again.rowOff) R.off.push(`${tabLabel} / ${r.label}`); }
       // screenshots: rows with a home preview (new since 2.1.x), up to 3 per tab, English only
       if (lang === 'en' && r.preview && shots < 3) { shots++; await snap(page, `${lang}_tab${String(t).padStart(2, '0')}_${safe}_row_${r.label.replace(/[^A-Za-z0-9]+/g, '_').slice(0, 40)}`); }
       if (r.group && !r.open) { await key(page, 'Enter', 1, 250); }

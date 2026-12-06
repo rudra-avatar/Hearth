@@ -25,7 +25,7 @@ const g = await import(out);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const ev = (x, y) => ({screenX: x, screenY: y});
-const move = (x, y) => handlers.mousemove({screenX: x, screenY: y, clientX: x, clientY: y});
+const move = (x, y) => handlers.mousemove({screenX: x, screenY: y, clientX: x, clientY: y, stopPropagation: () => {}});
 
 eq(g.hoverGate(ev(1, 1)), 'yes', 'not listening yet: a hover always selects');
 g.startPointerGuard();
@@ -99,5 +99,22 @@ eq([g.edgeDirection(100, box), g.edgeDirection(299, box), g.edgeDirection(300, b
 eq([g.edgeDirection(50, box), g.edgeDirection(1101, box), g.edgeDirection(-1, box), g.edgeDirection(500, {left: 0, width: 0})], [0, 0, 0, 0], 'edge direction: outside the box or unknown: none');
 const t0 = now; handlers.keydown({});
 eq([g.keyPressedSince(t0 - 1), g.keyPressedSince(t0 + 1)], [true, false], 'key press after the start of an edge scroll is seen');
+// 14. p12c: the tile index at x is measured from the first TILE (a centred row of 9 tiles, size 130 + gap 25 = step 155, first tile at x 275: the p12b log's case)
+const at = (x, first = 275, k = 1, n = 9) => g.tileIndexAtX(x, first, k, 25, 155, n);
+eq([at(300), at(495), at(560), at(905), at(1560)], [0, 1, 1, 4, 8], 'tile index from the first tile: 1st, 2nd (x 495 gave the 4th with the track origin), 2nd, 5th, 9th');
+eq([at(100), at(1900), at(-1), g.tileIndexAtX(10, 0, 1, 25, 155, 0)], [0, 8, -1, -1], 'tile index: left of the row = first, right = last, unknown x or empty row = -1');
+eq([at(100 + 77.5 * 3 + 10, 100, 0.5)], [3], 'tile index: fit scale 0.5 (screen px per layout px)');
+// 15. p12d: the global hover filter (mousemove / mouseover / mouseenter reach the page only for a real move, and not right after an arrow key near that spot)
+let stopped = 0;
+const hv = (type, x, y) => { stopped = 0; handlers[type]({screenX: x, screenY: y, clientX: x, clientY: y, stopPropagation: () => { stopped++; }}); return stopped; };
+now += 5000; move(2000, 300);
+eq(hv('mouseenter', 2000, 300), 0, 'filter: an enter right after the real move passes (enter and move of one input)');
+now += 500;
+eq([hv('mouseenter', 2000, 300), hv('mouseover', 2000, 300), hv('mousemove', 2000, 300)], [1, 1, 1], 'filter: repeats at the same spot long after the last move are held back (rows moving under a still pointer)');
+eq([hv('mouseover', 2010, 300), hv('mousemove', 2010, 300)], [0, 0], 'filter: a real move passes');
+handlers.keydown({}); now += 10;
+eq([hv('mouseenter', 2012, 300), hv('mousemove', 2014, 300)], [1, 1], 'filter: right after an arrow key a move near that spot is held back');
+eq(hv('mousemove', 2200, 300), 0, 'filter: a deliberate move (24 px or more) after a key passes');
+now += 800; eq(hv('mouseenter', 2203, 301), 0, 'filter: 700 ms after the key a small real move passes again');
 console.log(fail ? `${fail} FAILED` : 'all ok');
 process.exit(fail ? 1 : 0);

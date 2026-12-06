@@ -36,6 +36,7 @@ nav:
     - Network folder: features/network-folder.md
     - System: features/system.md
     - Without root: features/no-root.md
+    - Home button without root (Home Helper): features/home-helper.md
   - Custom themes: theme/theme-guide.md
   - Language files: language_packs.md
   - Troubleshooting: troubleshooting.md

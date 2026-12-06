@@ -1,6 +1,6 @@
 # Without root
 
-Not rooted? Hearth still works. You open it yourself from the TV's app list.
+Not rooted? Hearth still works. You open it from the TV's app list, or put it on the Home button with TheoGal's Home Helper (see [Home button without root](home-helper.md)).
 
 ## What works
 
@@ -27,10 +27,11 @@ By default Hearth shows a list of well-known apps. To see **all** your apps with
 
 Newer LG TVs refuse a web page's own connection. So a tiny helper that comes with Hearth makes the connection instead. This was **tested on a TV that is not rooted** (webOS 11.2.0, firmware 43.21.44). It may not work on every TV; if it fails, the built-in list stays. The key that pairs Hearth with the TV stays inside Hearth.
 
-## Opening Hearth quickly without root
+## Opening Hearth without root
 
-**LG Home cannot be replaced without root.** The TV closes a normal app when another app opens, and an app cannot see which app is in front. Two ways to get close:
+Hearth itself cannot replace LG Home without root: the TV closes a normal app when another app opens, and an app cannot see which app is in front. For the **Home button on a TV without root**, use the separate project below first.
 
+- **Home Helper by TheoGal (first choice).** [lg-homehelper](https://github.com/TheoGal/lg-homehelper) is a separate helper for TVs without root (Developer Mode is enough). It makes the Home button, and if you like the Magic Remote's app buttons, open Hearth. It is not part of Hearth. Step by step: [Home button without root (Home Helper)](home-helper.md). Not tested by the Hearth author.
 - **Quick Access (any TV).** Open Hearth once. Then **hold a number key 1 to 9** on the remote (or open the TV's *Quick Access* setting) and choose Hearth. From now on, pressing that number key opens Hearth from anywhere. It starts fresh each time, so it is slower than with root.
 - **A second device that stays on (advanced).** A small program on a Raspberry Pi or a home server watches the TV and tells it to open Hearth when LG Home shows. See [webos-vibehack](https://github.com/OmkarK97/webos-vibehack) by OmkarK97. Not tested with Hearth.
 

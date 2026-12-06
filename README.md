@@ -61,7 +61,7 @@ It is a normal webOS app (app ID `tld.my.customlauncher`). On a rooted TV it can
 - **Start the TV straight into Hearth** (rooted). *System, TV start, When the TV turns on, open...* opens Hearth at power-on.
 - **The Home button opens Hearth** (rooted). Hearth bundles the Input Hook key hook and starts it itself, so you need no other app; a helper script covers leaving apps with Back.
 - **Remote buttons** (rooted, experimental). Give the colour buttons and other dedicated buttons of your remote a new job.
-- **Languages.** Hearth's menus can be switched to French, Polish and Brazilian Portuguese (checked by native speakers), to Italian and Thai (by contributors), to Indonesian, Spanish, German, Arabic or Russian (machine translated, waiting for native speakers) or to your own language file. See [Language files](https://rudra-avatar.github.io/Hearth/language_packs/).
+- **Languages.** Hearth's menus can be switched to French, Polish and Brazilian Portuguese (checked by native speakers), to Italian, Thai, Greek and Dutch (by contributors), to Indonesian, Spanish, German, Arabic or Russian (machine translated, waiting for native speakers) or to your own language file. See [Language files](https://rudra-avatar.github.io/Hearth/language_packs/).
 - **Updates.** *Settings, System, Check for updates* lists the newer versions with a short summary of each. On a rooted TV you choose a version and Hearth downloads, checks and installs it, with a progress bar (the Homebrew Channel remains the other way). It looks only when you press OK.
 - **Made to be fast.** The home screen is drawn from saved data first; everything else (app list, weather, helper checks) happens a few seconds later in the background. While another app is in front, Hearth stops its clock and its timers.
 - **Clear messages.** When something cannot work on your TV, Hearth says what and why instead of failing silently, and greys out the options that need a rooted TV.
@@ -128,7 +128,7 @@ The Homebrew Channel lets Hearth run a few fixed commands on the TV. That powers
 - theme and language files
 - uninstalling apps
 
-Without root, Hearth is an app you open yourself; it cannot replace LG Home or start the TV into itself.
+Without root, Hearth is an app you open yourself; Hearth itself cannot replace LG Home or start the TV into itself. To get the Home button on a TV without root, use TheoGal's Home Helper (see *Opening Hearth without root* below).
 
 **More apps on the row without root.** The built-in list only shows well-known apps. Two ways to get the rest:
 
@@ -142,18 +142,18 @@ Without root, Hearth is an app you open yourself; it cannot replace LG Home or s
   ![LG Connect Apps switched On in the TV settings (Network)](docs/screenshots/lg-connect-apps.jpg)
 - **By hand.** The [partridgeworks/webos-launcher](https://github.com/partridgeworks/webos-launcher) guide explains how to add custom apps and icons.
 
-### Opening Hearth without root (no Home replacement possible)
+### Opening Hearth without root
 
-Without root nothing can replace LG Home:
+Hearth itself cannot replace LG Home without root: a normal app is suspended or closed when another app opens, it cannot read which app is in front (the TV refuses it), and a background service exits after a few seconds. For the Home button on a TV without root there is a separate project, **first choice** for non-rooted TVs:
 
-- a normal app is suspended or closed when another app opens
-- it cannot read which app is in front (the TV refuses it)
-- a background service exits after a few seconds
+- **[Home Helper by TheoGal](https://github.com/TheoGal/lg-homehelper)** (lg-homehelper). A separate helper for TVs without root (Developer Mode is enough) that makes the Home button, and optionally the Magic Remote's app buttons, open a launcher such as Hearth. Install both of its packages (the helper and its settings app), open *Home Helper Settings*, choose *Start Home Helper*, allow the TV's question and pick Hearth. Pressing Home three times quickly stops it. It is not part of Hearth and Hearth does not install it. Guide: [Home button without root](https://rudra-avatar.github.io/Hearth/features/home-helper/). Not tested by the Hearth author.
 
-Settings, System has the row *Open Hearth without root: guide* (non-rooted TVs only) with the short version of this section. Two ways to open Hearth:
+Other ways:
 
 - **Quick Access (works on any TV, no root).** Open Hearth once, then use LG's own Quick Access: hold one of the number keys 1-9 on the remote (or open the TV's *Quick Access* setting, name varies by webOS version) and choose Hearth. A later press of that number opens Hearth from any app. The TV starts Hearth fresh each time, so it is slower than a rooted setup.
 - **A second always-on device (advanced).** [webos-vibehack](https://github.com/OmkarK97/webos-vibehack) (MIT) runs a small watcher on a second device that stays on (a Raspberry Pi or home server). It sees which app is in front and tells the TV to open Hearth when LG Home shows. Needs "LG Connect Apps" on. Not tested with Hearth.
+
+Settings, System has the row *Open Hearth without root: guide* (non-rooted TVs only) with the short version of this section.
 
 ### Experimental, not tested on a TV
 
@@ -189,7 +189,7 @@ New to this? The [Beginners guide](https://rudra-avatar.github.io/Hearth/BEGINNE
 
 ### Option 2: install the file yourself
 
-Download `tld.my.customlauncher_<version>_all.ipk` (for example `tld.my.customlauncher_2.2.0_all.ipk`) from the [Releases](../../releases) page, then use one of these. Computer or phone and TV must be on the same network.
+Download `tld.my.customlauncher_<version>_all.ipk` (for example `tld.my.customlauncher_2.3.0_all.ipk`) from the [Releases](../../releases) page, then use one of these. Computer or phone and TV must be on the same network.
 
 - **webOS Dev Manager on a computer** (Windows, Mac, Linux; [download](https://github.com/webosbrew/dev-manager-desktop)). No root needed, Developer Mode is enough.
 - **webOS Dev Manager on an Android phone** (the app *webOS Dev Manager* by webOSbrew on [Google Play](https://play.google.com/store/apps/details?id=org.webosbrew.devman)). The downloaded file is in *Downloads*. We know of no iPhone version.
@@ -473,7 +473,7 @@ A theme puts its values into the normal settings, so you can still change them a
 - the languages that come with Hearth (no root; they arrive with updates)
 - your own language file (OK loads it, rooted TVs)
 
-The bundled French pack (by Foxinou35), Italian pack (by doppiaRR), Polish pack (by sir_RAFIK), Brazilian Portuguese pack (by assanches) and Thai pack (by MangaThatsFine) were written by native speakers. The bundled Indonesian, Spanish, German, Arabic and Russian packs are machine translated and are shown as *(machine translated)* until a native speaker reviews them.
+The bundled French pack (by Foxinou35), Italian pack (by doppiaRR), Polish pack (by sir_RAFIK), Brazilian Portuguese pack (by assanches) Thai pack (by MangaThatsFine), Greek pack (by TheoGal) and Dutch pack (by wouzzie) were written by native speakers. The bundled Indonesian, Spanish, German, Arabic and Russian packs are machine translated and are shown as *(machine translated)* until a native speaker reviews them.
 
 To add a language, see [Language files](https://rudra-avatar.github.io/Hearth/language_packs/) and the *Translation* issue form. Supported scripts: Latin, Cyrillic, Greek and Arabic (left to right).
 
@@ -643,9 +643,11 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
 - **Maksim (lordmax895-oss)**, pull requests #51 and #53: the fallback weather hosts (#51, applied as sent) and the way to connect to a network share (#53, rewritten in Hearth's own code).
 - **MangaThatsFine**, pull request #56: the Thai language pack.
 - **doppiaRR**, pull request #55: the Italian language pack.
+- **wouzzie**, pull request #61: the Dutch language pack.
 - **itsempty77**, issue #47: the report and photos of Hearth drawn too large on a 1280x720 TV, which led to the screen fit in 2.1.5.
 - **James18232**, issue #36: the debugging on a webOS 3.4.3 TV that found how the LG Home tile and button job can work there (sending the Home key) and which remote device takes it.
 - **simbasjungles**, free-my-tv pull request #285: the fix for the "1008" error that newer LG firmware gives a web page's connection to the TV's remote-control service (SSAP): a small packaged service connects with the right origin. Hearth's helper service `tld.my.customlauncher.ssap` follows that idea and is written in Hearth's own code; it is what makes the app list work without root on webOS 11.2.
+- **TheoGal**, issues #62, #63 and #64: the Home Helper for TVs without root (a separate project, named in the guides as the first choice for non-rooted TVs), the opacity and clock thickness fixes, and the Greek language pack with the Inter Greek font suggestion.
 - **Recent apps panel, icon shapes and bottom fade:** community contribution, author not named. The idea and the TV services to call came from it; Hearth's code is its own.
 
 **Projects and ideas:**

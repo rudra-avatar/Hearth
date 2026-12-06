@@ -1,318 +1,434 @@
 [
- {
-  "file": "app.tsx",
-  "text": "empty list"
- },
- {
-  "file": "app.tsx",
-  "text": "read failed: {}"
- },
- {
-  "file": "app.tsx",
-  "text": "could not be fetched"
- },
- {
-  "file": "app.tsx",
-  "text": "just now"
- },
- {
-  "file": "app.tsx",
-  "text": "min ago"
- },
- {
-  "file": "lib/about.ts",
-  "text": "Hearth {}"
- },
- {
-  "file": "lib/homekeycore.ts",
-  "text": "TV_VIDEO (Input)"
- },
- {
-  "file": "lib/inputs.ts",
-  "text": "Streaming Box"
- },
- {
-  "file": "lib/inputs.ts",
-  "text": "Fire TV Stick"
- },
- {
-  "file": "lib/inputs.ts",
-  "text": "Sound Bar"
- },
- {
-  "file": "lib/inputs.ts",
-  "text": "Games Console"
- },
- {
-  "file": "lib/inputs.ts",
-  "text": "HDMI 4"
- },
- {
-  "file": "lib/lifemark.ts",
-  "text": "previous page: none"
- },
- {
-  "file": "lib/lifemark.ts",
-  "text": "previous page: last {} {}s ago"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Theme"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Icons"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Home row"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Labels"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Quiet mode"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Favourites"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Recent apps"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Time and date"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Widget look"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Weather"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Remote control"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "TV start"
- },
- {
-  "file": "lib/prefs.ts",
-  "text": "Memory"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "PlayStation 5"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "PlayStation 4"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Xbox"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Nintendo Switch"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Apple TV"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Fire TV"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Chromecast"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Roku"
- },
- {
-  "file": "lib/sourceicons.ts",
-  "text": "Blu-ray"
- },
- {
-  "file": "lib/bundledcopy.ts",
-  "text": "file read refused"
- },
- {
-  "file": "lib/bundledcopy.ts",
-  "text": "encode failed"
- },
- {
-  "file": "lib/bundledcopy.ts",
-  "text": "not a jpeg"
- },
- {
-  "file": "lib/bundledcopy.ts",
-  "text": "too large"
- },
- {
-  "file": "lib/bundledcopy.ts",
-  "text": "storage full"
- },
- {
-  "file": "lib/languages.ts",
-  "text": "(machine translated)"
- },
- {
-  "file": "app.tsx",
-  "text": "state: theme {}, backdrop {}, wallpaper {}/{}s bg {}, helper {}, SAM {}, keep-ready {}, {}"
- },
- {
-  "file": "app.tsx",
-  "text": "widget off"
- },
- {
-  "file": "lib/storeguard.ts",
-  "text": "store: {} keys, {}k chars"
- },
- {
-  "file": "lib/storeguard.ts",
-  "text": "store top: {}"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "write {} ({}/{})"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "write {}"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "create the folder"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "make the script runnable"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "chmod +x '{}{}'"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "the marker"
- },
- {
-  "file": "lib/bootguardsh.ts",
-  "text": "move into place"
- },
- {
-  "file": "components/Row.tsx",
-  "text": "translate3d({}px, 0, 0)"
- },
- {
-  "file": "components/Row.tsx",
-  "text": "transform {}ms linear"
- },
- {
-  "file": "components/Row.tsx",
-  "text": "translate3d(0, 0, 0)"
- },
- {
-  "file": "lib/keydetect.ts",
-  "text": "unexpected output ({} characters, no end marker)"
- },
- {
-  "file": "lib/keydetect.ts",
-  "text": "no answer"
- },
- {
-  "file": "lib/keydetect.ts",
-  "text": "keys: {}"
- },
- {
-  "file": "lib/homekey.ts",
-  "text": "keys: Home guard on {}"
- },
- {
-  "file": "lib/homekey.ts",
-  "text": "keys: Home guard off"
- },
- {
-  "file": "screens/Updates.tsx",
-  "text": "(test: pretending {})"
- },
- {
-  "file": "lib/lghome.ts",
-  "text": "the helper script could not be written"
- },
- {
-  "file": "lib/lghome.ts",
-  "text": "no answer"
- },
- {
-  "file": "lib/lghome.ts",
-  "text": "the shell did not answer"
- },
- {
-  "file": "lib/fitscale.ts",
-  "text": "px) scale("
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "translate3d(0, {}px, 0)"
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "transform {}ms ease-out"
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "translate3d(0, 0, 0)"
- },
- {
-  "file": "app.tsx",
-  "text": "hidden, timer"
- },
- {
-  "file": "app.tsx",
-  "text": "hidden {} ({})"
- },
- {
-  "file": "app.tsx",
-  "text": "for good"
- },
- {
-  "file": "app.tsx",
-  "text": "ms, back"
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "cubic-bezier(0.45, 0, 0.25, 1)"
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "position:absolute;margin:0;pointer-events:none;top:{}px;left:{}px;width:{}px;opacity:1;-webkit-transition:opac"
- },
- {
-  "file": "screens/Home.tsx",
-  "text": "transform {}ms {}"
- },
- {
-  "file": "components/Wallpaper.tsx",
-  "text": "restart, first frames drawn"
- },
- {
-  "file": "components/Wallpaper.tsx",
-  "text": "still pending on return"
- },
- {
-  "file": "components/Wallpaper.tsx",
-  "text": "back after {} s"
- }
+  {
+    "file": "app.tsx",
+    "text": "empty list"
+  },
+  {
+    "file": "app.tsx",
+    "text": "read failed: {}"
+  },
+  {
+    "file": "app.tsx",
+    "text": "could not be fetched"
+  },
+  {
+    "file": "app.tsx",
+    "text": "just now"
+  },
+  {
+    "file": "app.tsx",
+    "text": "min ago"
+  },
+  {
+    "file": "lib/about.ts",
+    "text": "Hearth {}"
+  },
+  {
+    "file": "lib/homekeycore.ts",
+    "text": "TV_VIDEO (Input)"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "Streaming Box"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "Fire TV Stick"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "Sound Bar"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "Games Console"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "HDMI 4"
+  },
+  {
+    "file": "lib/lifemark.ts",
+    "text": "previous page: none"
+  },
+  {
+    "file": "lib/lifemark.ts",
+    "text": "previous page: last {} {}s ago"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Theme"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Icons"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Home row"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Labels"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Quiet mode"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Favourites"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Recent apps"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Time and date"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Widget look"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Weather"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Remote control"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "TV start"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Memory"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "PlayStation 5"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "PlayStation 4"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Xbox"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Nintendo Switch"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Apple TV"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Fire TV"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Chromecast"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Roku"
+  },
+  {
+    "file": "lib/sourceicons.ts",
+    "text": "Blu-ray"
+  },
+  {
+    "file": "lib/bundledcopy.ts",
+    "text": "file read refused"
+  },
+  {
+    "file": "lib/bundledcopy.ts",
+    "text": "encode failed"
+  },
+  {
+    "file": "lib/bundledcopy.ts",
+    "text": "not a jpeg"
+  },
+  {
+    "file": "lib/bundledcopy.ts",
+    "text": "too large"
+  },
+  {
+    "file": "lib/bundledcopy.ts",
+    "text": "storage full"
+  },
+  {
+    "file": "lib/languages.ts",
+    "text": "(machine translated)"
+  },
+  {
+    "file": "app.tsx",
+    "text": "state: theme {}, backdrop {}, wallpaper {}/{}s bg {}, helper {}, SAM {}, keep-ready {}, {}"
+  },
+  {
+    "file": "app.tsx",
+    "text": "widget off"
+  },
+  {
+    "file": "lib/storeguard.ts",
+    "text": "store: {} keys, {}k chars"
+  },
+  {
+    "file": "lib/storeguard.ts",
+    "text": "store top: {}"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "write {} ({}/{})"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "write {}"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "create the folder"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "make the script runnable"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "chmod +x '{}{}'"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "the marker"
+  },
+  {
+    "file": "lib/bootguardsh.ts",
+    "text": "move into place"
+  },
+  {
+    "file": "components/Row.tsx",
+    "text": "translate3d({}px, 0, 0)"
+  },
+  {
+    "file": "components/Row.tsx",
+    "text": "transform {}ms linear"
+  },
+  {
+    "file": "components/Row.tsx",
+    "text": "translate3d(0, 0, 0)"
+  },
+  {
+    "file": "lib/keydetect.ts",
+    "text": "unexpected output ({} characters, no end marker)"
+  },
+  {
+    "file": "lib/keydetect.ts",
+    "text": "no answer"
+  },
+  {
+    "file": "lib/keydetect.ts",
+    "text": "keys: {}"
+  },
+  {
+    "file": "lib/homekey.ts",
+    "text": "keys: Home guard on {}"
+  },
+  {
+    "file": "lib/homekey.ts",
+    "text": "keys: Home guard off"
+  },
+  {
+    "file": "screens/Updates.tsx",
+    "text": "(test: pretending {})"
+  },
+  {
+    "file": "lib/lghome.ts",
+    "text": "the helper script could not be written"
+  },
+  {
+    "file": "lib/lghome.ts",
+    "text": "no answer"
+  },
+  {
+    "file": "lib/lghome.ts",
+    "text": "the shell did not answer"
+  },
+  {
+    "file": "lib/fitscale.ts",
+    "text": "px) scale("
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "translate3d(0, {}px, 0)"
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "transform {}ms ease-out"
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "translate3d(0, 0, 0)"
+  },
+  {
+    "file": "app.tsx",
+    "text": "hidden, timer"
+  },
+  {
+    "file": "app.tsx",
+    "text": "hidden {} ({})"
+  },
+  {
+    "file": "app.tsx",
+    "text": "for good"
+  },
+  {
+    "file": "app.tsx",
+    "text": "ms, back"
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "cubic-bezier(0.45, 0, 0.25, 1)"
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "position:absolute;margin:0;pointer-events:none;top:{}px;left:{}px;width:{}px;opacity:1;-webkit-transition:opac"
+  },
+  {
+    "file": "screens/Home.tsx",
+    "text": "transform {}ms {}"
+  },
+  {
+    "file": "components/Wallpaper.tsx",
+    "text": "restart, first frames drawn"
+  },
+  {
+    "file": "components/Wallpaper.tsx",
+    "text": "still pending on return"
+  },
+  {
+    "file": "components/Wallpaper.tsx",
+    "text": "back after {} s"
+  },
+  {
+    "file": "components/HomePreview.tsx",
+    "text": "wallpaper__layer wallpaper__layer--on"
+  },
+  {
+    "file": "lib/inputs.ts",
+    "text": "{} ({}); edits {}, matching {}"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Video wallpaper"
+  },
+  {
+    "file": "lib/prefs.ts",
+    "text": "Hearth"
+  },
+  {
+    "file": "lib/settingsexport.ts",
+    "text": "File not found at"
+  },
+  {
+    "file": "lib/settingsexport.ts",
+    "text": "Settings file too large"
+  },
+  {
+    "file": "lib/settingsexport.ts",
+    "text": "Invalid settings format (not a JSON object)"
+  },
+  {
+    "file": "lib/settingsexport.ts",
+    "text": "Failed to write settings to storage"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "Preview stopped"
+  },
+  {
+    "file": "lib/previewscale.ts",
+    "text": "pngdec ! videoconvert"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "No preview"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "too slow"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "load error"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "no size"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "no canvas"
+  },
+  {
+    "file": "lib/wallpaper.ts",
+    "text": "draw failed"
+  },
+  {
+    "file": "components/VideoWallpaper.tsx",
+    "text": "{}: not moving (state {}, {})"
+  },
+  {
+    "file": "components/VideoWallpaper.tsx",
+    "text": "key after the quiet spell"
+  },
+  {
+    "file": "components/VideoWallpaper.tsx",
+    "text": "back after {} s"
+  },
+  {
+    "file": "components/VideoWallpaper.tsx",
+    "text": "back in front"
+  },
+  {
+    "file": "lib/previewscale.ts",
+    "text": "avdec_mjpeg ! videoconvert"
+  },
+  {
+    "file": "lib/previewscale.ts",
+    "text": "decodebin ! videoconvert"
+  },
+  {
+    "file": "lib/previewscale.ts",
+    "text": "decodebin ! videoconvert"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "{}{} {} {} fps{}"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "NO PICTURE"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "NO PICTURE"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "no counters"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "fps shown"
+  },
+  {
+    "file": "lib/testclips.ts",
+    "text": "video wallpaper: {} {}{} {}x{}, playing {} ms after the start, {} over {} s, dropped {}, speed {}"
+  }
 ]

@@ -28,8 +28,8 @@ eq(w.describe(95, true).icon, 'storm', 'thunderstorm');
 eq(w.describe(61, true).icon, 'rain', 'rain');
 eq(w.describe(73, true).icon, 'snow', 'snow');
 const v = w.weatherView(d, 'c', true, 'Pune');
-eq([v.main.indexOf('29°') === 0, v.range, v.city], [true, 'H 31°  L 25°', 'Pune'], 'the clock line');
-eq(w.weatherView(d, 'c', false, '').range, '', 'range can be hidden');
+eq([v.main.indexOf('29°') === 0, v.high, v.low, v.city], [true, '31°', '25°', 'Pune'], 'the clock line');
+eq([w.weatherView(d, 'c', false, '').high, w.weatherView(d, 'c', false, '').low], ['', ''], 'range can be hidden');
 
 eq(w.isFresh(d, 12.97, 77.59, 1000 + 60000), true, 'a minute old is fresh');
 eq(w.isFresh(d, 12.97, 77.59, 1000 + w.FRESH_MS + 1), false, 'older than 30 minutes is not fresh');

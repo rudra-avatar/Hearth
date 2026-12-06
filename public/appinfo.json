@@ -1,6 +1,6 @@
 {
   "id": "tld.my.customlauncher",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "vendor": "tld.my.customlauncher",
   "type": "web",
   "main": "index.html",
@@ -14,5 +14,6 @@
   "transparent": false,
   "splashBackground": "splash.png",
   "requiredMemory": 20,
-  "supportGIP": true
+  "supportGIP": true,
+  "appCategory": ["home"]
 }

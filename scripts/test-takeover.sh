@@ -34,7 +34,7 @@ cat > "$T/luna" <<'M'
 #!/bin/sh
 case "$*" in
   *getAppInfo*) printf '{\n "returnValue": true,\n "appInfo": {\n  "id": "com.webos.app.home",\n  "type": "%s"\n }\n}\n' "$(cat "$T/samtype")" ;;
-  *getConfigs*) [ -f "$T/no_list" ] || printf '{\n "configs": {\n  "profile.blockedAppList": [ "some.blocked.app" ]\n },\n "returnValue": true\n}\n' ;;
+  *getConfigs*) if [ -f "$T/cfgcur" ]; then cat "$T/cfgcur"; elif [ -f "$T/no_list_ok" ]; then echo '{"returnValue": true}'; elif [ ! -f "$T/no_list" ]; then printf '{\n "configs": {\n  "profile.blockedAppList": [ "some.blocked.app" ]\n },\n "returnValue": true\n}\n'; fi ;;
   *setConfigs*) echo "setConfigs $*" >> "$T/luna.log"
                 case "$*" in *tld.my.customlauncher.rescan*) [ -f "$T/obey_nudge" ] && { if grep -q " $APP_DIR " "$MOUNTS"; then echo web > "$T/samtype"; else echo native > "$T/samtype"; fi; } ;; esac
                 echo '{"returnValue": true}' ;;
@@ -44,6 +44,9 @@ case "$*" in
   *applicationManager/scan*) echo "scan $*" >> "$T/luna.log"
                 [ -f "$T/obey_scan" ] && { if grep -q " $APP_DIR " "$MOUNTS"; then echo web > "$T/samtype"; else echo native > "$T/samtype"; fi; echo '{"returnValue": true}'; } || echo '{"returnValue": false, "errorText": "unknown method"}' ;;
   *killApp*) echo "killApp $*" >> "$T/luna.log"; echo '{"returnValue": true}' ;;
+  *debugScalerStatus*) if [ -s "$T/scaler_seq" ]; then v=$(head -n 1 "$T/scaler_seq"); sed 1d "$T/scaler_seq" > "$T/seq.new"; cat "$T/seq.new" > "$T/scaler_seq"; printf '{"returnValue": true, "main": {"vssForegroundAppID": "%s", "vssClientAppID": "x"}}' "$v"; else cat "$T/scaler" 2>/dev/null; fi ;;
+  *videooutput/getStatus*) cat "$T/vstatus" 2>/dev/null ;;
+  *getPowerState*) cat "$T/power" 2>/dev/null ;;
   *getForegroundAppInfo*) cat "$T/front" 2>/dev/null ;;
   *listLaunchPoints*) echo '{"returnValue": true, "launchPoints": [{"id": "a.app.one", "title": "One"}, {"id": "a.app.two", "title": "Two"}, {"id": "a.app.three", "title": "Three"}]}' ;;
   *closeByAppId*) echo "closeByAppId $*" >> "$T/luna.log"; echo '{"returnValue": true}' ;;
@@ -57,6 +60,11 @@ case "$*" in
   *"kill -s 9 sam.service"*|*"restart --no-block sam"*)
       echo "sam restarted (boot-attempt present: $([ -f "$DIR/boot-attempt" ] && echo yes || echo no))" >> "$T/restarts"
       if grep -q " $APP_DIR " "$MOUNTS"; then echo web > "$T/samtype"; else echo native > "$T/samtype"; fi ;;
+  *"restart videooutputd.service"*) echo "restart videooutputd" >> "$T/restarts"
+      [ -f "$T/fix_vo" ] && printf '{"returnValue": true, "main": {"vssForegroundAppID": "tld.my.customlauncher"}}' > "$T/scaler"
+      [ -f "$T/client_after_vo" ] && printf '{"returnValue":true,"video":[{"sink":"MAIN","connected":false}],"clients":[{"appId":"com.webos.app.hdmi1"}]}' > "$T/vstatus" ;;
+  *"restart umediaserver.service"*) echo "restart umediaserver" >> "$T/restarts"
+      [ -f "$T/fix_ums" ] && printf '{"returnValue": true, "main": {"vssForegroundAppID": "tld.my.customlauncher"}}' > "$T/scaler" ;;
   *is-failed*) exit 1 ;;
 esac
 exit 0
@@ -68,10 +76,10 @@ run () {
     T="$T" DIR="$D" APP_DIR="$APP" LAUNCHER="$L" LINK="$T/init.d/47-launcher-takeover" LOG="$T/log" LOCK="$T/lock" \
     GUARD_PID="$T/guard.pid" PROC="$T/proc" MOUNTS="$T/mounts" LUNA_SEND="${LUNA_OVERRIDE:-$T/luna}" MOUNT_CMD="$T/mount" UMOUNT_CMD="$T/umount" \
     WATCH_PID="$T/watch.pid" VERIFY_PID="$T/verify.pid" FAKE_NOW="$FAKE_NOW" ALIVE_FILE="$T/alive" MARK_FILE="$T/mark" KEEP_LOG="$T/keep.log" \
-    KILL_CMD="$T/kill" KILL_LOG="$T/kills" BLOCK_SCHEMA="$T/schema" SYSTEMCTL="$T/systemctl" KILLALL="$T/killall" UPTIME_FILE="$T/uptime" NAP=true WAIT_SAM=3 DRY_RUN=1 sh "$D/takeover.sh" "$@"
+    COUNTRY_DIR="$T/country" SAM_BIN="$T/sambin" KILL_CMD="$T/kill" KILL_LOG="$T/kills" BLOCK_SCHEMA="$T/schema" SYSTEMCTL="$T/systemctl" KILLALL="$T/killall" UPTIME_FILE="$T/uptime" RESTART_MARK="$T/restart-mark" REPAIR_DONE="$T/repaired" REPAIR_PID="$T/repair.pid" REPAIR_SETTLE=0 NAP=true WAIT_SAM=3 DRY_RUN=1 sh "$D/takeover.sh" "$@"
 }
 echo 5000 > "$T/uptime"
-reset () { [ -f "$T/watch.pid" ] && kill -9 "$(cat "$T/watch.pid")" 2>/dev/null; rm -f "$T/watch.pid" "$T/verify.pid" "$T/fg_once" "$T/alive" "$T/mark" "$T/keep.log"; FAKE_NOW=; unset LUNA_OVERRIDE; : > "$T/mounts"; echo native > "$T/samtype"; echo 5000 > "$T/uptime"; rm -f "$T/restarts" "$T/schema" "$D/allow-restart" "$D/method" "$D/boot-attempt" "$T/kills" "$T/luna.log" "$T/log" "$D/enabled" "$T/init.d/47-launcher-takeover" "$T/lock" "$T/obey_nudge" "$T/obey_block" "$T/obey_scan" "$T/no_list" "$T/front"; }
+reset () { [ -f "$T/watch.pid" ] && kill -9 "$(cat "$T/watch.pid")" 2>/dev/null; rm -f "$T/watch.pid" "$T/verify.pid" "$T/fg_once" "$T/alive" "$T/mark" "$T/keep.log"; FAKE_NOW=; unset LUNA_OVERRIDE; : > "$T/mounts"; echo native > "$T/samtype"; echo 5000 > "$T/uptime"; rm -f "$T/restarts" "$T/schema" "$D/allow-restart" "$D/method" "$D/boot-attempt" "$T/kills" "$T/luna.log" "$T/log" "$D/enabled" "$T/init.d/47-launcher-takeover" "$T/lock" "$T/obey_nudge" "$T/obey_block" "$T/obey_scan" "$T/no_list" "$T/front" "$T/restart-mark" "$T/repaired" "$T/repair.pid" "$D/repair-off" "$D/repair-try" "$D/repair.log" "$T/scaler" "$T/scaler_seq" "$T/vstatus" "$T/power" "$T/fix_vo" "$T/fix_ums" "$T/client_after_vo"; }
 mounted () { grep -q " $APP " "$T/mounts" && echo yes || echo no; }
 kills () { [ -f "$T/kills" ] && tr '\n' ' ' < "$T/kills" | sed 's/ $//' || echo none; }
 
@@ -146,6 +154,44 @@ check "no gentle way, no permission: needs-restart" "$(run on | tail -n 1)" "nee
 check "no gentle way, no permission: nothing was mounted" "$(mounted)" "no"
 check "no gentle way, no permission: sam was not restarted" "$([ -f "$T/restarts" ] && echo restarted || echo no)" "no"
 check "no gentle way, no permission: nothing is kept for boot" "$([ -e "$D/enabled" ] || [ -e "$T/init.d/47-launcher-takeover" ] || echo none)" "none"
+
+# ---- webOS 7 country-file route (p52b-1): configd answers but holds no list; LG's country file is the start ----
+reset; rm -rf "$T/country" "$T/cfgcur" "$T/luna.log" "$T/restarts" "$D/blocklist-original" "$T/schema" "$T/no_list"
+mkdir -p "$T/country"; echo '{ "blocked_applist": [ "lg.blocked.one" ] }' > "$T/country/DE.json"
+echo 'x profile.blockedAppList x' > "$T/sambin"; touch "$T/no_list_ok" "$T/obey_nudge"
+check "country file: applied without a restart" "$(run on | tail -n 1)" "applied"
+check "country file: the shim is mounted" "$(mounted)" "yes"
+check "country file: sam was not restarted" "$([ -f "$T/restarts" ] && echo restarted || echo no)" "no"
+check "country file: the nudge started from LG's list" "$(grep -c 'setConfigs.*lg.blocked.one.*tld.my.customlauncher.rescan' "$T/luna.log")" "1"
+check "country file: LG's list was written back last" "$(grep setConfigs "$T/luna.log" | tail -n 1 | grep -c 'blockedAppList\\\?"\?:\?\[\?.*lg.blocked.one' )" "1"
+check "country file: the original list is kept" "$(sed -n 's/^list=//p' "$D/blocklist-original")" '[ "lg.blocked.one" ]'
+check "country file: the kept source is named" "$(sed -n 's/^source=//p' "$D/blocklist-original")" "country-file"
+check "country file: the log says it used the country list" "$(grep -c 'using LG.s country file list' "$T/log")" "1"
+# taking it off: the fake configd still shows our entry, so the original goes back
+printf '{"configs": {"profile.blockedAppList": [ "lg.blocked.one","tld.my.customlauncher.rescan" ]}, "returnValue": true}\n' > "$T/cfgcur"
+n0=$(grep -c setConfigs "$T/luna.log")
+check "off (country file): removed" "$(run off | tail -n 1)" "removed"
+check "off (country file): the original list was written back" "$(grep -c 'restore: the original blocked-app list (country-file) was written back' "$T/log")" "1"
+# a list that is not ours is never touched
+printf '{"configs": {"profile.blockedAppList": [ "other.list" ]}, "returnValue": true}\n' > "$T/cfgcur"
+n0=$(grep -c setConfigs "$T/luna.log")
+run off >/dev/null
+check "off: a list without our entry is left alone" "$(( $(grep -c setConfigs "$T/luna.log") - n0 ))" "0"
+check "off: and the log says so" "$(grep -c 'has no Hearth entry: left as it is' "$T/log" | awk '{print ($1>=1)?"yes":"no"}')" "yes"
+rm -f "$T/cfgcur"
+
+# country file refused: two files, or sam does not name the key: no gentle way, the usual refusal
+reset; rm -f "$D/blocklist-original" "$T/luna.log" "$T/restarts"; echo '{ "blocked_applist": [ ] }' > "$T/country/FR.json"
+check "two country files: needs-restart" "$(run on | tail -n 1)" "needs-restart"
+check "two country files: nothing was mounted" "$(mounted)" "no"
+check "two country files: no list kept" "$([ -e "$D/blocklist-original" ] && echo kept || echo none)" "none"
+rm -f "$T/country/FR.json"; echo 'nothing here' > "$T/sambin"
+check "sam without the key: needs-restart" "$(run on | tail -n 1)" "needs-restart"
+echo 'x profile.blockedAppList x' > "$T/sambin"
+reset; touch "$T/no_list_ok" "$T/obey_nudge"; echo '{ "blocked_applist": [ ] }' > "$T/country/DE.json"
+check "empty country list: applied" "$(run on | tail -n 1)" "applied"
+check "empty country list: only our entry was added and removed" "$(grep -c 'setConfigs.*\[.*tld.my.customlauncher.rescan.*\]' "$T/luna.log")" "1"
+run off >/dev/null; reset; rm -rf "$T/country" "$T/sambin" "$D/blocklist-original"; rm -f "$T/no_list_ok" "$T/obey_nudge" "$T/luna.log" "$T/restarts"
 
 # ---- only the plain scan works (nothing else does) ----
 reset; touch "$T/no_list" "$T/obey_scan" "$T/schema"
@@ -368,6 +414,84 @@ no"
 : > "$D/enabled"
 check "apply when switched on but not in place (after a reboot): puts it in place" "$(run apply | tail -n 1; mounted)" "applied
 yes"
+
+# ---- p52b-2: the picture repair after our own sam restart (#68) ----
+ME=tld.my.customlauncher
+setscaler () { printf '{"returnValue": true, "main": {"vssForegroundAppID": "%s", "vssClientAppID": "x"}}' "$1" > "$T/scaler"; }
+healthy () {   # a TV where the gate is open: Hearth in front, active, no other client, no video playing
+    printf '{"appId": "%s"}\n' "$ME" > "$T/front"; echo '{"returnValue": true, "state": "Active"}' > "$T/power"
+    echo '{"returnValue":true,"video":[{"sink":"MAIN","connected":false,"muted":false}],"clients":[]}' > "$T/vstatus"
+    printf 'pre=app\nup=100\nat=00:00:00\n' > "$T/restart-mark"; setscaler none
+}
+restarts () { [ -f "$T/restarts" ] && grep -c '^restart ' "$T/restarts" || echo 0; }
+rlogs () { cat "$D/repair.log" 2>/dev/null; }
+
+reset; healthy; touch "$T/fix_vo"
+run repairjob >/dev/null
+check "repair: scaler none twice -> videooutputd restarted, nothing else" "$(grep '^restart ' "$T/restarts" | tr '\n' ' ')" "restart videooutputd "
+check "repair: success is logged" "$(rlogs | grep -c 'repaired: the scaler names an app again')" "1"
+check "repair: no switch-off after a success" "$([ -f "$D/repair-off" ] && echo off || echo on)" "on"
+check "repair: the try mark is gone after it" "$([ -f "$D/repair-try" ] && echo left || echo gone)" "gone"
+run repairjob >/dev/null
+check "repair: once per boot (a second run restarts nothing)" "$(restarts)" "1"
+
+reset; healthy; touch "$T/fix_ums"
+run repairjob >/dev/null
+check "repair: umediaserver only when videooutputd did not help" "$(grep '^restart ' "$T/restarts" | tr '\n' ' ')" "restart videooutputd restart umediaserver "
+check "repair: and then it counts as repaired" "$([ -f "$D/repair-off" ] && echo off || echo on)" "on"
+
+reset; healthy
+run repairjob >/dev/null
+check "repair: nothing helped -> both units tried" "$(restarts)" "2"
+check "repair: nothing helped -> switched off for good" "$([ -f "$D/repair-off" ] && echo off || echo on)" "off"
+rm -f "$T/repaired" "$T/restarts"
+run repairjob >/dev/null
+check "repair: switched off -> a later restart repairs nothing" "$(restarts)" "0"
+check "repair: status says repair-off" "$(run status | grep -c repair-off)" "1"
+
+gate_closed () {   # gate_closed <label> : after the setup the caller made, no unit may be restarted
+    run repairjob >/dev/null
+    check "repair gate: $1" "$(restarts)" "0"
+}
+reset; healthy; setscaler "$ME"; gate_closed "the scaler names an app: nothing to repair"
+reset; healthy; printf 'pre=none\nup=100\n' > "$T/restart-mark"; gate_closed "the read before our restart was already none"
+reset; healthy; printf 'pre=unknown\nup=100\n' > "$T/restart-mark"; gate_closed "the read before our restart gave no answer"
+reset; healthy; rm -f "$T/restart-mark"; gate_closed "no sam restart of ours in this boot"
+reset; healthy; echo '{"returnValue":true,"video":[{"sink":"MAIN","connected":false}],"clients":[{"appId":"com.webos.app.hdmi1"}]}' > "$T/vstatus"; gate_closed "an HDMI input is open behind Hearth (the Test 139 case)"
+reset; healthy; echo '{"returnValue":true,"video":[{"sink":"MAIN","connected":false}],"clients":[{"appId":"hotstar"}]}' > "$T/vstatus"; gate_closed "another app is a video client"
+reset; healthy; echo '{"returnValue":true,"video":[{"sink":"MAIN","connected":true,"muted":false}],"clients":[]}' > "$T/vstatus"; gate_closed "video is playing (MAIN sink connected)"
+reset; healthy; : > "$T/vstatus"; gate_closed "the video status gave no answer"
+reset; healthy; printf '{"appId": "com.webos.app.hdmi1"}\n' > "$T/front"; gate_closed "an HDMI input is in front"
+reset; healthy; printf '{"appId": "youtube.leanback.v4"}\n' > "$T/front"; gate_closed "another app is in front"
+reset; healthy; printf '{"appId": "com.webos.app.screensaver"}\n' > "$T/front"; gate_closed "the saver is in front"
+reset; healthy; : > "$T/front"; gate_closed "the app in front is unknown"
+reset; healthy; echo '{"returnValue": true, "state": "Screen Saver"}' > "$T/power"; gate_closed "power state Screen Saver"
+reset; healthy; echo '{"returnValue": true, "state": "Active Standby"}' > "$T/power"; gate_closed "TV not active (standby)"
+reset; healthy; rm -f "$T/power"; gate_closed "power state unknown"
+reset; healthy; : > "$T/scaler"; gate_closed "the scaler gave no answer"
+reset; healthy; printf 'none\napp\n' > "$T/scaler_seq"; gate_closed "none on the first read, an app on the second (it settled by itself)"
+reset; healthy; : > "$D/repair-off"; gate_closed "switched off earlier"
+reset; healthy; : > "$T/repaired"; gate_closed "already tried in this boot"
+
+reset; healthy; touch "$T/client_after_vo"
+run repairjob >/dev/null
+check "repair ladder: an input appearing after step 1 stops step 2" "$(grep '^restart ' "$T/restarts" | tr '\n' ' ')" "restart videooutputd "
+check "repair ladder: a stopped repair does not switch itself off" "$([ -f "$D/repair-off" ] && echo off || echo on)" "on"
+check "repair ladder: the stop is logged with its reason" "$(rlogs | grep -c 'umediaserver: not restarted, video-client:com.webos.app.hdmi1')" "1"
+
+# a repair that never finished (TV power-cycled in the middle) switches the repair off at the next start
+reset; : > "$D/enabled"; : > "$D/repair-try"; touch "$T/obey_nudge"
+run boot >/dev/null
+check "repair: a repair that never finished is switched off at the next start" "$([ -f "$D/repair-off" ] && echo off || echo on)" "off"
+check "repair: and its try mark is gone" "$([ -f "$D/repair-try" ] && echo left || echo gone)" "gone"
+
+# end to end: our own sam restart records the scaler read before it, then the check runs after it
+reset; touch "$D/allow-restart"; healthy; rm -f "$T/restart-mark"; setscaler "$ME"
+run on >/dev/null
+check "restart: the read before our sam restart is kept" "$(sed -n 's/^pre=//p' "$T/restart-mark")" "app"
+check "restart: the check after it ran and found nothing to repair" "$(rlogs | grep -c 'no repair needed: scaler app')" "1"
+check "restart: no video unit was touched" "$(grep -c '^restart v\|^restart u' "$T/restarts" 2>/dev/null)" "0"
+reset
 
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "takeover.sh: all passed" || { echo "takeover.sh: FAILURES"; exit 1; }

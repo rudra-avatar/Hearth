@@ -1,8 +1,10 @@
 // Browser simulation of the home screen (Playwright + Chromium, no TV): relaunch bursts, return from another app, held key, pointer edge scroll, hover.
 // Run: build (`npx vite build`), serve `dist` (`cd dist && python3 -m http.server 8765 &`), then `node scripts/sim-browser.mjs http://localhost:8765 [S1..S10]`.
-// S9 Settings open: relaunch, burst, short hidden flicker keep it, a real trip away (hidden 3 s+) closes it. S10 pointer edge scroll speed per *Row scroll speed* level.
+// S9 Settings open: ONE relaunch and a short hidden flicker keep it, a real trip away (hidden 3 s+) closes it; a burst of relaunches 150-2000 ms apart
+// closes it too (p33e: two relaunches = Home pressed twice, a burst cannot be told from it; by design, 2.2.1 audit). S10 pointer edge scroll speed per *Row scroll speed* level.
 // Not part of `npm test` (needs a server and Playwright; this path is the sandbox's global install). A browser is not a TV: timing and speed are not measured.
 // S1 relaunch burst (highlight must stay), S2 same with the second row open, S3 return from another app (follows When Home is pressed), S4 one relaunch in front,
+// S11 only a seen Home key restarts the highlight (relaunch bursts without a key never do),
 // S5 held Right, S6 pointer in the right 20% (S8 is the cleaner version), S7 hover across the middle, S8 right edge to the end, then left edge back.
 import {chromium} from '/opt/npm-tools/node_modules/playwright/index.mjs';
 const BASE = process.argv[2];            // http://localhost:8765 (new) or :8766 (old)
@@ -97,14 +99,34 @@ if (WHICH === 'all' || WHICH === 'S3') {
   }
 }
 
-// S4: real Home press on the home screen (relaunch while in front), homeFocus last + Netflix last opened
+// S4: ONE relaunch in front without a Home key: the highlight stays (homeFocus last + Netflix last opened; a seen key = S11)
 if (WHICH === 'all' || WHICH === 'S4') {
   const p = await open({...BASECFG, homeFocus: 'last'}, {'customlauncher-last-opened': 'netflix'});
   await key(p, 'ArrowRight', 6);
   const a = await st(p);
   await relaunch(p); await sleep(500);
   const b = await st(p);
-  say(`S4 one relaunch in front, homeFocus last: idx ${a.idx} (${a.label}) -> ${b.idx} (${b.label})`);
+  say(`S4 one relaunch in front without a Home key, homeFocus last (must stay): idx ${a.idx} (${a.label}) -> ${b.idx} (${b.label})`);
+  await p.ctx.close();
+}
+
+// S11 (2.2.1 audit): only a Home key the page saw restarts the highlight; relaunches without a key (bursts, 300 ms apart) never do.
+if (WHICH === 'all' || WHICH === 'S11') {
+  const homeKey = (page) => page.evaluate(() => { const e = new KeyboardEvent('keydown', {bubbles: true, cancelable: true}); Object.defineProperty(e, 'keyCode', {get: () => 773}); window.dispatchEvent(e); });
+  const p = await open({...BASECFG, homeFocus: 'last'}, {'customlauncher-last-opened': 'netflix'});
+  await key(p, 'ArrowRight', 2);
+  const a = await st(p);
+  await relaunch(p); await sleep(500); await relaunch(p); await sleep(300); await relaunch(p); await sleep(300);
+  const b = await st(p);
+  await homeKey(p); await relaunch(p); await sleep(600);
+  const c = await st(p);
+  await sleep(1200);          // the key counts for HOME_KEY_MS (1 s) after it was seen
+  await key(p, 'ArrowRight', 2);
+  for (let i = 0; i < 3; i++) { await relaunch(p); await sleep(300); }
+  const d = await st(p);
+  const ok = b.idx === a.idx && c.idx !== a.idx && d.idx === c.idx + 2;
+  say(`S11 start idx ${a.idx} (${a.label}); 3 relaunches without a Home key: ${b.idx} (must stay ${a.idx}); Home key + relaunch: ${c.idx} (${c.label}, must move to the last-opened tile); Right x2 then 3 relaunches without a key: ${d.idx} (must be ${c.idx + 2}) -> ${ok ? 'OK' : 'FAIL'}`);
+  say('  page errors: ' + JSON.stringify(p.errs));
   await p.ctx.close();
 }
 
@@ -197,7 +219,7 @@ const openSettings = async (page) => { await key(page, 'ArrowLeft', 1, 400); awa
 if (WHICH === 'all' || WHICH === 'S9') {
   const tests = [
     ['one relaunch event', async (p) => { await relaunch(p); await sleep(600); }],
-    ['relaunch burst (4 in 1.2 s)', async (p) => { for (let i = 0; i < 4; i++) { await relaunch(p); await sleep(300); } await sleep(400); }],
+    ['relaunch burst (4 in 1.2 s; closes by design, p33e)', async (p) => { for (let i = 0; i < 4; i++) { await relaunch(p); await sleep(300); } await sleep(400); }],
     ['hidden flicker 150 ms (visibilitychange)', async (p) => {
       await p.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(150);
       await p.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(600); }],

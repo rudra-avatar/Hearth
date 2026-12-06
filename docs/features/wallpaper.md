@@ -31,3 +31,40 @@ A big picture makes the TV work harder. **The best size is 1920x1080**: it looks
 
 ![Clouds wallpaper](../screenshots/home-clouds.jpg)
 ![Lava wallpaper](../screenshots/home-lava.jpg)
+
+## Send pictures from your phone (rooted TV)
+
+Put a picture from your phone on the TV without a USB stick.
+
+1. On the TV open **Settings, Wallpaper**, press OK on the wallpaper picker row and choose **Send pictures from your phone** at the top of the picker.
+2. The TV shows a QR code and a web address. The phone and the TV must be on the **same Wi-Fi or network**.
+3. Scan the code with the phone camera (or type the address into the phone's browser).
+4. On the phone page choose a picture and press **Set as Wallpaper**.
+5. Hearth crops the picture to 16:9, saves it in the TV's Wallpapers folder and shows it as your wallpaper. The phone page then says it is done.
+
+Good to know:
+
+- Back on the remote closes the screen; the sending page on the phone stops working with it, so a stored link no longer opens anything.
+- Only phones on your own network can reach it, and only while the screen is open.
+- Hearth never deletes the picture on your phone. The copy on the TV can be removed later in the picker (hold OK).
+- If the page does not open: check both devices use the same Wi-Fi (not a guest network) and that the address on the TV matches. Run **Test 46** (see [Troubleshooting](../troubleshooting.md)) if a picture stays black.
+
+## Delete a picture from the picker (rooted TV)
+
+In the picker, **hold OK** on a picture, video, theme, language file or folder to delete it from the TV. Hearth asks first; a folder asks twice. Only files inside Hearth's own folders can be deleted.
+
+## Opacity
+
+**Wallpaper: opacity** (Wallpaper tab) sets how solid the picture is. Lower values soften it toward black.
+
+## Video wallpaper (rooted TV, experimental)
+
+A looping video behind the home row.
+
+1. Copy your video to `/media/developer/hearth-videos` on the TV, or put it on a USB stick.
+2. In **Settings, Wallpaper** press OK on **Video wallpaper** and pick the file (.mp4, .m4v, .mov or .webm). Left or right on the row turns it off or on.
+3. Go back to Home. The picture wallpaper shows until the video starts, and again if the video fails.
+
+Formats: most likely to work are .mp4 with H.264 up to 1080p, HEVC (H.265), and .webm with VP9. 4K H.264 at 60 fps, 10-bit H.264 and AV1 may or may not play on your TV. The video runs only while Hearth is in front and uses more of the TV than a picture, so older TVs may stutter; choose a shorter, lower-resolution clip if so. While a video wallpaper is on, the picture rows are greyed out.
+
+The picker shows a preview of a large picture faster than before: it reads the file in big pieces and shrinks it in the web view. A very large picture can still take a few seconds the first time.

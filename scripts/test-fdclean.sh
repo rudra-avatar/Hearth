@@ -5,7 +5,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 check () { if [ "$2" = "$3" ]; then echo "ok  $1"; else echo "FAIL $1: got '$2', wanted '$3'"; exit 1; fi; }
 
-FILES="src/homehook/apply.sh src/homehook/homehook.sh src/homehook/watch.sh src/remap/apply.sh src/screensaver/screensaver.sh src/takeover/takeover.sh src/preload/preload.sh src/keepready/keepready.sh"
+FILES="src/homehook/apply.sh src/homehook/homehook.sh src/homehook/watch.sh src/remap/apply.sh src/screensaver/screensaver.sh src/takeover/takeover.sh src/preload/preload.sh src/keepready/keepready.sh src/passivehome/passivehome.sh"
 ref=""
 for f in $FILES; do
     sed -n '/^# >>> fdclean/,/^# <<< fdclean/p' "$HERE/$f" > "$T/snip"

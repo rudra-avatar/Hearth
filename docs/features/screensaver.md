@@ -24,3 +24,4 @@ Good to know:
 - Put your own saver pictures in `/media/developer/screensavers` (see [Wallpaper](wallpaper.md#your-own-pictures-rooted-tv)).
 - **On webOS 10 and newer this is untested.** The TV's own saver is built differently there and some TVs refuse the change. Some TVs also hold the saver back (OLED, or inputs with no signal).
 - If it does not work, switch on the Debug tab (see [System](system.md#debug-tab)) and send us the report.
+- For a black screen at the start or at each loop of the saver, or a saver that does not start, run **Test 44. Saver report: full** (Tests tab) once with the Hearth saver on and once off, and send `/tmp/hearth-saver-full.txt` (see [Troubleshooting](../troubleshooting.md)).

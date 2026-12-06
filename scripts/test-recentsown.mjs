@@ -1,0 +1,31 @@
+// p52j (#69) recents fallback list + p52i (#71) Test 145 pure parts. Run: node scripts/test-recentsown.mjs
+import {build} from 'esbuild';
+const fail = [];
+const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fail.push(m); };
+const load = async (name) => {
+	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
+	await build({entryPoints: [new URL(`../src/lib/${name}.ts`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+	return import(out);
+};
+const r = await load('recentsown');
+const known = [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}, {id: 'c', title: 'C'}, {id: 'me', title: 'Hearth'}, {id: 'home', title: 'Home'}];
+const skip = ['me', 'home'];
+let l = r.ownRecents(['b', 'input:hdmi1', 'a', 'zzz'], [], known, [], skip);
+ok(l.map((x) => x.id).join() === 'b,a' && l[0].title === 'B', 'history order, only installed apps');
+l = r.ownRecents(['b', 'a'], ['c', 'me'], known, [], skip);
+ok(l.map((x) => x.id).join() === 'b,a,c', 'running apps Hearth did not start come after the history, Hearth is skipped');
+l = r.ownRecents(['b', 'a'], [], known, ['b'], skip);
+ok(l.map((x) => x.id).join() === 'a', 'a closed app is not listed');
+l = r.ownRecents(['b', 'a'], ['b'], known, ['b'], skip);
+ok(l.map((x) => x.id).join() === 'b,a', 'a closed app that runs again is listed');
+const many = Array.from({length: 15}, (_, i) => ({id: 'x' + i, title: 'X' + i}));
+ok(r.ownRecents(many.map((m) => m.id), [], many, [], []).length === 10, 'at most 10');
+ok(r.markClosed(['a'], ['b', 'a']).join() === 'b,a', 'markClosed: no duplicates, newest first');
+ok(r.markOpenedAgain(['a', 'b'], 'a').join() === 'b' && r.markOpenedAgain(['a'], 'z').join() === 'a', 'markOpenedAgain');
+const w = await load('probewallcmd');
+ok(w.sniffType('ff d8 ff e0') === 'JPEG' && w.sniffType('89504e47') === 'PNG' && w.sniffType('424d3600') === 'BMP', 'sniff jpeg png bmp');
+ok(w.sniffType('52494646aabbccdd57454250') === 'WebP', 'sniff webp');
+ok(/^unknown/.test(w.sniffType('00112233')) && w.sniffType('') === 'unreadable', 'sniff unknown');
+ok(w.pickTarget('image', '/x/a.jpg', ['/y/b.jpg']) === '/x/a.jpg' && w.pickTarget('folder', '/y', ['/y/b.jpg']) === '/y/b.jpg' && w.pickTarget('gradient', '', []) === '', 'pickTarget');
+ok(/head -c 16/.test(w.factsCommand("/a'b.jpg", '/a')) && w.factsCommand('', '/a').indexOf('/nonexistent') > 0, 'factsCommand quotes and handles no file');
+process.exit(fail.length ? 1 : 0);

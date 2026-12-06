@@ -1,5 +1,5 @@
 // Browser simulation of the screens behind Settings rows (Playwright + Chromium, no TV), English only (p33c):
-//   essentials (Edit Essentials), themes, languages, cities, updates, undo (opened, never confirmed), mostused, quiet (hide + dim + wake), saver (rows and probe).
+//   essentials (Edit Essentials), themes, languages, cities, updates, undo (opened, never confirmed), mostused, quiet (hide + dim + wake), saver (row *Show it now*; the probe row was removed in the p54 audit).
 // Run: build (`npx vite build`), serve `dist` (`cd dist && setsid nohup python3 -m http.server 8765 &`), then
 //   node scripts/sim-screens.mjs http://localhost:8765 <outdir> [scenario ...]      (default: all; one process per few scenarios may run in parallel)
 // Every scenario has its own browser context and a watchdog (SIM_WATCHDOG_MS, default 90000): a stuck one is reported, the others go on.
@@ -77,7 +77,7 @@ const S = {};
 S.essentials = async (page, log) => {
   await openSettings(page); await tabIndex(page, 1);
   const before = await page.evaluate(() => document.querySelectorAll('.settings .option').length);
-  const row = await findRow(page, /^Edit Essentials/);
+  const row = await findRow(page, /^(Edit Essentials|Add\/edit settings rows)/);
   if (!row) return log('FAIL row "Edit Essentials" not found');
   await key(page, 'Enter', 1, 700);
   const si = await screenInfo(page); const rows = await pickerRows(page);
@@ -96,7 +96,7 @@ S.essentials = async (page, log) => {
   await snap(page, 'essentials_after');
   // reset to the default list: the last row of the edit screen
   await key(page, 'ArrowUp', 1, 300);
-  const row2 = await findRow(page, /^Edit Essentials/, 60);
+  const row2 = await findRow(page, /^(Edit Essentials|Add\/edit settings rows)/, 60);
   await key(page, 'Enter', 1, 700);
   await key(page, 'ArrowUp', 1, 300);                     // from the first row Up = ?
   const r3 = await pickerRows(page); log(`edit screen again: ${r3.length} rows, focused "${(r3.find((r) => r.focused) || {}).label}"`);
@@ -218,14 +218,6 @@ S.saver = async (page, log) => {
   await key(page, 'Enter', 1, 900);
   const o = await page.evaluate(() => ({overlay: !!document.querySelector('[class*="saver"], [class*="probe"]'), settings: !!document.querySelector('.screen--settings')}));
   log(`Enter: ${JSON.stringify(o)} (the QML saver itself runs only on the TV)`);
-  await key(page, 'ArrowUp', 40, 20); await tabIndex(page, 3);
-  const probe = await findRow(page, /Saver probe: light video, Fill \+ care/, 70);
-  if (!probe) return log('Tests tab: probe row not found');
-  log(`probe row "${probe.label}", disabled ${probe.disabled}`);
-  await snap(page, 'saver_probe_row');
-  await key(page, 'Enter', 1, 1500);
-  const msg = await page.evaluate(() => { const f = document.querySelector('.settings .option--focused'); return f ? f.textContent.replace(/\s+/g, ' ').trim().slice(0, 240) : ''; });
-  log(`after Enter: ${msg}`); await snap(page, 'saver_probe_after');
 };
 
 S.extrakeys = async (page, log) => {

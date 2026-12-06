@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.3.0
+
+A release about fewer black screens, more ways to set your wallpaper, a Home button for TVs without root, and Greek and Dutch.
+
+### Changes
+
+- **Home button without root.** TheoGal's separate *Home Helper* (github.com/TheoGal/lg-homehelper) is now the first choice named in the README, the guides and Hearth's own guide (Settings, System, *Open Hearth without root: guide*). It needs Developer Mode only. New guide page: *Home button without root (Home Helper)*. Hearth itself still cannot take over Home without root. Thanks to TheoGal (issue #62).
+- **Wallpaper from your phone** (rooted). *Send pictures from your phone* in the wallpaper picker shows a QR code; the phone page has one button, *Set as Wallpaper*, which crops the picture to 16:9 and saves it in the TV's Wallpapers folder. Hearth never deletes the picture on the phone.
+- **Video wallpaper** (rooted, experimental). A looping video behind Home from `/media/developer/hearth-videos` or a USB drive (.mp4, .m4v, .mov, .webm).
+- **Faster picture picker.** Big pictures are read in large pieces and shrunk in the web view, so the preview appears sooner. Hold OK on a picture, video, theme, language file or folder to delete it from the TV (asked first; a folder asks twice).
+- **Wallpaper: opacity** blends the picture into a black base. Thanks to TheoGal (issue #63).
+- **Widget.** *Widget: date format* (several styles), *Weather: show today's high and low* with thermometer icons (no letters), and separate *Clock*, *Date* and *Weather thickness* rows (date and weather can follow the clock). Thanks to TheoGal (issue #63) and to the reporter of issue #65.
+- **Fonts.** More fonts offer more thicknesses, and a font only offers the thicknesses it has. Greek text is drawn in the Inter Greek font (TheoGal, issue #64).
+- **Number keys open apps** and **Web shortcuts** (Apps & Sources): the keys 1 to 9 open the tile at that place; a web shortcut is a tile that opens a web page and can also be a target for a remote button.
+- **Home key reader (experimental, rooted).** An extra way to open Hearth on Home for TVs where the Home button mapping does not work (older webOS 3 TVs). It never blocks a key. One Home method at a time.
+- **Replace LG Home with SAM on webOS 7 and newer.** A gentler route first (the TV's own list of blocked apps is nudged instead of restarting its app manager), a backup of the original list that *Undo* and uninstall write back, and a careful repair of a black picture when the TV is awake and no other video or input is open (tried once, with a full log). Reports of a black screen after the takeover (issue #68) led to this.
+- **Recent apps** also works on TVs without the TV's own recent list (webOS 4.4; issue #69).
+- **Uninstall Hearth and undo all system changes** is now the last row of the System tab, outside the groups.
+- **Tests tab.** Four reports for open problems: *44. Saver report: full*, *45. SAM takeover: picture repair log*, *46. Wallpaper load report*, *47. Input icons report*. Finished tests were removed and the rest renumbered.
+- **Languages.** Greek (issue #64, TheoGal) and Dutch (pull request #61, wouzzie) join as bundled languages with a human label. Arabic, German, Spanish, Indonesian and Russian stay *(machine translated)*. All new texts exist in every bundled language.
+- **Guides.** A new guide page, *Home button without root (Home Helper)*, and fuller guides for sending pictures from the phone, the video wallpaper, the SAM takeover on webOS 7 and the Tests tab reports.
+
+### Fixes
+
+- The highlight restarts on a Home key only when the page really saw a Home key; a relaunch burst no longer sends it back to the first app.
+- *Show* in the screen saver rows no longer warns falsely when the TV did start the saver.
+- Plural endings in Arabic, Indonesian and Italian no longer print a stray space.
+
+### Removed
+
+- The *Input Hook fork* build and the *pointer block module* (3.9 MB `libmagicpointer.so`) were removed; neither was used by any row. *Undo* still cleans up TVs that had them.
+
+### Texts
+
+- The new texts were machine translated into Arabic, German, Spanish, Indonesian and Russian and machine-filled into the human-reviewed packs (French, Italian, Polish, Brazilian Portuguese, Thai, Greek, Dutch) without changing their labels. Corrections are welcome.
+
+
 ## 2.2.0
 
 A bigger release: a calmer Settings screen with help and previews, an Essentials tab you can edit, *Most used* ordering, a network folder, many more buttons to map, and Italian and Thai language packs.

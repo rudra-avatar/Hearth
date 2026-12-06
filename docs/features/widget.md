@@ -13,6 +13,12 @@ The widget is the group of time, date and weather at the top of the home screen.
 
 ![Home with the weather line](../screenshots/home-weather.jpg)
 
+## Date format and weather high and low
+
+- **Widget: date format** chooses how the date under the time is written, for example 13 November, 13.11.2026, 2026-11-13 or Fri 13 Nov. The default is the full date with the weekday.
+- **Weather: show today's high and low** adds two small thermometers after the weather: a full one before today's high and an almost empty one before the low (no letters, so it reads in every language).
+- **Clock thickness, Date thickness and Weather thickness:** date and weather can follow the clock (*Auto*) or have their own thickness. Every font offers only the thicknesses it really has.
+
 ## About the weather and privacy
 
 The weather comes from [Open-Meteo](https://open-meteo.com), a free service with no account. Hearth sends only the place's map position (and the words you type in the city search). It asks a few seconds after Hearth appears and then every 30 minutes while Hearth is in front. The last answer is kept, so the home screen never waits for the internet. An answer older than 6 hours is not shown. It needs the TV to be online.

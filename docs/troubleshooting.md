@@ -57,3 +57,17 @@ rm -f /home/root/.config/lginputhook/keybinds.json
 - **After updating to 2.0.0 my look changed.** That happens once on purpose. Settings, Look, **Restore my settings from before the update** brings it back.
 - **No full app list without root.** Turn **LG Connect Apps** on, then use the app-list row in Settings, System and press OK on the TV when it asks. See [Without root](features/no-root.md). It may not work on every TV.
 - **The screen saver does not start.** Make sure the TV's own screen saver is on. Some TVs hold it back (OLED, inputs with no signal). On webOS 10 and newer it is untested.
+
+## Reports for open problems (Tests tab)
+
+If a developer asks for a report, switch **Settings, System, Show the Debug tab** on, open the **Tests** tab on a rooted TV, run the test and send the file it names. The tests for the current open problems are:
+
+- **44. Saver report: full** (about 60 s): run it once with the Hearth screen saver on and once with it off; it writes `/tmp/hearth-saver-full.txt`. For a black screen at the start or at each loop of the saver, or a saver that does not start.
+- **45. SAM takeover: picture repair log** (about 3 s): reads the log of the black-picture repair after *Replace LG Home with SAM* (see [System](features/system.md)).
+- **46. Wallpaper load report** (about 10 s): for your own picture that stays black or does not load; it writes `/tmp/hearth-wallpaper-load.txt`.
+- **47. Input icons report** (about 3 s): for an input's own icon that goes back to the default after the TV was switched off; it writes `/tmp/hearth-inputs-icons.txt`.
+
+## The Home button without root
+
+On a TV that is not rooted, Hearth cannot take over Home by itself. Use TheoGal's Home Helper: see [Home button without root](features/home-helper.md).
+

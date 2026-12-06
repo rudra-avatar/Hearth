@@ -57,6 +57,11 @@ Press **Back** on the home row to see the apps you used lately. **OK** opens one
 
 **Settings, Look, Home row, When Home is pressed** decides where the highlight starts: on the **first app** (the starting choice on a new install), or on the app you **opened last**. Right after you switch the TV on, the highlight always starts on the first app until you open something.
 
+## Number keys and web shortcuts
+
+- **Number keys open apps** (Apps & Sources, off by default): the keys 1 to 9 on the remote open the tile at that place on the home row.
+- **Web shortcuts** (Settings, Apps & Sources, Web shortcuts): add a tile that opens a web page. Hold OK on it to edit; it is deleted in the same place. A web shortcut can also be a target when you map a remote button.
+
 ## Essentials, help and previews
 
 ![The Essentials tab](../screenshots/settings-essentials.jpg)

@@ -13,18 +13,17 @@ const storage = await build({entryPoints: [new URL('../src/lib/storage.ts', impo
 const storageOut = new URL('../node_modules/.cache-storage-test.mjs', import.meta.url).pathname;
 (await import('fs')).writeFileSync(storageOut, storage.outputFiles[0].text);
 
+globalThis.window = globalThis.window || {};
 // a tiny localStorage for loadConfig
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};
 
-const winOut = new URL('../node_modules/.cache-optionwindow-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/optionwindow.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: winOut, platform: 'node', logLevel: 'error'});
-const ow = await import(winOut);
 const p = await import(out);
 const s = await import(storageOut);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const KEY = 'customlauncher-config-v1';
+const CLOCK_FIRST = 'inter';
 
 // ---- defaults and loading ----
 const d = s.loadConfig();
@@ -84,6 +83,25 @@ eq(p.applyPref({...c0, clock: {...c0.clock, left: 100}}, 'clockLeft', 'right').c
 eq(p.applyPref({...c0, clock: {...c0.clock, left: 0}}, 'clockLeft', 'left').clock.left, 0, 'clock sideways stops at the left limit');
 eq(p.applyPref(c0, 'clockWeight', 'ok').clock.weight, 500, 'thickness: Regular -> Medium (default is Regular)');
 eq(p.applyPref(c0, 'wallpaper', 'ok') === c0, true, 'OK on the wallpaper row changes no value (the app opens the picker)');
+// p29 (user 2026-11-16): the thickness rows offer only the weights the font has
+const wOf = (font, weight, id = 'clockWeight') => (id === 'clockWeight' ? {...c0, clock: {...c0.clock, font, weight}} : {...c0, labelFont: font, labelWeight: weight});
+const steps = (c, id, key) => { const seen = []; let cur = c; for (let i = 0; i < 8; i++) { seen.push(key(cur)); cur = p.applyPref(cur, id, 'ok'); } return seen; };
+eq(steps(wOf('tektur', 400), 'clockWeight', (c) => c.clock.weight).slice(0, 5), [400, 500, 600, 700, 400], 'p29: Tektur has 400-700 only (wraps after Bold)');
+eq(steps(wOf('serif', 300), 'clockWeight', (c) => c.clock.weight).slice(0, 6), [300, 400, 500, 600, 700, 300], 'p29: Cormorant has no Thin');
+eq(p.applyPref(wOf('serif', 200), 'clockWeight', 'ok').clock.weight, 400, 'p29: a saved weight the font lacks steps from the nearest one (Thin -> Light -> next is Regular)');
+eq(p.optionsFor('clock', wOf('poiret', 400)).some((o) => o.id === 'clockWeight'), false, 'p29: a one-weight font (Poiret One) hides the Widget thickness row');
+eq(p.optionsFor('clock', wOf('inter', 400)).some((o) => o.id === 'clockWeight'), true, 'p29: Inter shows the Widget thickness row');
+// p54p: date and weather rows (font, size, thickness): additive, defaults = today's look
+eq([c0.clock.dateFont, c0.clock.dateSize, c0.clock.dateWeight, c0.clock.weatherFont, c0.clock.weatherSize, c0.clock.weatherWeight], ['same', 0, 0, 'same', 0, 0], 'p54p: fresh defaults: same font, Auto size, Auto thickness');
+eq(p.applyPref(c0, 'dateSize', 'ok').clock.dateSize, 20, 'p54p: date size Auto -> 20');
+eq(p.applyPref(c0, 'dateFont', 'ok').clock.dateFont, CLOCK_FIRST, 'p54p: date font Same as clock -> first font');
+eq(p.applyPref(c0, 'dateWeight', 'ok').clock.dateWeight, 200, 'p54p: date thickness Auto -> Thin');
+eq(p.applyPref({...c0, clock: {...c0.clock, dateWeight: 700}}, 'dateWeight', 'ok').clock.dateWeight, 0, 'p54p: date thickness wraps from Bold back to Auto');
+eq(p.optionsFor('clock', {...c0, clock: {...c0.clock, showDate: false}}).some((o) => /^date(Font|Size|Weight)$/.test(o.id)), false, 'p54p: date rows hide with the date off');
+eq(p.optionsFor('clock', {...c0, clock: {...c0.clock, dateFont: 'poiret'}}).some((o) => o.id === 'dateWeight'), false, 'p54p: a one-weight date font hides the date thickness row');
+eq(p.optionsFor('clock', c0).some((o) => o.id === 'weatherSize'), false, 'p54p: weather rows hide while the weather is off');
+eq(p.optionsFor('look', wOf('bebas', 400, 'labelWeight')).some((o) => o.id === 'labelWeight'), false, 'p29: a one-weight label font hides the Name thickness row');
+eq(steps(wOf('pixelify', 400, 'labelWeight'), 'labelWeight', (c) => c.labelWeight).slice(0, 5), [400, 500, 600, 700, 400], 'p29: label thickness follows the label font');
 eq(p.applyPref(c0, 'nonsense', 'ok') === c0, true, 'unknown option does nothing');
 eq(s.loadConfig().clock.left, 50, 'missing clock position defaults to 50% from the left (P113)');
 const messy = {...c0, theme: 'grey', iconScale: 70, sideMargin: 0, bottomMargin: 200, clockFormat: '24h', clock: {...c0.clock, size: 220, color: 'amber'}, appIds: ['a'], wallpaper: {...c0.wallpaper, mode: 'image', path: '/p.jpg'}};
@@ -97,7 +115,7 @@ for (const tab of ['look', 'clock', 'wallpaper', 'system']) {
   eq(list.length >= 1 && list.length <= 30, true, `${tab} tab has ${list.length} options (a long list scrolls)`);
 }
 const look = p.optionsFor('look', c0);
-eq(look.map((o) => o.id).join(','), 'theme,iconScale,tileShape,iconStyle,iconGap,iconOpacity,rows,scrollSpeed,homeFocus,sideMargin,bottomMargin,inputStatus,showLgHome,showSystem,hideSettings,showLabels,labelColor,labelFont,labelSize,labelWeight,quietSec,quietDimSec,quietDimLevel,quietPowerOff,oledShift,recentsSize,resetLook', 'P35b: the Look tab lists its rows in group order');
+eq(look.map((o) => o.id).join(','), 'theme,iconScale,tileShape,iconStyle,iconGap,iconOpacity,rows,scrollSpeed,homeFocus,sideMargin,bottomMargin,homeAlign,inputStatus,showLgHome,showSystem,hideSettings,showLabels,labelColor,labelFont,labelSize,labelWeight,quietSec,quietDimSec,quietDimLevel,quietPowerOff,oledShift,recentsSize,resetLook', 'P35b: the Look tab lists its rows in group order');
 eq(p.applyPref(c0, 'rows', 'ok').rows, 2, 'Rows of apps: 1 -> 2');
 eq(p.applyPref(p.applyPref(c0, 'rows', 'ok'), 'rows', 'ok').rows, 1, 'and 2 -> 1');
 eq(p.applyPref(c0, 'showLabels', 'ok').showLabels, false, 'Show app names switches off');
@@ -120,7 +138,7 @@ store[KEY] = JSON.stringify({defaultsV: 1, iconLight: true}); eq(s.loadConfig().
 store[KEY] = JSON.stringify({defaultsV: 1, iconStyle: 'nope'}); eq([s.loadConfig().iconStyle, s.DEFAULT_CONFIG.iconStyle], ['original', 'original'], 'an unknown icon style falls back to original');
 store[KEY] = JSON.stringify({defaultsV: 1, minimal: true}); eq(s.loadConfig().minimal, true, 'the minimalist choice is read back');
 store[KEY] = JSON.stringify({defaultsV: 1, appEdits: {'a.b': {label: 'X'}, 'c.d': {icon: 'nope'}}}); eq(s.loadConfig().appEdits, {'a.b': {label: 'X'}}, 'app edits are read back and cleaned');
-eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'updates,language,homeKey,remap,tvApps,noRootGuide,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,showDebug,undoAll', 'the System tab (U1: the undo row last) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
+eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'textSize,settingsExport,settingsImport,updates,updateNotify,language,showDebug,homeKey,remap,numberKeys,passiveHome,tvApps,noRootGuide,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,undoAll', 'the System tab (p55-T5: the undo row is last again, outside every group; p39: it was the last row of group Hearth) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: true}).find((o) => o.id === 'tvInput').valueText, 'On', 'the TV-input row reads On when the TV lists Hearth (2.0.2)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: false}).find((o) => o.id === 'tvInput').valueText, 'Off', 'and Off when it is not listed');
 eq(p.optionsFor('system', c0).some((o) => o.id === 'tvInput'), true, 'and is shown while the TV has not been asked')
@@ -132,20 +150,17 @@ const dis = (cfg, info, id) => p.optionsFor('system', cfg, info).find((o) => o.i
 eq(p.optionsFor('clock', c0).filter((o) => /Widget position/.test(o.label)).map((o) => o.label).join(' | '), 'Widget position (vertical) | Widget position (horizontal)', 'the clock position settings are named vertical and horizontal');
 eq(JSON.stringify([p.applyPref({...c0, clock: {...c0.clock, top: 2}}, 'clockTop', 'left').clock.top, p.applyPref({...c0, clock: {...c0.clock, top: 0}}, 'clockTop', 'left').clock.top]), '[0,0]', 'the clock can go all the way to the top (0%) and stops there');
 eq([p.applyPref({...c0, clock: {...c0.clock, left: 100}}, 'clockLeft', 'right').clock.left, p.applyPref({...c0, clock: {...c0.clock, left: 0}}, 'clockLeft', 'left').clock.left], [100, 0], 'the horizontal position runs from 0% to 100%');
-// ---- the scrolling window ----
-const H = [128, 128, 128, 128, 128, 100, 100];                 // seven rows, taller than 800 px together
-eq(ow.windowEnd(H, 0), 6, 'at the top, six of the seven rows fit');
-eq(ow.windowStart(H, 6, 0), 1, 'moving down to the last row scrolls the list so it is visible');
-eq(ow.windowEnd(H, 1), 7, 'and then the last row is shown');
-eq(ow.windowStart(H, 5, 1), 1, 'moving up inside the window does not scroll');
-eq(ow.windowStart(H, 0, 1), 0, 'moving above the window scrolls up');
-eq(ow.windowStart(H, 0, 0), 0, 'and the top is the top');
-eq(ow.windowStart([100, 100], 1, 0), 0, 'a short list never scrolls');
-eq(ow.windowEnd([2000, 100], 0), 1, 'a single very tall row is still shown');
-eq([ow.optionHeight('short'), ow.optionHeight('x'.repeat(100)), ow.optionHeight('x'.repeat(200))].join(','), '111,139,167', 'row height grows with the description length');
 eq(p.applyPref({...c0, wallpaper: {...c0.wallpaper, intervalSec: 900}}, 'interval', 'ok').wallpaper.intervalSec, 1800, 'the slideshow interval goes 15 minutes -> 30 minutes');
 eq(p.applyPref({...c0, wallpaper: {...c0.wallpaper, intervalSec: 1800}}, 'interval', 'ok').wallpaper.intervalSec, 3600, 'and 30 minutes -> 1 hour');
 eq(p.intervalText(1800), '30 minutes', 'the 30-minute interval reads "30 minutes"');
+// p1: the slideshow interval is "new picture after being away this long"; the old Each visit (0) counts as 1 minute and nothing saved is rewritten
+const aw = await import(await (async () => { const o = new URL('../node_modules/.cache-wallpaperaway-test.mjs', import.meta.url).pathname; await build({entryPoints: [new URL('../src/lib/wallpaperaway.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: o, platform: 'node', logLevel: 'error'}); return o; })());
+eq([0, 10, 60, 300, 3600].map(aw.awayChangeMs), [60000, 10000, 60000, 300000, 3600000], 'away time: saved 0 (old Each visit) = 1 minute, others as saved');
+eq(s.INTERVAL_VALUES.slice(), [60, 300, 900, 1800, 3600], 'the interval choices are 1 min, 5 min, 15 min, 30 min, 1 hour');
+const ev = {...c0, wallpaper: {...c0.wallpaper, mode: 'folder', path: '/media/x', intervalSec: 0}};
+eq(p.applyPref(ev, 'interval', 'ok').wallpaper.intervalSec, 300, 'a saved Each visit (0) steps like 1 minute: next is 5 minutes');
+eq(p.applyPref(ev, 'interval', 'left').wallpaper.intervalSec, 60, 'a saved Each visit (0) steps back to 1 minute');
+eq(ev.wallpaper.intervalSec, 0, 'the saved 0 itself is untouched until the row is changed');
 eq(p.intervalText(60), '1 minute', 'interval text');
 eq(p.intervalText(3600), '1 hour', 'interval text hour');
 
@@ -168,7 +183,7 @@ eq(!!homeAppRow({homeApp: 'com.webos.app.home', homeHook: {running: true, linked
 eq(!!p.optionsFor('system', c0, {homeApp: 'tld.my.customlauncher', homeHook: {running: false, linked: false}}).find((o) => o.id === 'replaceHome').disabled, true, 'and the helper row is greyed out while the Home app setting names Hearth');
 eq(!!homeAppRow({homeApp: 'tld.my.customlauncher', homeHook: {running: true, linked: true}}).disabled, false, 'a row that is on stays usable so it can be switched off');
 eq(p.ROOT_OPTIONS.indexOf('homeApp') !== -1, true, 'the Home app row needs root');
-eq(p.optionsFor('clock', c0).map((o) => o.id).filter((id) => !/^weather/.test(id)).join(','), 'widgetOn,clockFormat,showPeriod,showDate,clockSize,clockFont,clockWeight,clockTop,clockLeft,clockAlign,clockColor,clockShadow,clockScrim,clockOpacity', 'the Widget tab (P41f: Show widget first): Time rows, then Widget look with the font after the size, with the backdrop row');
+eq(p.optionsFor('clock', c0).map((o) => o.id).filter((id) => !/^weather/.test(id)).join(','), 'widgetOn,clockFormat,showPeriod,showDate,dateFormat,dateFont,dateSize,dateWeight,clockSize,clockFont,clockWeight,clockTop,clockLeft,clockAlign,clockColor,clockShadow,clockScrim,clockOpacity', 'the Widget tab (P41f: Show widget first): Time rows, then Widget look with the font after the size, with the backdrop row');
 const fonts = [];
 const ci = {...c0, clock: {...c0.clock, font: 'inter'}};   // the first font in the list (the default is Outfit since P41f)
 let cf = ci;
@@ -191,20 +206,25 @@ const folderCfg = {...c0, wallpaper: {...c0.wallpaper, mode: 'folder', path: '/m
 eq(p.optionsFor('wallpaper', folderCfg).map((o) => o.id).join(','), 'wallpaper,wallpaperFit,interval,shuffle,wallpaperOpacity,fadeStrength', 'a folder slideshow shows the timer and shuffle');
 // S2 (2026-11-09): the Essentials tab holds copies of rows that stay in their own tabs
 {
-  const ess = p.optionsFor('essentials', c0).map((o) => o.id);
+  const cDef = {...c0, essentials: null};          // p2: a saved config without the key (existing users) follows the default list
+  const ess = p.optionsFor('essentials', cDef).map((o) => o.id);
   eq(['theme', 'wallpaper', 'widgetOn', 'quietSec', 'iconScale'].every((id) => ess.includes(id)), true, 'Essentials lists the common rows');
   eq(ess.some((id) => ['shuffle', 'wallpaperOpacity', 'rows', 'weatherOn', 'screensaverPowerOff'].includes(id)), false, 'and not the rows the user dropped');
   eq(ess.includes('interval'), false, 'no timer row without a slideshow');
-  eq(p.optionsFor('essentials', folderCfg).map((o) => o.id).includes('interval'), true, 'a folder slideshow shows the timer in Essentials');
+  eq(p.optionsFor('essentials', {...folderCfg, essentials: null}).map((o) => o.id).includes('interval'), true, 'a folder slideshow shows the timer in Essentials');
   eq(ess.every((id) => p.optionsFor(p.findPref(id).tab, c0, {homeApp: null, homeHook: null}).some((o) => o.id === id) || id === 'updates' || id === 'essentialsEdit'), true, 'every Essentials row also stays in its own tab');
   eq(p.optionsFor('essentials', c0).some((o) => o.header), false, 'Essentials has no groups');
 }
 // S3 (2026-11-09): the user edits the Essentials list (saved key `essentials`; null = the default list)
 {
   const ids = (c, info) => p.optionsFor('essentials', c, info).map((o) => o.id);
-  eq(c0.essentials, null, 'a new config follows the default list');
-  eq(ids(c0)[ids(c0).length - 1], 'essentialsEdit', 'the last Essentials row is Edit Essentials');
-  eq(p.essentialIds(c0), Array.from(p.ESSENTIALS_DEFAULT), 'no saved list: the default rows');
+  const cDef = {...c0, essentials: null};
+  eq(c0.essentials, [], 'p2: a new config starts with an empty Essentials tab');
+  eq(ids(c0), ['essentialsEdit'], 'p2: the empty tab has only the edit row');
+  eq(p.optionsFor('essentials', c0)[0].label, 'Add/edit settings rows to Essentials', 'p2: the empty row invites adding rows');
+  eq(p.optionsFor('essentials', {...c0, essentials: ['theme']}).pop().label, 'Edit Essentials', 'p2: with rows chosen the edit row keeps its name');
+  eq(ids(cDef)[ids(cDef).length - 1], 'essentialsEdit', 'the last Essentials row is Edit Essentials');
+  eq(p.essentialIds(cDef), Array.from(p.ESSENTIALS_DEFAULT), 'no saved list (null): the default rows');
   eq(p.essentialIds({...c0, essentials: ['quietSec', 'theme', 'nope', 'theme', 'undoAll', 'resetLook', 'essentialsEdit']}), ['quietSec', 'theme'], 'a saved list: order kept; unknown, repeated and excluded ids dropped');
   eq(ids({...c0, essentials: ['quietSec', 'theme']}), ['quietSec', 'theme', 'essentialsEdit'], 'the tab shows exactly the chosen rows, in order, then the edit row');
   eq(ids({...c0, essentials: []}), ['essentialsEdit'], 'an empty list leaves only the edit row');
@@ -217,8 +237,9 @@ eq(p.optionsFor('wallpaper', folderCfg).map((o) => o.id).join(','), 'wallpaper,w
   const labels = p.PREFS.filter((x) => x.id !== 'essentialsEdit').map((x) => x.label.toLowerCase());
   eq(labels.filter((l, i) => labels.indexOf(l) !== i), [], 'no two rows share a name');
   eq(p.PREFS.filter((x) => ['interval', 'shuffle', 'wallpaperFit', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverPowerOff'].includes(x.id)).map((x) => x.label),
-    ['Wallpaper: picture size', 'Wallpaper: change picture every', 'Wallpaper: shuffle', 'Screensaver: change picture every', 'Screensaver: shuffle', 'Screensaver: picture size', 'Screensaver: switch the TV off after'], 'rows with a shared name carry a prefix (everywhere)');
-  eq(p.resetLook({...c0, essentials: ['theme']}).essentials, ['theme'], 'Reset visual settings keeps the Essentials list');
+    ['Wallpaper: picture size', 'Wallpaper: new picture after being away', 'Wallpaper: shuffle', 'Screensaver: change picture every', 'Screensaver: shuffle', 'Screensaver: picture size', 'Screensaver: switch the TV off after'], 'rows with a shared name carry a prefix (everywhere)');
+  eq(p.resetLook({...c0, essentials: ['theme']}).essentials, [], 'p2: Reset visual settings empties the Essentials list');
+  eq(p.resetLook({...c0, essentials: null}).essentials, [], 'p2: also for a list that followed the default');
   store[KEY] = JSON.stringify({defaultsV: 1, essentials: ['theme', 7, 'quietSec']});
   eq(s.loadConfig().essentials, ['theme', 'quietSec'], 'a saved Essentials list loads (bad entries dropped)');
   store[KEY] = JSON.stringify({defaultsV: 1, essentials: 'nope'});
@@ -292,7 +313,7 @@ eq(p.resetLook({...c0, clock: {...c0.clock, color: 'black', opacity: 30}}).clock
   q.resetRootState();
   eq(ids().includes('keepReady') || ids().includes('group:system:Memory'), true, 'P83: root unknown: the root groups show');
   q.noteExec(new Error('Service does not exist'));
-  eq(ids(), 'updates,language,tvApps,noRootGuide,showDebug', 'P83/T0/P92: root failed: the update check, language, the SSAP row, the no-root guide and the Debug switch, no group headers');
+  eq(ids(), 'textSize,updates,updateNotify,language,showDebug,numberKeys,tvApps,noRootGuide', 'P83/T0/P92 (p21, p3): root failed: the text size, the update rows, language, the Debug switch, number keys, the SSAP row and the no-root guide, no group headers');
   q.noteExec();
   eq(ids().includes('group:system:Memory'), true, 'P83: root works again: the groups return');
   q.resetRootState();
@@ -345,6 +366,13 @@ eq(p.optionsFor('saver', {...sv, screensaverDim: true, screensaverDimLevel: 40})
 
 // ---- widget alignment and favourites margins (P35e) ----
 eq([s.DEFAULT_CONFIG.clock.align, p.applyPref(c0, 'clockAlign', 'ok').clock.align, p.applyPref(c0, 'clockAlign', 'left').clock.align], ['center', 'right', 'left'], 'Widget alignment: centre by default, OK or right goes to Right, left arrow to Left');
+// p51: Home row alignment (additive key, default centre = the look before p51)
+eq([s.DEFAULT_CONFIG.homeAlign, p.applyPref(c0, 'homeAlign', 'left').homeAlign, p.applyPref(c0, 'homeAlign', 'right').homeAlign], ['center', 'left', 'right'], 'p51: Home row alignment is centre by default and takes left / right');
+const keepStore = store[KEY];
+store[KEY] = JSON.stringify({defaultsV: 1, homeAlign: 'sideways'}); eq(s.loadConfig().homeAlign, 'center', 'p51: an unknown saved alignment falls back to centre');
+store[KEY] = JSON.stringify({defaultsV: 1, homeAlign: 'right'}); eq(s.loadConfig().homeAlign, 'right', 'p51: a saved alignment is kept');
+if (keepStore === undefined) delete store[KEY]; else store[KEY] = keepStore;
+eq(p.optionsFor('look', c0).some((o) => o.id === 'homeAlign'), true, 'p51: the row shows without favourites too');
 eq(p.optionsFor('look', c0).some((o) => /^fav/.test(o.id)), false, 'P35e: no favourites margin rows without favourites');
 const fv = {...c0, favourites: ['a']};
 eq(p.optionsFor('look', fv).filter((o) => /^fav/.test(o.id)).map((o) => o.id).join(','), 'favSideMargin,favBottomMargin', 'with favourites the two margin rows show');

@@ -2,6 +2,18 @@
   "format": 1,
   "versions": [
     {
+      "version": "2.3.0",
+      "date": "2026-12-06",
+      "summary": [
+        "Home button without root: TheoGal's Home Helper is now the first choice, with a step-by-step guide.",
+        "Send pictures from your phone and a video wallpaper (rooted); faster picture picker; weather high and low with thermometer icons.",
+        "Greek and Dutch languages; a safer Replace LG Home with SAM on webOS 7; four new reports in the Tests tab."
+      ],
+      "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.0/tld.my.customlauncher_2.3.0_all.ipk",
+      "sha256": "68993920566f1bf894b342f9e648fc302fb2c3f1a35c9bbc1e6d56cccb0f941a",
+      "size": 20654164
+    },
+    {
       "version": "2.2.0",
       "date": "2026-11-11",
       "summary": [

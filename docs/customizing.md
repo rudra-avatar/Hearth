@@ -8,11 +8,12 @@ All of Hearth's choices live in **Hearth Settings**. Find it as the last tile on
 | [Essentials, help and previews](features/using.md#essentials-help-and-previews) | The tab of your most used settings, the help text and the home preview |
 | [Look](features/look.md) | Themes, icons, the row, app names, reset |
 | [Widget](features/widget.md) | The clock, the date and the weather |
-| [Wallpaper](features/wallpaper.md) | The background picture or slideshow |
+| [Wallpaper](features/wallpaper.md) | The background picture or slideshow, pictures from your phone, video wallpaper |
 | [Screen saver](features/screensaver.md) | Pictures and videos when the TV rests |
 | [Network folder](features/network-folder.md) | Pictures, themes and languages from a NAS or shared folder |
 | [System](features/system.md) | Check for updates, language, Home button, remote buttons, start with the TV, memory, Debug tab |
 | [Without root](features/no-root.md) | What works when the TV is not rooted |
+| [Home button without root](features/home-helper.md) | Step by step with TheoGal's Home Helper |
 | [Custom themes](theme/theme-guide.md) | Make a whole new look in a zip file |
 | [Language files](language_packs.md) | Add your own language |
 

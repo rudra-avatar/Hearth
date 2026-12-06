@@ -57,7 +57,7 @@ let page_ = null;
 const T = {};
 T['home'] = async (p) => { await sleep(500); await snap(p, 'home'); };
 T['settings-essentials'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 1, 600); await key(p, 'ArrowDown', 1, 500); await snap(p, 'settings-essentials'); };
-T['essentials-edit'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 1, 600); const r = await findRow(p, /^Edit Essentials/); if (!r) throw new Error('no Edit Essentials row'); await key(p, 'Enter', 1, 900); await snap(p, 'essentials-edit'); };
+T['essentials-edit'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 1, 600); const r = await findRow(p, /^(Edit Essentials|Add\/edit settings rows)/); if (!r) throw new Error('no Edit Essentials row'); await key(p, 'Enter', 1, 900); await snap(p, 'essentials-edit'); };
 T['help-icon-size'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 2, 600); const r = await findRow(p, /^Icon size/); if (!r) throw new Error('no Icon size row'); await sleep(600); await snap(p, 'help-icon-size'); };
 T['help-saver'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 5, 600); const r = await findRow(p, /^Screensaver: picture size/); if (!r) throw new Error('no saver size row'); await sleep(600); await snap(p, 'help-saver'); };
 T['help-scroll-speed'] = async (p) => { await openSettings(p); await key(p, 'ArrowRight', 2, 600); const r = await findRow(p, /scroll speed/i); if (!r) throw new Error('no scroll speed row'); await sleep(600); await snap(p, 'help-scroll-speed'); };

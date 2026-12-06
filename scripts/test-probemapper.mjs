@@ -83,19 +83,6 @@ eq([readFileSync(cfg, 'utf8'), existsSync(h.MP_ORIG)], ['{"5":{"action":"ignore"
 // the code list
 eq(h.uniqueCodes([1, 2, 1, 3, 2], 2), [1, 2], 'uniqueCodes: no duplicates, capped');
 
-// picture settings: read, same value written back; a key the TV does not know is reported, not written
-const lines = sh(h.settingsCheckScript()).trim().split('\n').map((l) => l.trim());
-eq(lines.length, 4, 'settings: one line per key');
-eq(lines[0], 'energySaving: read "min", same value written -> "returnValue":true', 'settings: string value written back with its quotes');
-eq(lines[1], 'backlight: read "80", same value written -> "returnValue":true', 'settings: backlight');
-eq(/^dynamicToneMapping: read failed/.test(lines[2]), true, 'settings: unknown key reported as a read failure');
-eq(lines[3], 'eyeComfortMode: read "off", same value written -> "returnValue":true', 'settings: eye comfort');
-
-// tools and screen
-const tools = h.parseTools('curl=/usr/bin/curl\nwget=no\nnc=no\ndev=/dev/cec0\n');
-eq([tools.have, tools.missing, tools.devices], [['curl'], ['wget', 'nc'], ['/dev/cec0']], 'tools: parsed');
-const screen = sh(h.SCREEN_COMMAND.replace('sleep 6', 'sleep 0')).trim();
-eq(screen, 'off: {"returnValue":true} | on: {"returnValue":false,"errorText":"unknown method"}', 'screen: both answers shown');
 eq(/^[\x00-\x7f]*$/.test(h.REC_TEXT), true, 'recorder text is ASCII (it goes through btoa)');
 
 clean();

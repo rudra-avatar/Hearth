@@ -18,7 +18,8 @@ printf "%s\n" "$*" >> "$T_LUNA"
 case "$*" in
     *releaseBlockSystemApp*) touch "$T_STATE/released"; echo '{"returnValue": true}' ;;
     *blockSystemApp*) if [ -n "$FAIL_BLOCK" ]; then echo '{"returnValue": false, "errorText": "refused"}'; else echo '{"returnValue": true}'; fi ;;
-    *getPowerState*) echo "{\"returnValue\": true, \"state\": \"$(cat "$T_STATE/power" 2>/dev/null)\"}" ;;
+    *turnOnScreenSaver*) if [ -n "$FAIL_SHOW" ]; then echo '{"returnValue": false, "errorText": "busy"}'; exit 1; fi; echo '{"returnValue": true}' ;;
+    *getPowerState*) if [ -s "$T_STATE/power_seq" ]; then v=$(head -n 1 "$T_STATE/power_seq"); sed 1d "$T_STATE/power_seq" > "$T_STATE/seq.new"; cat "$T_STATE/seq.new" > "$T_STATE/power_seq"; else v=$(cat "$T_STATE/power" 2>/dev/null); fi; echo "{\"returnValue\": true, \"state\": \"$v\"}" ;;
     *powerOff*) echo '{"returnValue": true}' ;;
     *getAppInfo*) if [ -f "$T_STATE/released" ]; then echo '{"returnValue": true, "appInfo": {"id": "x", "type": "qml"}}'; else echo '{"returnValue": true, "appInfo": {"id": "x", "type": "flutter"}}'; fi ;;
     *) echo '{"returnValue": true}' ;;
@@ -111,6 +112,14 @@ unset NETSH NETMNT
 
 check "show says shown" "$(run show)" shown
 check "show asks the TV's power service" "$(grep -c 'turnOnScreenSaver' "$T/lunalog")" 1
+# p52d (#66): a late or failed answer is not "the TV didn't start its saver"
+echo Active > "$T/state/power"; rm -f "$T/state/power_seq"
+check "show: accepted call, power stays Active (webOS 9.2.2): shown" "$(NAP=true run show)" shown
+printf 'Active\nActive\nScreen Saver\n' > "$T/state/power_seq"; : > "$T/log"
+check "show: call exit 1 but the TV enters Screen Saver a moment later: shown (the #66 false warning)" "$(FAIL_SHOW=1 NAP=true run show)" shown
+check "show: the start latency is logged" "$(grep -c "power state 'Screen Saver' read at up=" "$T/log")" 1
+echo Active > "$T/state/power"; rm -f "$T/state/power_seq"
+check "show: call fails and the TV never enters the saver: failed" "$(FAIL_SHOW=1 NAP=true run show)" failed
 check "off takes it all away" "$(run off)" removed
 check "after off nothing is mounted" "$(wc -l < "$T/mounts" | tr -d ' ')" 0
 check "after off the link and flag are gone" "$([ -e "$T/init/49" ] || [ -e "$T/dir/enabled" ] || echo gone)" gone

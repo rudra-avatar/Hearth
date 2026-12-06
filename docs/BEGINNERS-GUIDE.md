@@ -12,7 +12,7 @@ Hearth is an **app**, like YouTube or any other app on your TV. You install it o
 
 Think of a TV as a house. Normally LG owns the house and you can only use the rooms LG opens for you.
 
-1. **Not rooted (only Developer Mode).** You get a key to the front room. Hearth works, but you open it yourself, like opening a book.
+1. **Not rooted (only Developer Mode).** You get a key to the front room. Hearth works, but you open it yourself, like opening a book. (If you want the Home button without rooting, see TheoGal's [Home Helper](https://github.com/TheoGal/lg-homehelper), a separate project that works with Developer Mode only; our page [Home button without root](features/home-helper.md) explains the steps.)
 2. **Rooted.** You get a key to the whole house. Hearth can then open by itself when you press **Home** or switch the TV on, and it can do many more things.
 
 "Rooting" sounds scary, but it only means "getting the big key". It carries a small risk, so read the warnings in [Step 2](guide/rooting.md) before you decide. **You do not have to root your TV.** Hearth works without it.

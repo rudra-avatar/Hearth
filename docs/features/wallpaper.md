@@ -11,6 +11,16 @@ The wallpaper is the picture behind everything. Open **Settings, Wallpaper**.
 
 ![The wallpaper picker](../screenshots/wallpaper-picker.jpg)
 
+## Online photos
+
+A slideshow of new pictures from the internet, by category. No account and no root needed; the TV must be online.
+
+1. In **Settings, Wallpaper** press left or right on the **Wallpaper** row until it says **Slideshow: online photos**.
+2. **Wallpaper: online photos category** chooses what they show: Nature, Landscapes, Mountains, Forest, Ocean, Space, City, Architecture, Animals, Cars, Abstract or Minimal.
+3. **Wallpaper: new picture after being away** works as for the other slideshows: a new picture after each restart and when Hearth is back after that long away. A new category shows a new picture at once.
+
+The pictures come from [wallhaven.cc](https://wallhaven.cc)'s public search: only pictures marked safe for work, from its General category, exactly 1920x1080. Hearth asks for 24 random pictures at a time and shows them one by one. When the TV has no internet the plain background stays and Hearth tries again once a minute. The pictures belong to their uploaders; Hearth only shows them and keeps no copy.
+
 ## Your own pictures (rooted TV)
 
 The picker shows a folder browser: a **USB stick**, or **Internal storage** (`/media/developer`). Press OK on a picture to use it. Press OK on **Play this folder as a slideshow** to show every picture in it. When the folder has other folders inside, a second row plays those too. There is no limit on how many pictures.

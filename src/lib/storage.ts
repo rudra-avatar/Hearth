@@ -5,6 +5,7 @@
 import {STORAGE_KEY, WALLPAPER} from '../config/constants';
 import type {ThemeName} from '../theme/tokens';
 import {BACKGROUND_IDS} from './backgrounds';
+import {DEFAULT_ONLINE_CATEGORY, ONLINE_CATEGORIES} from './onlinephotos';
 import {currentPhotoId, currentSaverSource} from './legacyids';
 import {cleanEdits, type SourceEdits} from './sourceicons';
 import {cleanLinks, type LinkShortcut} from './links';
@@ -241,6 +242,8 @@ export interface UserConfig {
 	theme: ThemeName;
 	/** a built-in background (see backgrounds.ts); 'theme' is the theme's own */
 	background: string;
+	/** the category of the online photo slideshow (onlinephotos.ts) */
+	onlineCategory: string;
 	iconScale: number;
 	/** how solid the home row's icons are, % */
 	iconOpacity: number;
@@ -415,6 +418,7 @@ export const DEFAULT_CONFIG: UserConfig = {
 	powerOnApp: '',
 	powerOnNetwork: false,
 	theme: 'black',
+	onlineCategory: DEFAULT_ONLINE_CATEGORY,
 	background: 'photo-17',           // P41f/P113: the default photo (fish); shown as "Photo: 1" (P107, P113: labels and list order swapped, ids and files unchanged; photo-20 is now "Photo: 17")
 	iconScale: RANGES.iconScale.def,
 	iconOpacity: RANGES.iconOpacity.def,
@@ -613,6 +617,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		screensaverRecursive: parsed.screensaverRecursive === true,
 		theme: THEME_IDS.indexOf(parsed.theme as ThemeName) !== -1 ? (parsed.theme as ThemeName) : 'black',
 		background: BACKGROUND_IDS.indexOf(parsed.background as string) !== -1 ? (parsed.background as string) : 'theme',
+		onlineCategory: ONLINE_CATEGORIES.indexOf(parsed.onlineCategory as string) !== -1 ? (parsed.onlineCategory as string) : DEFAULT_ONLINE_CATEGORY,
 		iconScale: ranged(parsed.iconScale, 'iconScale'),
 		iconOpacity: ranged(parsed.iconOpacity, 'iconOpacity'),
 		iconGap: ranged(parsed.iconGap, 'iconGap'),

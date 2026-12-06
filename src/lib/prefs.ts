@@ -8,7 +8,8 @@ import {formatDate, sizeLabel} from './clock';
 import {DATE_FORMATS} from './dateformat';
 import type {OptionItem} from '../components/OptionList';
 import type {ThemeName} from '../theme/tokens';
-import {BACKGROUND_IDS, PHOTO_SHOW, backgroundLabel} from './backgrounds';
+import {BACKGROUND_IDS, ONLINE_SHOW, PHOTO_SHOW, backgroundLabel} from './backgrounds';
+import {ONLINE_CATEGORIES} from './onlinephotos';
 import {
 	DEFAULT_CLOCK, DEFAULT_CONFIG, DEFAULT_WALLPAPER, DEFAULT_WEATHER, INTERVAL_VALUES, RANGES, rangeValues, stepValue,
 	type ClockAlign, type ClockFormat, type ClockWeight, type SideWeight, type RangeName, type UserConfig
@@ -101,7 +102,7 @@ export function disabledReason (id: string, info?: SystemInfo, config?: UserConf
 	if (id === 'numberKeys' && config && config.orderByRecent) return td('disabled.numberKeys');
 	if (id === 'rows' && config && config.favourites && config.favourites.length > 0) return td('disabled.rows');
 	// p54a (user): while a video wallpaper plays, the picture wallpaper rows are greyed out (the saved values stay)
-	if ((id === 'wallpaper' || id === 'wallpaperFit' || id === 'interval' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
+	if ((id === 'wallpaper' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
 	// the Home app setting and the helper + Home button are two ways of replacing LG Home: only one at a time (a row that is on stays usable, so it can be switched off)
 	// 2.0.3 (R3, F2): helper, SAM stand-in and Home app: any one that is on greys the other two out (a row that is on stays usable, so it can be switched off)
 	if (id === 'samHome' && info && info.samBusy) return td('disabled.samBusy');
@@ -171,7 +172,8 @@ function withTexts (p: PrefDef): Pref {
 	return row;
 }
 
-const isSlideshow = (c: UserConfig): boolean => c.wallpaper.mode === 'folder' || (c.wallpaper.mode === 'gradient' && c.background === PHOTO_SHOW);
+const isOnlineShow = (c: UserConfig): boolean => c.wallpaper.mode === 'gradient' && c.background === ONLINE_SHOW;
+const isSlideshow = (c: UserConfig): boolean => c.wallpaper.mode === 'folder' || (c.wallpaper.mode === 'gradient' && c.background === PHOTO_SHOW) || isOnlineShow(c);
 const USER_THEME = 'u:';
 const delta = (press: Press): number => (press === 'left' ? -1 : 1);
 
@@ -534,12 +536,14 @@ const BASE_PREFS: PrefDef[] = [
 			return {...c, background: stepValue(BACKGROUND_IDS, c.background, delta(press), false)};
 		}
 	},
+	{...choice('onlineCategory', 'wallpaper',
+		ONLINE_CATEGORIES, (c) => c.onlineCategory, (c, v) => ({...c, onlineCategory: v}), (v) => td('online.' + v)), visible: isOnlineShow},
 	{...choice('wallpaperFit', 'wallpaper',
-		SAVER_FIT_VALUES, (c) => (c.wallpaper.fit === 'fit' ? 'fit' : 'fill'), (c, v) => ({...c, wallpaper: {...c.wallpaper, fit: v}}), fitText), visible: (c) => c.wallpaper.mode !== 'gradient' || c.background.indexOf('photo-') === 0},
+		SAVER_FIT_VALUES, (c) => (c.wallpaper.fit === 'fit' ? 'fit' : 'fill'), (c, v) => ({...c, wallpaper: {...c.wallpaper, fit: v}}), fitText), visible: (c) => c.wallpaper.mode !== 'gradient' || c.background.indexOf('photo-') === 0 || c.background === ONLINE_SHOW},
 	{...choice('interval', 'wallpaper',
 		INTERVAL_VALUES, (c) => c.wallpaper.intervalSec === 0 ? 60 : c.wallpaper.intervalSec, (c, v) => ({...c, wallpaper: {...c.wallpaper, intervalSec: v}}), intervalText), visible: isSlideshow},          // p1: a saved 0 (old Each visit) reads and steps as 1 minute; the saved value is rewritten only when the user changes the row
 	{...toggle('shuffle', 'wallpaper',
-		(c) => c.wallpaper.shuffle, (c, v) => ({...c, wallpaper: {...c.wallpaper, shuffle: v}})), visible: isSlideshow},
+		(c) => c.wallpaper.shuffle, (c, v) => ({...c, wallpaper: {...c.wallpaper, shuffle: v}})), visible: (c) => isSlideshow(c) && !isOnlineShow(c)},          // online photos always come in random order
 	{
 		// p54a: ONE row (was a switch + a file row). Shows the file name (Off when the switch is off); OK picks the file (app.tsx), ← → turn it off or on. Saved `videoWall` and `videoWallPath` unchanged.
 		id: 'videoWall', tab: 'wallpaper', kind: 'choice',
@@ -712,7 +716,7 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', 'Time and date', ['clockFormat', 'showPeriod', 'showDate', 'dateFormat', 'dateFont', 'dateSize', 'dateWeight']],
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
 	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
-	['wallpaper', '', ['wallpaper', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
+	['wallpaper', '', ['wallpaper', 'onlineCategory', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
 	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],

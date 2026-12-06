@@ -885,9 +885,13 @@ export function App () {
 	const wxCity: City | null = WEATHER_ENABLED && wx.on ? wx.city : null;
 	const wxLat = wxCity ? wxCity.lat : 0;
 	const wxLon = wxCity ? wxCity.lon : 0;
+	const wxSource = useRef(wx.source);
 	useEffect(() => {
 		if (!wxCity) return undefined;
 		const city = wxCity;
+		const source = wx.source;
+		const switched = wxSource.current !== source;          // another service: ask it at once, not when the reading is 30 minutes old
+		wxSource.current = source;
 		const allowShell = isWebOS();
 		const backoff = [120000, 600000, 1800000];
 		let cancelled = false;
@@ -895,7 +899,7 @@ export function App () {
 		let failures = 0;
 		const run = () => {
 			if (cancelled || document.hidden) return;        // coming back to the front starts this over
-			fetchWeather(city, allowShell).then(
+			fetchWeather(city, allowShell, source).then(
 				(data) => {
 					if (cancelled) return;
 					failures = 0;
@@ -917,12 +921,12 @@ export function App () {
 		};
 		const now = Date.now();
 		const known = weatherRef.current;
-		const wait = isFresh(known, city.lat, city.lon, now) && known
+		const wait = switched ? 1500 : isFresh(known, city.lat, city.lon, now) && known
 			? Math.max(0, FRESH_MS - (now - known.at))
 			: (usableCached(known, city.lat, city.lon, now) ? startDelay(TIER2_MS, TIMING.backgroundWorkMs) : 1500);
 		timer = window.setTimeout(run, wait);
 		return () => { cancelled = true; window.clearTimeout(timer); };
-	}, [wxCity !== null, wxLat, wxLon, wakes, showToast]);
+	}, [wxCity !== null, wxLat, wxLon, wx.source, wakes, showToast]);
 
 	const weatherLine = useMemo(() => {
 		if (!wxCity) return null;

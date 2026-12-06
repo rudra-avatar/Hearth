@@ -24,7 +24,7 @@ import {isWebOS} from './luna';
 import {QUIET_POWEROFF_VALUES} from './quietoff';
 import {SAVER_FIT_VALUES, fitText, SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText, SAVER_PHOTOS, SAVER_VIDEO, saverIsSlideshow} from './saverconfig';
 import {WEATHER_ENABLED} from '../config/features';
-import type {TempUnit} from './weather';
+import {WEATHER_SOURCES, type TempUnit} from './weather';
 import {lastFailure, rootState, type RootState} from './failure';
 import {APP_ID} from '../config/constants';
 import {HOME_FOCUS_IDS, homeFocusText} from './homefocus';
@@ -319,6 +319,8 @@ const WEATHER_PREFS: PrefDef[] = [
 		id: 'weatherCity', tab: 'clock', kind: 'action',
 		text: (c) => (c.weather.city ? c.weather.city.name : td('pref.notSet'))
 	},
+	choice('weatherSource', 'clock',
+		WEATHER_SOURCES, (c) => c.weather.source, (c, v) => ({...c, weather: {...c.weather, source: v}}), (v) => td('weather.source.' + v)),
 	choice('weatherUnit', 'clock',
 		UNITS, (c) => c.weather.unit, (c, v) => ({...c, weather: {...c.weather, unit: v}}), (v) => (v === 'f' ? td('pref.fahrenheit') : td('pref.celsius'))),
 	toggle('weatherCityName', 'clock',
@@ -711,7 +713,7 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', '', ['widgetOn']],
 	['clock', 'Time and date', ['clockFormat', 'showPeriod', 'showDate', 'dateFormat', 'dateFont', 'dateSize', 'dateWeight']],
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
-	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
+	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherSource', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
 	['wallpaper', '', ['wallpaper', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
 	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showDebug']],

@@ -3,6 +3,9 @@ import {t as tt} from '../i18n';
 // (reading the reply, describing it, formatting, the saved copy); weathernet.ts does the fetching.
 
 export type TempUnit = 'c' | 'f';
+/** Where the forecast comes from (Settings → Widget → Weather: service). The city search is always Open-Meteo's. */
+export const WEATHER_SOURCES = ['open-meteo', 'met'] as const;
+export type WeatherSource = typeof WEATHER_SOURCES[number];
 export type WeatherIcon = 'sun' | 'moon' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
 
 export interface City {
@@ -54,6 +57,43 @@ export type ForecastHost = typeof FORECAST_HOSTS[number];
 export function forecastUrl (lat: number, lon: number, host: ForecastHost = FORECAST_HOSTS[0]): string {
 	return 'https://' + host + '/v1/forecast?latitude=' + coord(lat) + '&longitude=' + coord(lon)
 		+ '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto';
+}
+
+/** MET Norway's forecast (the data behind yr.no): free, no key, any place on Earth by its map position. */
+export function metUrl (lat: number, lon: number): string {
+	return 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + coord(lat) + '&lon=' + coord(lon);
+}
+
+// MET Norway's symbol names (without _day / _night / _polartwilight) as the WMO codes `describe` knows. Sleet has no WMO
+// code of its own there, so it reads as rain of the same strength.
+const MET_CODES: Record<string, number> = {
+	clearsky: 0, fair: 1, partlycloudy: 2, cloudy: 3, fog: 45,
+	lightrain: 61, rain: 63, heavyrain: 65, lightrainshowers: 80, rainshowers: 81, heavyrainshowers: 82,
+	lightsleet: 61, sleet: 63, heavysleet: 65, lightsleetshowers: 80, sleetshowers: 81, heavysleetshowers: 82,
+	lightsnow: 71, snow: 73, heavysnow: 75, lightsnowshowers: 85, snowshowers: 85, heavysnowshowers: 86
+};
+
+export function metCode (symbol: string): number {
+	const base = symbol.replace(/_(day|night|polartwilight)$/, '');
+	if (base.indexOf('thunder') !== -1) return 95;
+	return typeof MET_CODES[base] === 'number' ? MET_CODES[base] : 3;
+}
+
+/** Reads MET Norway's forecast reply; null when it isn't one. MET gives hours, not days, so the high and low are those of the next 24 hours. */
+export function parseMet (json: string, lat: number, lon: number, now: number): WeatherData | null {
+	try {
+		const series = JSON.parse(json).properties.timeseries;
+		const first = series[0].data;
+		const temp = num(first.instant.details.air_temperature);
+		const next = first.next_1_hours || first.next_6_hours;
+		const symbol = next && next.summary && typeof next.summary.symbol_code === 'string' ? next.summary.symbol_code : '';
+		if (temp === null || !symbol) return null;
+		const end = Date.parse(series[0].time) + 24 * 3600 * 1000;
+		const day = series.filter((e: {time: string}) => Date.parse(e.time) < end).map((e: {data: {instant: {details: {air_temperature: unknown}}}}) => num(e.data.instant.details.air_temperature)).filter((t: number | null) => t !== null) as number[];
+		return {lat, lon, tempC: temp, highC: day.length ? Math.max.apply(null, day) : null, lowC: day.length ? Math.min.apply(null, day) : null, code: metCode(symbol), isDay: !/_night$/.test(symbol), at: now};
+	} catch {
+		return null;
+	}
 }
 
 export function geocodeUrl (query: string): string {

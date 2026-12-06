@@ -391,7 +391,7 @@ If you uninstall Hearth while the helper, the screen saver or *Map home button* 
 
 ### Weather and privacy
 
-The weather comes from [Open-Meteo](https://open-meteo.com) (free, no account).
+The weather comes from [Open-Meteo](https://open-meteo.com) (free, no account), or from [MET Norway](https://api.met.no) (the forecast behind yr.no, free, no account) when **Weather: service** says so.
 
 **More cities.** Three ways to choose where the weather is for:
 
@@ -666,7 +666,7 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
 - **Clean Your TV:** the idea of reading the app list through LG's remote-control service.
 - **Photos:** the 25 bundled photos are public-domain photos supplied by the maintainer, resized to 1920x1080.
 - **[Night Stock Videos by Vecteezy](https://www.vecteezy.com/free-videos/night):** the short fireplace clip used by the built-in video screen saver.
-- Weather data: [Open-Meteo](https://open-meteo.com) (free for non-commercial use, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- Weather data: [Open-Meteo](https://open-meteo.com) (free for non-commercial use, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and with *Weather: service* set to MET Norway, [MET Norway](https://api.met.no) (the Norwegian Meteorological Institute, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - Bundled third-party material, with its licences, is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Developed with Claude (Anthropic).** Claude wrote and tested most of the code and the machine-made translations; the maintainer directed it and tried it on real LG TVs. (A credit, not an endorsement by Anthropic.)
 

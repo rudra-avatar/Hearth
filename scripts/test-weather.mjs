@@ -52,4 +52,17 @@ eq(n.hostOrder(null), ['api.open-meteo.com', 'historical-forecast-api.open-meteo
 eq(n.hostOrder('previous-runs-api.open-meteo.com'), ['previous-runs-api.open-meteo.com', 'api.open-meteo.com', 'historical-forecast-api.open-meteo.com'], 'the host that worked last is asked first');
 const safe = /^https:\/\/[A-Za-z0-9._\/?=&,%-]+$/;
 eq(w.FORECAST_HOSTS.every((h) => safe.test(w.forecastUrl(1, 2, h))), true, 'every forecast address passes the shell-fetch safety pattern');
+
+// MET Norway: hours, not days; the symbol name becomes the WMO code `describe` knows
+const hour = (h, t, sym) => ({time: new Date(Date.UTC(2026, 11, 6, h)).toISOString().replace('.000', ''), data: {instant: {details: {air_temperature: t}}, ...(sym ? {next_1_hours: {summary: {symbol_code: sym}}} : {})}});
+const met = JSON.stringify({properties: {timeseries: [hour(22, -2.4, 'cloudy'), hour(23, -3.1), hour(30, 4.2), hour(45, -9), hour(47, 9)]}});
+const m = w.parseMet(met, 51.655, 17.807, 7);
+eq(m && [m.tempC, m.highC, m.lowC, m.code, m.isDay, m.at], [-2.4, 4.2, -9, 3, true, 7], 'parses a MET Norway reply (high and low of the next 24 hours)');
+eq(w.parseMet('{"properties":{"timeseries":[]}}', 0, 0, 0), null, 'MET reply without hours is rejected');
+eq(w.parseMet('nope', 0, 0, 0), null, 'MET garbage is rejected');
+eq(w.parseMet(JSON.stringify({properties: {timeseries: [hour(1, 3, 'clearsky_night')]}}), 0, 0, 0).isDay, false, 'a _night symbol is night');
+eq(['clearsky_day', 'fair_night', 'partlycloudy_day', 'fog', 'lightrain', 'heavyrainshowers_day', 'sleet', 'snow', 'lightsnowshowers_night', 'rainandthunder', 'heavysnowshowersandthunder_day', 'toString', 'unknownthing'].map(w.metCode),
+   [0, 1, 2, 45, 61, 82, 63, 73, 85, 95, 95, 3, 3], 'MET symbols become WMO codes');
+eq(w.metUrl(51.65501, 17.80686), 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=51.655&lon=17.807', 'MET address, rounded position');
+eq(safe.test(w.metUrl(-33.86, -151.2)), true, 'the MET address passes the shell-fetch safety pattern');
 process.exit(fail ? 1 : 0);

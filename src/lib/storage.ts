@@ -22,7 +22,7 @@ import {cleanRemap, DEFAULT_REMAP, type RemapConfig} from './remapcmd';
 import {TILE_SHAPE_IDS} from './tileshape';
 import type {HomeFocus} from './homefocus';
 import {DEFAULT_CITY} from './cities';
-import {validCoords, type City, type TempUnit} from './weather';
+import {validCoords, type City, type TempUnit, type WeatherSource} from './weather';
 import {DEFAULT_LANGUAGE, languageId} from './languages';
 
 export type WallpaperMode = 'gradient' | 'image' | 'folder';
@@ -117,6 +117,8 @@ export interface WeatherConfig {
 	showCity: boolean;
 	/** today's high and low */
 	showRange: boolean;
+	/** the forecast service */
+	source: WeatherSource;
 }
 
 export interface WallpaperConfig {
@@ -350,7 +352,8 @@ export const DEFAULT_WEATHER: WeatherConfig = {
 	city: DEFAULT_CITY,
 	unit: 'c',
 	showCity: true,
-	showRange: false
+	showRange: false,
+	source: 'open-meteo'
 };
 
 export const DEFAULT_CLOCK: ClockConfig = {
@@ -682,7 +685,8 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 			city,
 			unit: wx.unit === 'f' ? 'f' : 'c',
 			showCity: wx.showCity !== false,
-			showRange: wx.showRange === true   // P109: a saved setting without the field reads as Off (same as a fresh install)
+			showRange: wx.showRange === true,   // P109: a saved setting without the field reads as Off (same as a fresh install)
+			source: wx.source === 'met' ? 'met' : 'open-meteo'
 		},
 		wallpaper: {
 			mode: path ? mode : 'gradient',

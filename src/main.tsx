@@ -9,6 +9,7 @@ import './theme/global.css';
 import globalCss from './theme/global.css?raw';
 import {LEGACY, startLegacyVars} from './lib/cssvars';
 import {mark} from './lib/perfmarks';
+import {applyVideoBlack, videoBlackOn} from './lib/videowall';
 import {earlyStart} from './lib/earlystart';
 import {applyFit} from './lib/fitscale';
 import {log} from './lib/log';
@@ -20,7 +21,8 @@ if (LEGACY) startLegacyVars(globalCss);       // Chromium 38: custom properties 
 if (!LEGACY) { const fit = applyFit(window.innerWidth, window.innerHeight, document.getElementById('root')); if (fit) log(`fit: window ${window.innerWidth}x${window.innerHeight}, scaled to ${Math.round(fit.scale * 100)}%`); }
 const startConfig = loadConfig();
 applyTokens(startConfig.theme);       // theme first, so there is no flash of the wrong colours
-applyBackground(startConfig.background, THEMES[startConfig.theme], startConfig.wallpaper.mode === 'gradient');
+applyVideoBlack(videoBlackOn(startConfig.videoWall, startConfig.videoWallPath));       // p41b: video wallpaper on (any theme): black from the first frame
+applyBackground(startConfig.background, THEMES[startConfig.theme], startConfig.wallpaper.mode === 'gradient', startConfig.wallpaperOpacity);
 startEarlyPhoto(startConfig.background, startConfig.wallpaper.mode);       // first slideshow photo starts loading now (P54)
 startEarlyStatic(startConfig.wallpaper.mode, startConfig.wallpaper.path, !!startConfig.wallpaper.recursive, startConfig.wallpaperOpacity);       // saved picture painted by CSS before the first render (P56)
 render(<App />, document.getElementById('root')!);

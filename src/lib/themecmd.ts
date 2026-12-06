@@ -94,6 +94,7 @@ export function themeSummary (t: ThemeData): string {
 	if (t.fonts && ((t.fonts.files && t.fonts.files.length) || t.fonts.widget || t.fonts.names)) parts.push(t.fonts.files && t.fonts.files.length ? `${t.fonts.files.length} fonts` : 'fonts');
 	if (t.iconStyle && Object.keys(t.iconStyle).length) parts.push('icon style');
 	if (t.wallpaper && (t.wallpaper.file || t.wallpaper.folder)) parts.push(t.wallpaper.folder ? 'wallpaper slideshow' : 'wallpaper');
+	if (t.saver && (t.saver.file || t.saver.folder)) parts.push(t.saver.folder ? 'screen saver slideshow' : 'screen saver');
 	if (t.icons && t.icons.length) parts.push(`${t.icons.length} icons`);
 	if (t.apps && t.apps.length) parts.push(`${t.apps.length} apps`);
 	if (t.cities && t.cities.length) parts.push(`${t.cities.length} cities`);

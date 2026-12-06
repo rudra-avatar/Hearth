@@ -9,6 +9,7 @@
 // Not touched on purpose: the folders for the user's own files (wallpapers, themes, languages, screensavers), an Input Hook
 // app installed separately, and buttons in keybinds.json that Hearth did not record.
 
+import {CANCEL_QUIET} from './probebootcmd';
 import {APP_ID} from '../config/constants';
 import {exec} from './apps';
 import {detached} from './fdclean';
@@ -22,6 +23,7 @@ import {removeInputCommand} from './tvinput';
 import {REMOVE_COMMAND as TAKEOVER_OFF} from './takeovercmd';
 import {REMOVE_COMMAND as HOOK_OFF, writeFileCommands} from './homehookcmd';
 import {REMOVE_COMMAND as KEEP_OFF} from './keepreadycmd';
+import {REMOVE_COMMAND as PASSIVE_OFF} from './passivehomecmd';
 import {REMOVE_COMMAND as REMAP_OFF} from './remapcmd';
 import {REMOVE_COMMAND as SAVER_OFF} from './screensavercmd';
 import {RESTORE_COMMAND as PRELOAD_RESTORE, PRELOAD_LINK, PRELOAD_DIR} from './preloadcmd';
@@ -29,6 +31,9 @@ import {REMOVE_GUARD_COMMAND as BOOT_GUARD_OFF} from './bootguardsh';
 import {CLEANUP_COMMAND as NOUPDATE_CLEANUP} from './noupdatecmd';
 import {netForgetCommand, NETFOLDER_MOUNT} from './netfoldercmd';
 import {uninstallCommand, UNINSTALL_LOG} from './uninstall';
+import {REMOVE_COMMAND as POINTER_OFF} from './pointermodcmd';
+import {CACHE_REMOVE_COMMAND} from './previewcache';
+import {REVERT_COMMAND as HOOK_FORK_OFF} from './hookforkcmd';
 
 /** The one log the user shares. Outside the app folder and /tmp, so it stays after the uninstall and a restart. */
 export const UNDO_LOG = '/media/developer/hearth-undo-log.txt';
@@ -92,6 +97,10 @@ export function undoScript (pre: string[]): string {
 		'echo "Hearth undo log, started $(date) (uptime $(cut -d. -f1 /proc/uptime)s)" > "$L"',
 		...PRE(pre),
 		stepLine('network folder: forget and unmount', `${netForgetCommand()}; while grep -q ' ${NETFOLDER_MOUNT} ' /proc/mounts; do umount '${NETFOLDER_MOUNT}' || umount -l '${NETFOLDER_MOUNT}' || break; done`),
+		// p20: the pointer block module (user 2026-11-14): first, so the pointer works again before the rest goes; it gives its functions back, then its folder, link and /tmp files go
+		stepLine('pointer block module', POINTER_OFF),
+		// p45: the Input Hook fork (testing only): the original library is put back and the pointer block flag removed (a loaded fork ends with the next restart)
+		stepLine('input hook fork', HOOK_FORK_OFF),
 		stepLine('screen saver', SAVER_OFF),
 		stepLine('LG Home takeover', TAKEOVER_OFF),
 		stepLine('helper watcher (Replace LG Home)', HOOK_OFF),
@@ -102,7 +111,15 @@ export function undoScript (pre: string[]): string {
 		`RB=0; LA=$(cat '${LOADED_FILE}' 2>/dev/null); case "$LA" in ""|stock) [ -f '${OVERRIDE_FILE}' ] && [ -z "$LA" ] && RB=1 ;; *) RB=1 ;; esac; echo "power-on app loaded by bootd: $LA (restart needed: $RB)" >> "$L"`,
 		stepLine('power-on app', POWER_ON_OFF),
 		stepLine('keep ready', KEEP_OFF),
+		// 2.2.1 p35: the extra Home key reader (stops the python reader, removes its link and folder)
+		stepLine('Home key reader (extra)', PASSIVE_OFF),
+		// 2.2.1 p54d-2b: the non-root Home helper (separate ipk): its relay is stopped (the app itself stays installed; the user removes it like any app)
+		stepLine('Home helper (non-root)', `p=$(cat /tmp/hearth-nrhome.pid 2>/dev/null); if [ -n "$p" ] && [ -d "/proc/$p" ]; then kill "$p"; echo "stopped ($p)"; else echo 'not running'; fi`),
+		// p54j: the picker preview cache (small pictures on the TV flash)
+		stepLine('picker preview cache', CACHE_REMOVE_COMMAND),
 		stepLine('preload list', `${PRELOAD_RESTORE}; rm -f '${PRELOAD_LINK}'; rm -rf '${PRELOAD_DIR}'`),
+		// p6: a persistent webOS activity of the early start probe (test 71) must never outlive the app: cancelled by name
+		stepLine('early start probe activity', CANCEL_QUIET),
 		stepLine('boot guard', BOOT_GUARD_OFF),
 		stepLine('old key filter (Reassign remote buttons)', REMAP_OFF),
 		stepLine('update-block leftovers', NOUPDATE_CLEANUP),

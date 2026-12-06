@@ -1,12 +1,8 @@
-// Probe tests 30-34 (Tests tab only, 2.0.3 D): what the TV offers for (a) other ways to map remote buttons, (b) a
-// self-update. Nothing is installed or changed; the only file written is a temporary one in /tmp, removed at the end.
-// 32: key devices. 33: raw key events (down / repeat / up per key) for 22 s. 34: tools on the TV (python, wget, curl, sha256).
-// 35: download the release .ipk from GitHub and compare its SHA-256 with repo/apps.json (no install).
-// 36: the Homebrew route (root exec works, which install methods exist). Every answer is also logged to the report file.
+// Tests 15-18 (Tests tab only): 15 key devices, 16 raw key events (down / repeat / up per key) for 22 s, 17 tools on the TV (python, wget, curl, sha256),
+// 18 download the release .ipk from GitHub and compare its SHA-256 with repo/apps.json (no install). Nothing is installed or changed; the only file
+// written is a temporary one in /tmp, removed at the end.
 
 import {exec} from './apps';
-import {lunaCall} from './luna';
-import {classifyFailure} from './failure';
 import type {ProbeResult, ProbeTest} from './probe';
 
 const clip = (text: string, n = 700): string => (text.length > n ? text.slice(0, n - 1) + '…' : text);
@@ -101,28 +97,14 @@ function download (): Promise<ProbeResult> {
 	}, fail);
 }
 
-const BREW = [
-	'echo "exec=ok"',
-	'f=$(find /media/developer/apps/usr/palm/services /usr/palm/services -maxdepth 3 -path "*hbchannel*" -name "*.js" 2>/dev/null | head -3 | tr "\\n" " "); echo "svcfiles=${f:-none}"',
-	'echo "install words: $(for x in $f; do grep -o -h -i -E "[a-z]*install[a-z]*" $x 2>/dev/null; done | sort -u | head -10 | tr "\\n" " ")"',
-	'echo "appInstallService: $(luna-send -n 1 -f luna://com.webos.appInstallService/install \'{}\' 2>&1 | head -c 140 | tr "\\n" " ")"'
-].join('; ');
-
-function brew (): Promise<ProbeResult> {
-	return exec(BREW, 15000).then((out) => {
-		const page = lunaCall('luna://com.webos.appInstallService/install', {}, 5000).then(() => 'answered', (e) => `${classifyFailure(e)} (${msg(e).slice(0, 60)})`);
-		return page.then((p) => ({ok: true, text: clip('OK: ' + lines(out).join(' | ') + ' | page call: ' + p)}));
-	}, fail);
-}
-
 export const MORE_TESTS: ProbeTest[] = [
 	{
-		id: 'inputdev', label: '30. Key devices',
+		id: 'inputdev', label: '15. Key devices',
 		description: 'Lists /dev/input/event* with each device\'s name, the TV\'s architecture and word size. Reads only. Needs a rooted TV.',
 		run: () => exec(DEVICES, 8000).then((out) => { const l = lines(out); return l.length > 1 ? {ok: true, text: clip('OK: ' + l.join(' | '))} : {ok: false, text: 'NOTHING FOUND: no key devices listed'}; }, fail)
 	},
 	{
-		id: 'rawkeys', manual: true, label: '31. Raw key events (22 s)',
+		id: 'rawkeys', manual: true, label: '16. Raw key events (22 s)',
 		description: 'Start it, then within 22 seconds: press Home once briefly, hold Home for 3 seconds, press OK, Back and a colour key. Shows down, repeat and up counts per key code and device, plus what Input Hook logged for Home. Reads only. Needs a rooted TV.',
 		run: () => exec(KEYS_START, 8000).then(() => new Promise<void>((resolve) => window.setTimeout(resolve, (KEY_WINDOW_S + 1) * 1000))).then(() => exec(KEYS_READ, 15000)).then((out) => {
 			const s = summariseKeys(out);
@@ -130,18 +112,13 @@ export const MORE_TESTS: ProbeTest[] = [
 		}, fail)
 	},
 	{
-		id: 'tools', label: '32. Tools on the TV',
+		id: 'tools', label: '17. Tools on the TV',
 		description: 'Checks for python, wget, curl, sha256sum, openssl, unzip and tar, and the Python version. Reads only. Needs a rooted TV.',
 		run: () => exec(TOOLS, 8000).then((out) => { const l = lines(out); return l.length ? {ok: true, text: clip('OK: ' + l.join(' | '))} : {ok: false, text: 'NOTHING: no answer'}; }, fail)
 	},
 	{
-		id: 'download', manual: true, label: '33. Download the release and check it',
+		id: 'download', manual: true, label: '18. Download the release and check it',
 		description: 'Reads the release list from GitHub, downloads the newest release .ipk (about 19 MB) to a temporary file, compares its SHA-256 with the list, then deletes it. Nothing is installed. Needs a rooted TV and internet; takes up to 2 minutes.',
 		run: download
 	},
-	{
-		id: 'brewroute', label: '34. Homebrew install route',
-		description: 'Checks that root commands run and which install methods the Homebrew service and the TV offer (an empty test call, nothing is installed). Needs a rooted TV.',
-		run: brew
-	}
 ];

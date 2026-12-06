@@ -19,9 +19,6 @@ export const MP_REC = '/tmp/hearth-mapprobe-rec.sh';
 export const MP_AUTO_S = 170;
 /** At most this many buttons are bound in one test. */
 export const MP_MAX = 24;
-/** Test 45: the first button acts as this one (Linux key code 115 = volume up). */
-export const MP_REPLACE_CODE = 115;
-
 export const recScriptPath = (code: number): string => `/tmp/hearth-mapprobe-${code}.sh`;
 
 /** The recorder (ASCII only). The button's code is in its own file name (hearth-mapprobe-<code>.sh). */
@@ -97,44 +94,3 @@ export function uniqueCodes (codes: number[], max: number = MP_MAX): number[] {
 	return out;
 }
 
-/** Test 46: the setting keys read and written back with the same value (names are GUESSES from Magic Mapper's action names). */
-export const SETTING_KEYS = ['energySaving', 'backlight', 'dynamicToneMapping', 'eyeComfortMode'];
-
-/** Reads each key from the TV's settings service and writes the same value back; one line per key. Changes nothing. */
-export function settingsCheckScript (keys: string[] = SETTING_KEYS): string {
-	return [
-		'PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH',
-		'U=luna://com.webos.settingsservice',
-		`for k in ${keys.join(' ')}; do`,
-		'  r=$(luna-send -n 1 -w 5000 $U/getSystemSettings "{\\"category\\":\\"picture\\",\\"keys\\":[\\"$k\\"]}" 2>&1 </dev/null | tr -d "\\n")',
-		'  v=$(printf "%s" "$r" | grep -o "\\"$k\\":[^,}]*" | head -n 1 | cut -d: -f2-)',
-		'  if [ -z "$v" ]; then echo "$k: read failed: $(printf "%s" "$r" | cut -c1-60)"; continue; fi',
-		'  w=$(luna-send -n 1 -w 5000 $U/setSystemSettings "{\\"category\\":\\"picture\\",\\"settings\\":{\\"$k\\":$v}}" 2>&1 </dev/null | tr -d "\\n" | grep -o "\\"returnValue\\":[a-z]*\\|\\"errorText\\":\\"[^\\"]*\\"" | head -n 2 | tr "\\n" " ")',
-		'  echo "$k: read $v, same value written -> ${w:-no answer}"',
-		'done'
-	].join('\n');
-}
-
-/** Test 47: which tools a webhook / TCP action could use, and whether the TV has CEC or IR devices (read only). */
-export const TOOLS_COMMAND = 'for c in curl wget nc ncat telnet; do p=$(command -v $c 2>/dev/null); echo "$c=${p:-no}"; done; ls /dev/cec* /dev/lirc* 2>/dev/null | head -n 4 | while read d; do echo "dev=$d"; done; true';
-
-export function parseTools (out: string): {have: string[]; missing: string[]; devices: string[]} {
-	const have: string[] = [];
-	const missing: string[] = [];
-	const devices: string[] = [];
-	out.split('\n').forEach((line) => {
-		const m = /^([a-z]+)=(\S+)$/.exec(line.trim());
-		if (!m) return;
-		if (m[1] === 'dev') devices.push(m[2]); else if (m[2] === 'no') missing.push(m[1]); else have.push(m[1]);
-	});
-	return {have, missing, devices};
-}
-
-/** Test 48: screen off for 6 s, then on again (the method names are GUESSES; the answers are shown). */
-export const SCREEN_COMMAND = [
-	'U=luna://com.webos.service.tvpower/power',
-	'a=$(luna-send -n 1 -w 5000 $U/turnOffScreen \'{}\' 2>&1 </dev/null | tr -d "\\n" | cut -c1-80)',
-	'sleep 6',
-	'b=$(luna-send -n 1 -w 5000 $U/turnOnScreen \'{}\' 2>&1 </dev/null | tr -d "\\n" | cut -c1-80)',
-	'echo "off: ${a:-no answer} | on: ${b:-no answer}"'
-].join('; ');

@@ -19,7 +19,9 @@ export const MAX_ERRORS_SHOWN = 6;
 export const THEME_ICON_EXT = ['png', 'jpg', 'jpeg'];
 export const THEME_FONT_EXT = ['woff2', 'woff', 'ttf', 'otf'];
 /** every file of the zip must be one of these (no scripts, pages or programs); .md and .txt are notes for people */
-export const THEME_FILE_EXT = THEME_ICON_EXT.concat(THEME_FONT_EXT, ['json', 'md', 'txt']);
+/** p54g: pictures, GIFs and videos of a theme's screen saver (own files only) */
+export const THEME_SAVER_EXT = THEME_ICON_EXT.concat(['gif', 'mp4']);
+export const THEME_FILE_EXT = THEME_SAVER_EXT.concat(THEME_FONT_EXT, ['json', 'md', 'txt']);
 
 export interface ThemeCity {name: string; lat: number; lon: number; detail?: string}
 export interface ThemeFont {id: string; label: string; file: string}
@@ -27,6 +29,8 @@ export interface ThemeApp {id: string; name?: string}
 export interface ThemeIcon {app: string; file: string}
 /** P96: the wallpaper of a theme: one picture (`file`) or the pictures of a folder inside the zip (`folder`, a slideshow); own files only */
 export interface ThemeWallpaper {file?: string; folder?: string; intervalSec?: number; shuffle?: boolean}
+/** p54g: the screen saver of a theme: one picture/GIF/video (`file`) or the items of a folder inside the zip (`folder`); same shape as the wallpaper part */
+export type ThemeSaver = ThemeWallpaper;
 export const THEME_WALLPAPER_MIN_SEC = 5;
 export const THEME_WALLPAPER_MAX_SEC = 3600;
 
@@ -38,6 +42,7 @@ export interface ThemeData {
 	fonts?: {files?: ThemeFont[]; widget?: string; names?: string};
 	iconStyle?: {style?: string; tile?: 'dark' | 'light'};
 	wallpaper?: ThemeWallpaper;
+	saver?: ThemeSaver;
 	icons?: ThemeIcon[];
 	apps?: ThemeApp[];
 	cities?: ThemeCity[];
@@ -89,7 +94,7 @@ export function validateTheme (manifest: unknown, files: Record<string, number>)
 	if (!isObj(manifest)) { if (files[MANIFEST_FILE] !== undefined) err(tt('themefile.manifestJsonMustHoldOne')); return {ok: false, errors}; }
 
 	const m = manifest;
-	const known = ['format', 'name', 'author', 'note', 'colors', 'fonts', 'iconStyle', 'wallpaper', 'icons', 'apps', 'cities'];
+	const known = ['format', 'name', 'author', 'note', 'colors', 'fonts', 'iconStyle', 'wallpaper', 'saver', 'icons', 'apps', 'cities'];
 	for (const k in m) if (known.indexOf(k) === -1) err(tt('themefile.unknownPartKInManifest', {k}));
 	if (m.format !== THEME_FORMAT) err(typeof m.format === 'number' ? tt('themefile.themeFormatFormatIsNot', {format: m.format, THEME_FORMAT}) : tt('themefile.manifestJsonHasNoFormat'));
 	const name = text(m.name, 40);
@@ -186,21 +191,22 @@ export function validateTheme (manifest: unknown, files: Record<string, number>)
 		theme.iconStyle = out;
 	}
 
-	// wallpaper (P96): one picture, or a folder of pictures (slideshow); the pictures are the theme's own files
-	const wall = part('wallpaper');
-	if (wall) {
-		only(wall, 'wallpaper', ['file', 'folder', 'intervalSec', 'shuffle']);
+	// wallpaper (P96) and screen saver (p54g): one picture (saver: also GIF or video), or a folder of them (slideshow); the files are the theme's own
+	const mediaPart = (key: 'wallpaper' | 'saver', exts: string[]): void => {
+		const wall = part(key);
+		if (!wall) return;
+		only(wall, key, ['file', 'folder', 'intervalSec', 'shuffle']);
 		const out: ThemeWallpaper = {};
 		if ((wall.file === undefined) === (wall.folder === undefined)) err(tt('themefile.wallpaperNeedsExactlyOneOf'));
 		else if (wall.file !== undefined) {
-			const file = fileOk(wall.file, THEME_ICON_EXT, 'wallpaper');
+			const file = fileOk(wall.file, exts, key);
 			if (file) out.file = file;
 			if (wall.intervalSec !== undefined || wall.shuffle !== undefined) err(tt('themefile.wallpaperIntervalsecAndShuffleBelong'));
 		} else {
 			const dir = typeof wall.folder === 'string' ? wall.folder.replace(/\/+$/, '') : '';
 			if (!dir || !safePath(dir)) err(tt('themefile.wallpaperFolderTheFolderName'));
 			else {
-				const pics = Object.keys(files).filter((f) => f.indexOf(dir + '/') === 0 && f.indexOf('/', dir.length + 1) === -1 && THEME_ICON_EXT.indexOf(extOf(f)) !== -1);
+				const pics = Object.keys(files).filter((f) => f.indexOf(dir + '/') === 0 && f.indexOf('/', dir.length + 1) === -1 && exts.indexOf(extOf(f)) !== -1);
 				if (!pics.length) err(tt('themefile.wallpaperFolderDirHoldsNo', {dir}));
 				else { out.folder = dir; used.push(...pics); }
 			}
@@ -211,8 +217,10 @@ export function validateTheme (manifest: unknown, files: Record<string, number>)
 			}
 			if (wall.shuffle !== undefined) { if (typeof wall.shuffle === 'boolean') out.shuffle = wall.shuffle; else err(tt('themefile.wallpaperShuffleMustBeTrue')); }
 		}
-		theme.wallpaper = out;
-	}
+		theme[key] = out;
+	};
+	mediaPart('wallpaper', THEME_ICON_EXT);
+	mediaPart('saver', THEME_SAVER_EXT);
 
 	// icons: a picture for an app, by its id (any number)
 	const icons = list('icons');

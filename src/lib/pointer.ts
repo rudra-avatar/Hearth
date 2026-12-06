@@ -74,16 +74,30 @@ export const KEY_QUIET_MS = 700;
 export const KEY_NEAR_PX = 24;
 /** a move after the last select must be at least this much later than the select itself (the move event of the same input follows the enter event at once) */
 const LATER_MS = 10;
-
 export type HoverVerdict = 'yes' | 'later' | 'no';
+
+/** p12d: ONE filter for every screen. A resting Magic Remote makes the TV repeat mouse events at the same spot (the list or row moved under the pointer, a screen
+ *  opened under it, Hearth came back); each one would "hover" the element now under the pointer and take the highlight away from the arrow keys or from where the
+ *  person put it. A hover event (mousemove, mouseover, mouseenter) therefore only reaches the page when the pointer really moved (its screen position differs from the
+ *  last one seen, or a real move was seen within HOVER_MOVE_MS: the enter event may come before the move event of the same input) and no arrow key was pressed
+ *  just before near that spot (KEY_QUIET_MS, KEY_NEAR_PX). Press, release, click and wheel are never held back. Pointer position is still tracked. */
+function hoverFilter (isMove: boolean): (e: Event) => void { return (e: Event) => {
+	const m = e as MouseEvent;
+	const now = Date.now();
+	const moved = m.screenX !== lastX || m.screenY !== lastY;
+	if (isMove) {
+		if (moved) { lastX = m.screenX; lastY = m.screenY; movedAt = now; }
+		cx = m.clientX; cy = m.clientY;
+	}
+	if ((!moved && now - movedAt > HOVER_MOVE_MS) || keyNear(m.screenX, m.screenY, now)) m.stopPropagation();
+}; }
 
 function watchPointer (): void {
 	if (watching || typeof window === 'undefined') return;
 	watching = true;
-	window.addEventListener('mousemove', (e: MouseEvent) => {
-		if (e.screenX !== lastX || e.screenY !== lastY) { lastX = e.screenX; lastY = e.screenY; movedAt = Date.now(); }
-		cx = e.clientX; cy = e.clientY;
-	}, true);
+	window.addEventListener('mousemove', hoverFilter(true), true);
+	window.addEventListener('mouseover', hoverFilter(false), true);
+	window.addEventListener('mouseenter', hoverFilter(false), true);
 	window.addEventListener('keydown', () => { keyAt = Date.now(); keyX = lastX; keyY = lastY; }, true);
 }
 
@@ -134,6 +148,14 @@ export function edgeDepth (x: number, r: {left: number; width: number}): number 
 	const f = (x - r.left) / r.width;
 	const d = f < EDGE_SCROLL_FRAC ? (EDGE_SCROLL_FRAC - f) / EDGE_SCROLL_FRAC : f > 1 - EDGE_SCROLL_FRAC ? (f - (1 - EDGE_SCROLL_FRAC)) / EDGE_SCROLL_FRAC : 0;
 	return d < 0 ? 0 : d > 1 ? 1 : d;
+}
+/** p12c (user 2026-11-14: the jump happens only with the pointer): the index of the tile at client x, or -1. `firstLeft` is the left edge of the FIRST TILE (client px),
+ *  NOT of the track: a row that fits is centred inside a track as wide as the row, so measuring from the track put every settle select one or two places too far right
+ *  (pointer on the 2nd app, 70 ms later the 4th app was highlighted). `k` = screen px per layout px (fit scale, #47), `gap` and `step` in layout px. */
+export function tileIndexAtX (x: number, firstLeft: number, k: number, gap: number, step: number, count: number): number {
+	if (x < 0 || count < 1 || !(step > 0)) return -1;
+	const i = Math.floor(((x - firstLeft) / (k || 1) + gap / 2) / step);
+	return i < 0 ? 0 : i > count - 1 ? count - 1 : i;
 }
 /** p22: true when the pointer's screen position is not the last one seen by `track` (a real move); `track` keeps the last position */
 export function pointerReallyMoved (e: {screenX: number; screenY: number}, track: {x: number; y: number}): boolean {

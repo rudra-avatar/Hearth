@@ -15,8 +15,9 @@
 # The mount lives only in memory: a reboot puts LG Home back, and the start-at-boot link (47-launcher-takeover)
 # does it all again about 25 s into the start. Nothing on the TV's flash is changed.
 #
-# Where the TV has no gentle way to make sam read the manifest (webOS 7 has neither configd's blocked-app list nor
-# sam's blockSystemApp), the only way left is to restart sam. That is done only if the user has allowed it (the file
+# Where the TV has no gentle way to make sam read the manifest (no value in configd's blocked-app list and no
+# blockSystemApp: webOS 7 starts without a configd value, so the list is first taken from the country file, see
+# country_check), the only way left is to restart sam. That is done only if the user has allowed it (the file
 # allow-restart), the way Glasshouse does on firmware like that: reset systemd's failure counters, stop the AirPlay helper
 # that hangs a polite restart, kill sam so systemd starts it again, start whatever it takes down with it, and open
 # the app that was in front again. A start-up that does not finish is not repeated: see boot-attempt.
@@ -71,6 +72,19 @@ MARK="${MARK_FILE:-/tmp/launcher-takeover-mark}"       # touched when Hearth is 
 KEEP_LOG="${KEEP_LOG:-/media/developer/launcher-takeover-last.log}"   # a copy of the log that survives a restart
 LG_HOME=com.webos.app.home
 NUDGE_ID=tld.my.customlauncher.rescan    # not an app: blocking it blocks nothing
+COUNTRY_DIR="${COUNTRY_DIR:-/var/preferences/com.webos.applicationManager/blockedAppList}"   # LG's list per country (webOS 7)
+SAM_BIN="${SAM_BIN:-/usr/sbin/sam}"
+LIST_BACKUP="${LIST_BACKUP:-$DIR/blocklist-original}"   # the list as it was before the first nudge (p52b-1)
+SCALER_URI=luna://com.webos.service.videooutput/display/debugScalerStatus
+VSTATUS_URI=luna://com.webos.service.videooutput/getStatus
+POWER_URI=luna://com.webos.service.tvpower/power/getPowerState
+REPAIR_LOG="${REPAIR_LOG:-$DIR/repair.log}"            # p52b-2: every decision of the picture repair, kept across restarts
+REPAIR_OFF="${REPAIR_OFF:-$DIR/repair-off}"            # present once a repair did not work: no repair is tried again
+REPAIR_TRY="${REPAIR_TRY:-$DIR/repair-try}"            # present while a repair is running (still there at the next start = it never finished)
+RESTART_MARK="${RESTART_MARK:-/tmp/launcher-takeover-restart}"   # our own sam restart of this boot (+ the scaler read before it)
+REPAIR_DONE="${REPAIR_DONE:-/tmp/launcher-takeover-repaired}"   # a repair was tried in this boot
+REPAIR_PID="${REPAIR_PID:-/tmp/launcher-takeover-repair.pid}"
+REPAIR_SETTLE="${REPAIR_SETTLE:-20}"                   # seconds to let the TV settle after our sam restart before the first read
 
 log () { echo "$(date '+%H:%M:%S') takeover: $*" >> "$LOG"; }
 # >>> fdclean (the same lines in every helper; checked by scripts/test-fdclean.sh) >>>
@@ -116,10 +130,61 @@ wait_for () {   # wait_for web|native [seconds]
 
 # sam reads an appinfo.json only when it scans. Where configd has LG's blocked-app list, adding an id no app has and
 # putting the list back as it was makes sam scan again, without restarting it (Glasshouse: samrescan.js, 50-tvweb.sh).
+# webOS 7 (Glasshouse samrescan.js countryList): configd holds no value until one is written, so the list the nudge
+# starts from is LG's country file. Answers "ok <list>" or "no <reason>". Only where sam has no blockSystemApp, sam's
+# binary names the key, configd answered, and exactly one country file exists.
+country_check () {   # country_check <configd reply, one line>
+    [ -f "$BLOCK_SCHEMA" ] && { echo "no sam-has-blockSystemApp"; return 1; }
+    echo "$1" | grep -q '"returnValue": *true' || { echo "no configd-did-not-answer"; return 1; }
+    grep -q 'profile\.blockedAppList' "$SAM_BIN" 2>/dev/null || { echo "no sam-lacks-the-key"; return 1; }
+    n=0; file=
+    for f in "$COUNTRY_DIR"/*.json; do [ -f "$f" ] || continue; n=$((n + 1)); file="$f"; done
+    [ "$n" = 1 ] || { echo "no country-files-$n"; return 1; }
+    cl=$(tr -d '\n' < "$file" | sed -n 's/.*"blocked_applist" *: *\(\[[^]]*\]\).*/\1/p')
+    [ -n "$cl" ] || { echo "no country-list-not-found"; return 1; }
+    echo "ok $cl"
+    return 0
+}
+
+# The list as it was before the first nudge, kept once: $1 = configd or country-file, $2 = the list.
+backup_list () {
+    [ -f "$LIST_BACKUP" ] && return 0
+    printf 'source=%s\nlist=%s\nsaved=%s\n' "$1" "$2" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LIST_BACKUP" 2>/dev/null &&
+        log "kept the original blocked-app list ($1) in $LIST_BACKUP"
+    return 0
+}
+
+# Taking the takeover off: if our nudge left its fake id in configd's list, write the original back. The original
+# value itself stays saved in configd (configd has no call to drop a value; whether it can be deleted is undecided).
+list_restore () {
+    [ -f "$LIST_BACKUP" ] || return 0
+    src=$(sed -n 's/^source=//p' "$LIST_BACKUP" | head -1)
+    orig=$(sed -n 's/^list=//p' "$LIST_BACKUP" | head -1)
+    [ -n "$orig" ] || return 0
+    raw=$(lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' | tr -d '\n')
+    cur=$(echo "$raw" | sed -n 's/.*"profile\.blockedAppList": *\(\[[^]]*\]\).*/\1/p')
+    if echo "$cur" | grep -q "\"$NUDGE_ID\""; then
+        lsend luna://com.webos.service.config/setConfigs "{\"configs\":{\"profile.blockedAppList\":$orig}}" |
+            grep -q '"returnValue": *true' && log "restore: the original blocked-app list ($src) was written back" ||
+            log "restore: writing the original blocked-app list back failed"
+    else
+        log "restore: configd's blocked-app list has no Hearth entry: left as it is ($src)"
+    fi
+    return 0
+}
+
 sam_nudge () {
     raw=$(lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' | tr -d '\n')
     list=$(echo "$raw" | sed -n 's/.*"profile\.blockedAppList": *\(\[[^]]*\]\).*/\1/p')
-    [ -n "$list" ] || { log "configd said: $(echo "$raw" | tr -s ' ' | cut -c1-240)"; return 1; }
+    src=configd
+    if [ -z "$list" ]; then
+        cc=$(country_check "$raw")
+        case "$cc" in
+            "ok "*) list="${cc#ok }"; src=country-file; log "configd has no blocked-app list: using LG's country file list" ;;
+            *) log "configd said: $(echo "$raw" | tr -s ' ' | cut -c1-240); country file: ${cc#no }"; return 1 ;;
+        esac
+    fi
+    backup_list "$src" "$list"
     lg=$(echo "$list" | sed "s/\"$NUDGE_ID\"//g; s/, *,/,/g; s/\[ *,/[/; s/, *\]/]/")
     inner=$(echo "$lg" | sed 's/^\[ *//; s/ *\]$//')
     if [ -z "$inner" ]; then nudged="[\"$NUDGE_ID\"]"; else nudged="[$inner,\"$NUDGE_ID\"]"; fi
@@ -130,6 +195,7 @@ sam_nudge () {
             grep -q '"returnValue": *true' && return 0
         $NAP 1
     done
+    log "the original blocked-app list could not be written back: the Hearth entry is still in it"
     return 1
 }
 
@@ -159,8 +225,10 @@ sam_reread_app () {
 # Is there a gentle way on this TV: configd's blocked-app list, or sam's own blockSystemApp?
 gentle_possible () {
     [ -f "$BLOCK_SCHEMA" ] && return 0
-    lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' |
-        tr -d '\n' | grep -q '"profile\.blockedAppList": *\['
+    raw=$(lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' | tr -d '\n')
+    echo "$raw" | grep -q '"profile\.blockedAppList": *\[' && return 0
+    case "$(country_check "$raw")" in "ok "*) return 0 ;; esac
+    return 1
 }
 
 # May sam be restarted? By the user's say-so, or because the takeover has already needed it (taking it off needs it too).
@@ -205,12 +273,12 @@ start_failed_dependents () {
 }
 
 restore_app () {
-    case "$1" in ""|"$LG_HOME"|com.webos.app.screensaver) return 0 ;; esac
+    case "$1" in ""|"$LG_HOME"|com.webos.app.screensaver) log "restore: nothing to open again (saved: ${1:-none})"; return 0 ;; esac
     n=0
     while [ "$n" -lt 10 ]; do
         if lsend luna://com.webos.applicationManager/getForegroundAppInfo '{}' | grep -q '"returnValue": *true'; then
-            lsend luna://com.webos.applicationManager/launch "{\"id\":\"$1\"}" >/dev/null
-            log "opened $1 again"
+            reply=$(lsend luna://com.webos.applicationManager/launch "{\"id\":\"$1\"}" | flat)
+            log "opened $1 again (reply: ${reply:-nothing}; in front now: $(fg_app))"
             return 0
         fi
         n=$((n + 1))
@@ -219,12 +287,123 @@ restore_app () {
     log "could not open $1 again"
 }
 
+# ---- p52b-2: the black picture after a sam restart (#68), repaired only when it is really there ----
+# videooutputd and umediaserver learn the app in front from sam at boot; a sam that was killed can leave them with no app
+# ("vssForegroundAppID": "none", black picture). On the reference TV that never happened (Tests 139/140), so this is a rare-case
+# net, and a repair must never cut a live HDMI input (Test 139 did). Layers: the restart was ours in this boot, the read before
+# it named an app, Hearth is in front, nothing else is a video client, no playback, no saver, the TV is active, the scaler
+# names no app twice in a row after a settle wait, and a blocker seen at any later step stops it. One repair per boot; a repair
+# that did not help (or never finished) switches the repair off for good (file repair-off).
+rlog () {
+    log "repair: $*"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') up=$(cut -d. -f1 "$UPTIME_FILE" 2>/dev/null) $*" >> "$REPAIR_LOG" 2>/dev/null
+    [ "$(wc -l < "$REPAIR_LOG" 2>/dev/null | tr -d ' ')" -gt 300 ] 2>/dev/null &&
+        { tail -n 150 "$REPAIR_LOG" > "$REPAIR_LOG.new" 2>/dev/null && cat "$REPAIR_LOG.new" > "$REPAIR_LOG"; rm -f "$REPAIR_LOG.new"; }
+    return 0
+}
+
+# app: the MAIN part of the scaler answer names an app; none: it names none or an empty id; unknown: no answer
+scaler_state () {
+    s=$(lsend "$SCALER_URI" '{}' | tr -d '\n')
+    [ -z "$s" ] && { echo unknown; return; }
+    if echo "$s" | sed 's/.*"main"//' | grep -q -E '"vssForegroundAppI[dD]"[[:space:]]*:[[:space:]]*"(none)?"'; then echo none; else echo app; fi
+}
+
+power_state () { lsend "$POWER_URI" '{}' | tr -d '\n' | sed -n 's/.*"state"[^"]*"\([^"]*\)".*/\1/p' | head -n 1; }
+
+# Prints why the picture path must not be touched now, or nothing when it may be. Any answer that is missing blocks.
+repair_blocker () {
+    f=$(fg_app)
+    [ -z "$f" ] && { echo "app-in-front-unknown"; return; }
+    [ "$f" = "$LAUNCHER_ID" ] || { echo "in-front:$f"; return; }
+    ps=$(power_state)
+    [ -z "$ps" ] && { echo "power-state-unknown"; return; }
+    [ "$ps" = Active ] || { echo "power:$ps"; return; }
+    st=$(lsend "$VSTATUS_URI" '{}' | tr -d '\n')
+    [ -z "$st" ] && { echo "video-status-unknown"; return; }
+    cl=$(echo "$st" | sed -n 's/.*"clients" *: *\[\([^]]*\)\].*/\1/p' | grep -o '"appId" *: *"[^"]*"' | sed 's/.*: *"//; s/"$//' | grep -v -x "$LAUNCHER_ID" | grep -v '^$' | head -n 1)
+    [ -n "$cl" ] && { echo "video-client:$cl"; return; }
+    if echo "$st" | tr '}' '\n' | grep '"sink" *: *"MAIN"' | grep -q '"connected" *: *true'; then echo "playing"; return; fi
+}
+
+repair_snap () { rlog "$1: scaler $2, in front $(fg_app), power $(power_state), blocker: $(repair_blocker)"; }
+
+# called at the start of a sam restart: the read to compare with, and the mark that the restart is ours
+restart_mark () {
+    pre=$(scaler_state)
+    printf 'pre=%s\nup=%s\nat=%s\n' "$pre" "$(cut -d. -f1 "$UPTIME_FILE" 2>/dev/null)" "$(date '+%H:%M:%S')" > "$RESTART_MARK" 2>/dev/null
+    rlog "sam restart ahead: scaler read before it: $pre"
+}
+
+repair_start () {
+    if [ -n "$DRY_RUN" ]; then repair_job; else ( { fdclean; exec nohup sh "$0" repairjob; } >/dev/null 2>&1 </dev/null & ); fi
+}
+
+# one step of the ladder: restart a unit, wait, read again. Prints ok (the scaler names an app now), still, or stop:<why>
+repair_step () {   # repair_step <unit> <seconds>
+    why=$(repair_blocker)
+    [ -n "$why" ] && { rlog "$1: not restarted, $why"; echo "stop:$why"; return; }
+    if "$SYSTEMCTL" restart "$1.service" >/dev/null 2>&1 </dev/null; then rlog "$1 restarted"; else rlog "$1: restart failed"; fi
+    $NAP "$2"
+    r=$(scaler_state)
+    rlog "after $1: scaler $r"
+    [ "$r" = app ] && echo ok || echo still
+}
+
+repair_job () {
+    [ -f "$REPAIR_OFF" ] && { rlog "no repair: switched off after an earlier repair that did not work"; return 0; }
+    [ -f "$REPAIR_DONE" ] && { rlog "no repair: one was already tried in this boot"; return 0; }
+    [ -f "$RESTART_MARK" ] || { rlog "no repair: no sam restart of ours in this boot"; return 0; }
+    alive "$REPAIR_PID" && { rlog "no repair: another repair check is running"; return 0; }
+    echo $$ > "$REPAIR_PID"
+    pre=$(sed -n 's/^pre=//p' "$RESTART_MARK" | head -n 1)
+    [ "$pre" = app ] || { rlog "no repair: the scaler read before the restart was '${pre:-none}', not an app"; rm -f "$REPAIR_PID"; return 0; }
+    $NAP "$REPAIR_SETTLE"
+    r1=$(scaler_state)
+    repair_snap "first read" "$r1"
+    [ "$r1" = none ] || { rlog "no repair needed: scaler $r1"; rm -f "$REPAIR_PID"; return 0; }
+    why=$(repair_blocker); [ -z "$why" ] || { rlog "no repair: $why"; rm -f "$REPAIR_PID"; return 0; }
+    $NAP 5
+    r2=$(scaler_state)
+    repair_snap "second read" "$r2"
+    [ "$r2" = none ] || { rlog "no repair needed: scaler $r2 on the second read"; rm -f "$REPAIR_PID"; return 0; }
+    why=$(repair_blocker); [ -z "$why" ] || { rlog "no repair: $why"; rm -f "$REPAIR_PID"; return 0; }
+    command -v "$SYSTEMCTL" >/dev/null 2>&1 || { rlog "no repair: no systemctl on this TV"; rm -f "$REPAIR_PID"; return 0; }
+    # from here a repair is tried: once per boot, and if it does not finish or does not help, never again
+    : > "$REPAIR_DONE"; : > "$REPAIR_TRY"
+    rlog "the scaler names no app twice after our sam restart (it named one before): repairing, videooutputd first"
+    res=$(repair_step videooutputd 3)
+    case "$res" in
+        stop:*) rm -f "$REPAIR_TRY" "$REPAIR_PID"; rlog "stopped before the end ($res): the repair stays on for the next restart"; return 0 ;;
+        ok) ;;
+        *) res=$(repair_step umediaserver 4)
+           case "$res" in stop:*) rm -f "$REPAIR_TRY" "$REPAIR_PID"; rlog "stopped before the end ($res): the repair stays on for the next restart"; return 0 ;; esac ;;
+    esac
+    if [ "$res" = ok ]; then
+        rlog "repaired: the scaler names an app again"
+    else
+        : > "$REPAIR_OFF"
+        rlog "did not help: the scaler still names no app; the repair is switched off for good (restart the TV)"
+    fi
+    rm -f "$REPAIR_TRY" "$REPAIR_PID"
+    keep_log
+    return 0
+}
+
+# at the start of a boot: a repair that never finished (TV power-cycled in the middle) switches the repair off
+repair_boot_check () {
+    [ -f "$REPAIR_TRY" ] || return 0
+    : > "$REPAIR_OFF"; rm -f "$REPAIR_TRY"
+    rlog "the last repair never finished: the repair is switched off for good"
+}
+
 # Restarts sam (Glasshouse's way, apps.js restartSamNow): systemd limits restarts to 5 in 10 s, so the counters are cleared
 # first; the AirPlay helper ignores a polite stop and would hold the restart up for 90 s, so it is killed; sam is killed
 # outright and systemd starts it again within a second.
 sam_restart () {
     saved=$(fg_app)
     log "restarting sam (the app in front was: ${saved:-unknown})"
+    restart_mark
     # the watcher's subscription dies with sam; a fresh one is started once sam is back and Hearth is in place (take_inner)
     stop_watcher
     if command -v "$SYSTEMCTL" >/dev/null 2>&1; then
@@ -240,7 +419,11 @@ sam_restart () {
     wait_sam_back || log "sam did not settle in time"
     start_failed_dependents
     restore_app "$saved"
+    # p36: what is in front a moment later? (a log line only; shows whether LG Home or Hearth replaced the app)
+    $NAP 3
+    log "restart done: in front 3 s after restoring: $(fg_app) (saved: ${saved:-none})"
     keep_log
+    repair_start
 }
 
 # Makes sam report web or native for LG Home: gently where the TV allows, by restarting sam only where the user allowed it.
@@ -381,7 +564,7 @@ take_inner () {
     if reread web; then
         # sam has the shim; now LG's own process can go (where it was in front, the TV opens Home again as the shim)
         [ -n "$pids" ] && $KILL $pids 2>/dev/null
-        log "Hearth is in LG Home's place (stopped LG Home: ${pids:-it was not running})"
+        log "Hearth is in LG Home's place (stopped LG Home: ${pids:-it was not running}; in front: $(fg_app))"
         start_watcher
         echo applied
         return 0
@@ -560,6 +743,7 @@ cmd_off () {
         $NAP 5
         if is_mounted; then put_back; fi
     fi
+    list_restore
     echo removed
 }
 
@@ -645,6 +829,7 @@ cmd_boot () {
         exit 0
     fi
     log "boot: Hearth takes LG Home's place"
+    repair_boot_check
     start_watcher
     # a block cut short in an earlier run would leave LG Home unable to launch
     lsend luna://com.webos.applicationManager/releaseBlockSystemApp "{\"id\":\"$LG_HOME\"}" >/dev/null
@@ -659,6 +844,7 @@ cmd_status () {
     alive "$WATCH_PID" && echo watching
     [ -f "$ALLOW_RESTART" ] && echo restart-allowed
     [ "$(cat "$METHOD" 2>/dev/null)" = restart ] && echo restart-used
+    [ -f "$REPAIR_OFF" ] && echo repair-off
     true
 }
 
@@ -676,6 +862,7 @@ cmd_diagnose () {
     echo "== is Hearth installed?"; ls "$LAUNCHER" 2>&1 | head -5
     echo "== the watcher that opens Hearth (pid file; should be alive while the takeover is on)"; cat "$WATCH_PID" 2>&1; alive "$WATCH_PID" && echo alive || echo "not running"
     echo "== the guard (runs only after 'LG Home' was chosen in Hearth)"; cat "$GUARD_PID" 2>&1
+    echo "== picture repair (repair-off present = switched off for good) and its log"; ls -l "$REPAIR_OFF" "$REPAIR_TRY" 2>&1; tail -n 40 "$REPAIR_LOG" 2>&1
     echo "== log"; tail -n 60 "$LOG" 2>&1
     echo "== end"
     } 2>&1 | tee /tmp/launcher-takeover-diagnose.txt
@@ -688,6 +875,7 @@ case "${1:-boot}" in
     stock) cmd_stock ;;
     boot) cmd_boot ;;
     bootjob) boot_job ;;
+    repairjob) repair_job ;;
     guard) cmd_guard ;;
     watch) cmd_watch ;;
     verify) cmd_verify ;;

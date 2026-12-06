@@ -15,15 +15,20 @@ Files on the TV (written by the launcher, nothing to copy by hand):
 | permission to restart the app manager | `/media/developer/launcher-takeover/allow-restart` |
 | note that a restart was needed | `/media/developer/launcher-takeover/method` (contains `restart`) |
 | a start-up takeover not yet seen to finish | `/media/developer/launcher-takeover/boot-attempt` |
+| the original blocked-app list, kept before the first nudge | `/media/developer/launcher-takeover/blocklist-original` |
+| the picture repair: its log, "switched off for good", "running" marks | `/media/developer/launcher-takeover/repair.log`, `repair-off`, `repair-try` |
 
 ## Restarting the app manager (SAM)
 
-webOS 7 has no gentle way to make the TV's app manager (SAM) read the replacement: it has no `blockSystemApp`,
-`releaseBlockSystemApp` or `scan` call, and no `profile.blockedAppList` in configd (confirmed from a log taken on a
-webOS 7.0.0 TV). Where a gentler way exists (configd's list, or `blockSystemApp`), it is used first. Otherwise SAM is
-restarted, the way Glasshouse does it: systemd's failure counters are cleared, the AirPlay helper (`LunaExecutable`) is
-killed, SAM is killed so systemd starts it again, anything that depended on it and was refused a restart is started, and
-the app that was in front is opened again. The screen may blink for a few seconds. Switching the method off needs one more restart.
+Where the TV has a gentle way to make the TV's app manager (SAM) read the replacement, it is used and SAM is not restarted:
+configd's blocked-app list, `blockSystemApp`, or on webOS 7 the country list in
+`/var/preferences/com.webos.applicationManager/blockedAppList/` (as Glasshouse does it: the list is written with one extra id and
+written back as it was). The original list is kept in `blocklist-original`; switching the method off writes it back if the
+extra id is still in configd's list (configd keeps a value written once; whether it can be deleted is not known). Only where
+none of that works is SAM restarted, the way Glasshouse does it: systemd's failure counters are cleared, the AirPlay helper
+(`LunaExecutable`) is killed, SAM is killed so systemd starts it again, anything that depended on it and was refused a restart is
+started, and the app that was in front is opened again. The screen may blink for a few seconds. Switching the method off needs
+one more restart.
 
 Choosing the method in Settings is the permission to restart SAM (the launcher writes `allow-restart`). Run by hand
 without that file, `takeover.sh on` refuses with `needs-restart` and changes nothing.
@@ -38,6 +43,22 @@ Safety nets: with no permission and no gentle way, it refuses up front and chang
 restart never finishes (a black screen, a power-cycle), `boot-attempt` is still there at the next start, and the takeover then
 switches itself off and leaves LG Home alone. After six failed asks for Hearth it switches itself off. The "LG Home" tile does
 nothing on such a TV (it would need a second restart).
+
+## Picture repair after a SAM restart (issue #68)
+
+A report says that after SAM was killed the video services (`videooutputd`, `umediaserver`) can be left with no app in front: the
+picture scaler then names `none` and the picture is black. It never happened on the reference TV (webOS 7.6.0; the scaler kept naming
+Hearth after a restart, with or without an HDMI input open), so this is a net for a rare case. After a restart of SAM made by this script
+it checks, in a background process, and acts only if every one of these holds:
+
+- the scaler named an app in the read taken just before our restart, and names none on two reads 5 s apart after a 20 s wait;
+- Hearth is in front, the TV is active (not standby or saver), no other app or HDMI input is a video client, no video is playing;
+- no repair was tried in this boot and the repair was not switched off.
+
+Then it restarts `videooutputd`, reads again, and restarts `umediaserver` only if the scaler still names none. Each step re-checks
+the blockers first (an input opened meanwhile stops it, nothing is cut). If the scaler still names none after both, or a repair never
+finishes (TV power-cycled in the middle), `repair-off` is written and no repair is tried again. Every decision, also "nothing to repair",
+goes to `repair.log` (Hearth: Tests tab, test 144).
 
 ## If Home or Back gives a black screen
 

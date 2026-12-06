@@ -3,7 +3,7 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'preact/
 import {Grid} from '../components/Grid';
 import {OptionList, type OptionItem} from '../components/OptionList';
 import {HelpPanel} from '../components/HelpPanel';
-import {homePreviewFor, widgetPositionRow} from '../lib/homepreview';
+import {homePreviewFor} from '../lib/homepreview';
 import {helpForTab, helpForOption} from '../lib/helptext';
 import type {TileModel} from '../components/Tile';
 import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
@@ -35,6 +35,8 @@ export interface SettingsTab {
 	subs?: SettingsTab[];
 	/** Hold OK on a tile opens its name and icon editor */
 	edit?: boolean;
+	/** p3d: the Web shortcuts tab: an "Add a shortcut" button; OK on a tile shows/hides it on Home, hold OK changes that shortcut */
+	links?: boolean;
 	/** a line of explanation under the buttons (grid tabs) */
 	note?: string;
 	/** p22c: a live preview sits in the room right of the list (Widget tab, widget on); p23c: help shows with it too */
@@ -56,6 +58,8 @@ interface Props {
 	onFavourite?: (tabId: string, key: string) => void;
 	/** OK on a tile while the Uninstall apps button is on */
 	onUninstallPick?: (key: string) => void;
+	/** p3d: the Web shortcuts tab: '' = add a shortcut, else the tile key of the shortcut to change */
+	onLinks?: (key: string) => void;
 	/** Hold OK on a tile (Apps, Sources): the key of that tile, to edit its name and icon */
 	onEdit?: (key: string) => void;
 	/** ← or → on a stepper option: -1 or +1 */
@@ -67,15 +71,20 @@ interface Props {
 	onCollapse?: (id?: string) => void;
 	/** small print at the bottom right (versions, root state) */
 	about?: string;
+	/** p21: settings text size */
+	textSize?: 'small' | 'medium' | 'large';
 	/** p23b: draws the home preview (called only while a preview row is highlighted, so nothing is mounted otherwise) */
 	homePreview?: () => ComponentChildren;
+	/** p39: the widget-only strip, drawn in the help box on the Widget tab while the 16:9 preview is not showing */
+	widgetPreview?: () => ComponentChildren;
 }
 
 /** p14: the option list and the tab bar are this wide on every tab, so the room right of them (the Widget tab's preview) is always reserved. */
 /** p20 (user): a share of the Settings area instead of 1325 px (the area is 1640 px wide at 1920, so 80.8% is the same size there; old: 1325 px) */
 /** p23a (user): the Settings area is 3.125% (60 px at 1920) from both screen edges (old: 140 px, list 80.8% of 1640 = 1325 px); the list is 73.33% of the area (1320 px at 1920), the help/preview column takes the rest. */
+/** p21b, p26a: settings rows set to 65.0% */
 const EDGE_PCT = 3.125;
-const LIST_PCT = 73.3333;
+const LIST_PCT = 65.0;
 const GAP_PCT = 1.0417;      // 20 px at 1920
 const PANEL_W = `${LIST_PCT}%`;
 /** left edge of the help panel, as a share of the whole screen (the panel is positioned in the padded Settings box) */
@@ -86,7 +95,7 @@ const TAB_EDGE_SPEED_MIN = 0.12;
 const TAB_EDGE_SPEED_MAX = 0.45;
 
 /** Focus is on the tabs row (a tab, or a button) or in the tab's content. */
-type Zone = 'tabs' | 'subs' | 'refresh' | 'fav' | 'remove' | 'recent' | 'content';
+type Zone = 'tabs' | 'subs' | 'add' | 'refresh' | 'fav' | 'remove' | 'recent' | 'content';
 
 const HINT = {
 	get select () { return tt('settings.okAddsOrRemovesAn'); },
@@ -103,7 +112,7 @@ const HINT = {
  *  Grid tabs, select mode: everything available; OK adds/removes an item.
  *  Grid tabs: hold OK on a tile to edit its name and icon (Apps, Sources).
  */
-export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh, favourites, onFavourite, onUninstallPick, onEdit, onAdjust, onClose, onTab, onCollapse, about, homePreview}: Props) {
+export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh, favourites, onFavourite, onUninstallPick, onEdit, onLinks, onAdjust, onClose, onTab, onCollapse, about, textSize, homePreview, widgetPreview}: Props) {
 	const [tabIndex, setTabIndex] = useState(0);
 	const [subIndex, setSubIndex] = useState(0);
 	const [zone, setZone] = useState<Zone>('tabs');
@@ -122,14 +131,15 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 	const subs = (current && current.subs) || [];
 	const hasSubs = subs.length > 0;
 	const tab: SettingsTab | undefined = hasSubs ? subs[Math.min(subIndex, subs.length - 1)] : onOptions || onPages ? undefined : current;     // grid tab, if any
+	const hasAdd = !!(tab && tab.links && onLinks);
 	const hasRefresh = !!(tab && tab.refresh && onRefresh);
-	const hasEdit = !!(tab && tab.edit && onEdit);
+	const hasEdit = !!(tab && ((tab.edit && onEdit) || (tab.links && onLinks)));
 	// the buttons under the tabs, left to right
 	const hasFav = !!(tab && tab.fav && onFavourite);
 	const hasRemove = !!(tab && tab.remove && onUninstallPick);
 	const hasRecent = !!(tab && tab.recent && onRecent);
 	const recentOn = !!(tab && tab.recent && tab.recent.on);
-	const bar: Zone[] = picking ? [pickKind === 'remove' ? 'remove' : 'fav'] : ([hasRefresh && 'refresh', hasFav && 'fav', hasRemove && 'remove', hasRecent && 'recent'] as (Zone | false)[]).filter((z): z is Zone => !!z);
+	const bar: Zone[] = picking ? [pickKind === 'remove' ? 'remove' : 'fav'] : ([hasAdd && 'add', hasRefresh && 'refresh', hasFav && 'fav', hasRemove && 'remove', hasRecent && 'recent'] as (Zone | false)[]).filter((z): z is Zone => !!z);
 	const items = tab ? (pickKind === 'fav' ? tab.shown : tab.items) : [];
 	const count = onPages ? pages.length : onOptions ? options.length : items.length;
 	const cols = LAYOUT.gridColumns;
@@ -170,6 +180,7 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 	};
 
 	const onPress = () => {
+		if (zone === 'add') { if (onLinks) onLinks(''); return; }
 		if (zone === 'refresh') { if (onRefresh) onRefresh(); return; }
 		if (zone === 'fav') { setPickMode(!picking); return; }
 		if (zone === 'remove') { setPickMode(!picking, 'remove'); return; }
@@ -185,7 +196,8 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 	const onLongPress = () => {
 		if (!tab) return;
 		if (picking) { setPickMode(false); return; }
-		if (zone === 'content' && hasEdit && onEdit && items[gridIndex]) onEdit(items[gridIndex].key);
+		if (zone === 'content' && tab.links && onLinks && items[gridIndex]) onLinks(items[gridIndex].key);
+		else if (zone === 'content' && hasEdit && onEdit && items[gridIndex]) onEdit(items[gridIndex].key);
 	};
 
 	useOkPress({onPress, onLongPress}, active);
@@ -214,7 +226,7 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 			return true;
 		}
 		// The buttons sit in a row under the tabs: Down from the tabs reaches them, Down again reaches the tiles.
-		if (zone === 'refresh' || zone === 'fav' || zone === 'remove' || zone === 'recent') {
+		if (zone === 'add' || zone === 'refresh' || zone === 'fav' || zone === 'remove' || zone === 'recent') {
 			const at = bar.indexOf(zone);
 			if (key === 'left' && at > 0) setZone(bar[at - 1]);
 			else if (key === 'right' && at < bar.length - 1) setZone(bar[at + 1]);
@@ -250,14 +262,14 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 			case 'down': setGridIndex((i) => (i + cols < count ? i + cols : i)); break;
 		}
 		return true;
-	}, [pageIndex, onPages, zone, tabIndex, subIndex, subs, hasSubs, tabCount, gridIndex, optionIndex, count, tab, onOptions, options, picking, items, hasRefresh, hasEdit, hasRecent, recentOn, onRecent, onAdjust, onClose, onCollapse, current]);
+	}, [pageIndex, onPages, zone, tabIndex, subIndex, subs, hasSubs, tabCount, gridIndex, optionIndex, count, tab, onOptions, options, picking, items, hasAdd, onLinks, hasRefresh, hasEdit, hasRecent, recentOn, onRecent, onAdjust, onClose, onCollapse, current]);
 
 	useKeys(handleKey, active);
 
-	const hint = onPages ? tt('settings.photographThePageChangePage') : onOptions ? (current && current.id === 'tests' ? tt('settings.testsLeaveHint') : HINT.options) : pickKind === 'remove' ? HINT.removing : picking ? HINT.picking : hasEdit ? HINT.edit : HINT.select;
+	const hint = onPages ? tt('settings.photographThePageChangePage') : onOptions ? (current && current.id === 'tests' ? tt('settings.testsLeaveHint') : HINT.options) : pickKind === 'remove' ? HINT.removing : picking ? HINT.picking : hasEdit || hasAdd ? HINT.edit : HINT.select;
 	const labels = tabs.map((t) => t.label);
 	const focusedId = useRef('');
-	// p14: the tab bar is a window of fixed width; the pills slide so the focused one is always whole in view, pills that do not fit are hidden
+	// p14: the tab bar is a window of fixed width; the pills slide so the focused one is always whole in view, pills at the edge are shown partly (p54a)
 	const tabsRef = useRef<HTMLDivElement>(null);
 	const winRef = useRef<HTMLDivElement>(null);
 	const tabShiftRef = useRef(0);
@@ -297,13 +309,25 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 			track.style.transform = v; track.style.webkitTransform = v;
 		}
 		if ((e.dir > 0 && next < max) || (e.dir < 0 && next > 0)) rafRef.current = requestAnimationFrame(tabScrollFrame);
+		else stopTabScroll();          // p12b: the end is reached: the zone ends, the pill under the pointer can be highlighted
+	};
+	// p12b (user 2026-11-14): the outer part of the bar scrolls it only while there is more to scroll that way; at an end (or when every pill fits)
+	// it is not an edge zone, so the first and the last pill are highlighted by the pointer like the others (they never were: the zone blocked the hover)
+	const tabMax = (): number => {
+		const win = winRef.current;
+		const track = tabsRef.current;
+		const first = track && track.children[0] as HTMLElement | undefined;
+		const last = track && track.children[track.children.length - 1] as HTMLElement | undefined;
+		if (!win || !first || !last) return 0;
+		return Math.max(0, last.offsetLeft - first.offsetLeft + last.offsetWidth - (win.clientWidth - 16));
 	};
 	const onTabsMove = (ev: MouseEvent) => {
 		if (picking) return;
 		const win = winRef.current;
 		if (!win) return;
 		const r = win.getBoundingClientRect();
-		const dir = edgeDirection(ev.clientX, r);
+		let dir = edgeDirection(ev.clientX, r);
+		if (dir) { const max = tabMax(); if ((dir < 0 && tabShiftRef.current <= 0.5) || (dir > 0 && tabShiftRef.current >= max - 0.5)) dir = 0; }
 		const e = edgeRef.current;
 		e.dir = dir; e.depth = edgeDepth(ev.clientX, r);
 		if (!dir) { if (rafRef.current) stopTabScroll(); return; }
@@ -316,6 +340,15 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 			lastRef.current = performance.now();
 			rafRef.current = requestAnimationFrame(tabScrollFrame);
 		}
+	};
+	// p11 (user 2026-11-13): a pill under the Magic Remote pointer gets the highlight (also when the pointer was already there and only moves
+	// inside it, or the zone was left by a key) and a click selects it; a click works at the window edge too (hover waits for the edge scroll)
+	const pointerPill = (i: number, click: boolean) => {
+		if (picking) return;
+		if (!click && edgeRef.current.dir) return;
+		if (i !== tabIndex) pointerSelRef.current = i;
+		setZone('tabs');
+		selectTab(i);
 	};
 	useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); }, []);
 	useLayoutEffect(() => {
@@ -337,9 +370,8 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 		else if (r > next + room) next = r - room;
 		for (let i = 0; i < kids.length; i++) {
 			const k = kids[i] as HTMLElement;
-			const whole = at(k) >= next - 1 && at(k) + k.offsetWidth <= next + room + 1;
-			k.style.opacity = whole ? '' : '0';
-			k.style.pointerEvents = whole ? '' : 'none';
+			k.style.opacity = '';          // p54a (user): pills at the window edge show partly (the window clips them), they no longer vanish
+			k.style.pointerEvents = '';
 		}
 		if (next !== tabShiftRef.current) { tabShiftRef.current = next; setTabShift(next); }
 	}, [tabIndex, labelKey]);
@@ -368,16 +400,11 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 	}
 	// p23b: the home preview under the help text, only while a row listed in lib/homepreview.ts is highlighted in the list
 	const previewOn = !!(homePreview && onOptions && current && zone === 'content' && options[optionIndex] && homePreviewFor(options[optionIndex].id));
-	const fullPrev = previewOn && widgetPositionRow(options[optionIndex].id);
-	useEffect(() => {          // p30: the Widget tab's widget-only strip hides while the full preview shows (CSS on <html>)
-		const cl = document.documentElement.classList;
-		if (fullPrev) cl.add('hearth-fullprev'); else cl.remove('hearth-fullprev');
-		return () => { cl.remove('hearth-fullprev'); };
-	}, [fullPrev]);
+	const stripOn = !!(widgetPreview && !previewOn && current && current.id === 'clock' && (zone === 'tabs' || zone === 'content'));          // p39: the widget-only strip, in the help box (Widget tab; the 16:9 preview and the strip never show together)
 
 	return (
 		<div class="screen screen--settings">
-			<div class="settings">
+			<div class="settings" data-text-size={textSize || 'medium'}>
 				<h1 class="settings__title">{tt('settings.settings')}</h1>
 				<p class="settings__hint">{hint} · {tt('settings.homeLeaveHint')}</p>
 				<div class="settings__tabwin" ref={winRef} style={{width: PANEL_W}} onMouseMove={onTabsMove} onMouseLeave={() => { if (rafRef.current || edgeRef.current.dir) stopTabScroll(); }}>
@@ -386,7 +413,9 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 							<div
 								key={label}
 								class={['tab', i === tabIndex && 'tab--active', picking && i !== tabIndex && 'tab--locked', zone === 'tabs' && i === tabIndex && 'tab--focused'].filter(Boolean).join(' ')}
-								onMouseEnter={() => { if (!picking && !edgeRef.current.dir) { if (i !== tabIndex) pointerSelRef.current = i; setZone('tabs'); selectTab(i); } }}
+								onMouseEnter={() => pointerPill(i, false)}
+								onMouseMove={() => { if (zone !== 'tabs' || i !== tabIndex) pointerPill(i, false); }}
+								onClick={() => pointerPill(i, true)}
 							>
 								{label}
 							</div>
@@ -408,6 +437,14 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 				)}
 				{tab && (
 					<div class="settings__toolbar">
+						{hasAdd && (
+							<div
+								class={['settings__button', zone === 'add' && 'settings__button--focused'].filter(Boolean).join(' ')}
+								onMouseEnter={() => setZone('add')}
+								onClick={() => { if (onLinks) onLinks(''); }}
+							>
+								{tt('settings.addShortcut')}</div>
+						)}
 						{hasRefresh && !picking && (
 							<div
 								class={['settings__button', zone === 'refresh' && 'settings__button--focused'].filter(Boolean).join(' ')}
@@ -472,7 +509,7 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 						</div>
 					</div>
 				)}
-				{(helpBody || previewOn) && <HelpPanel title={helpTitle} body={helpBody} left={HELP_LEFT}>{previewOn && homePreview ? homePreview() : null}</HelpPanel>}
+				{(helpBody || previewOn || stripOn) && <HelpPanel title={helpTitle} body={helpBody} left={HELP_LEFT}>{previewOn && homePreview ? homePreview() : stripOn && widgetPreview ? widgetPreview() : null}</HelpPanel>}
 				{onOptions && (
 					<OptionList
 						options={options}

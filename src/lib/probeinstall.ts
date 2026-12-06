@@ -23,7 +23,7 @@ function read (): Promise<ProbeResult> {
 
 export const INSTALL_TESTS: ProbeTest[] = [
 	{
-		id: 'installlog', label: '37. Read the install log',
+		id: 'installlog', label: '20. Read the install log',
 		description: 'Reads /tmp/hearth-install.log from the updater and the installed version. Use it when an update stalled or Hearth restarted during it. Reads only. Needs a rooted TV.',
 		run: read
 	}

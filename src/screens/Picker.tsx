@@ -1,7 +1,10 @@
+import {log} from '../lib/log';
+import type {ComponentChildren} from 'preact';
 import {WALLPAPER} from '../config/constants';
 import {exec} from '../lib/apps';
 import {MAKE_FOLDER_COMMAND, THEME_FOLDER} from '../lib/themecmd';
 import {LANGUAGE_FOLDER, MAKE_LANGUAGE_FOLDER} from '../lib/langpack';
+import {MAKE_VIDEO_FOLDER, VIDEO_DIR, VIDEO_FILE} from '../lib/videowall';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {PickerIcon} from '../components/Glyph';
 import {NetFolderForm} from './NetFolderForm';
@@ -10,9 +13,12 @@ import {mountNetFolder, netReasonText, readNetFolder} from '../lib/netfolder';
 import {NETFOLDER_MOUNT, type NetFolder} from '../lib/netfoldercmd';
 import {failureText, whySuffix} from '../lib/failure';
 import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
+import {useOkPress} from '../hooks/useOkPress';
+import {Notice} from '../components/Notice';
+import {canDelete, deleteCommand} from '../lib/pickerdelete';
 import {t as tt} from '../i18n';
 import {
-	baseName, ensureUserFolders, INTERNAL_ROOT, joinPath, listDir, listRoots, parentPath, SAVER_FOLDER, WALLPAPER_FOLDER,
+	baseName, ensureUserFolders, INTERNAL_ROOT, joinPath, listDir, listRoots, loadPreviewUrl, loadVideoFrameUrl, settlePreview, storePreviewCanvas, parentPath, releasePicture, SAVER_FOLDER, WALLPAPER_FOLDER,
 	type DirEntry, type StorageRoot
 } from '../lib/wallpaper';
 
@@ -36,11 +42,20 @@ interface Props {
 	/** T2b: choosing a language file (.json, any folder or drive); the path was picked; the promise ends when loading is over */
 	forLanguage?: boolean;
 	onLanguage?: (path: string) => Promise<void>;
+	/** p15: choosing the video wallpaper (a .mp4/.m4v/.mov/.webm file, any folder or drive); the path was picked */
+	forVideo?: boolean;
+	onVideo?: (path: string) => Promise<void>;
+	/** p17: the wallpaper picker's top level has a row that opens the phone upload screen (rooted TVs) */
+	onPhoneUpload?: () => void;
 	onChoose: (choice: WallpaperChoice) => void;
 	onClose: () => void;
+	textSize?: 'small' | 'medium' | 'large';
+	homePreview?: (wallpaperUrl: string, wallpaperCanvas?: HTMLCanvasElement | null, loading?: boolean) => ComponentChildren;
+	/** p54l: the same box for the video picker (a still frame of the video with the clock and app row on it) */
+	videoPreview?: (wallpaperUrl: string, wallpaperCanvas?: HTMLCanvasElement | null, loading?: boolean) => ComponentChildren;
 }
 
-type RowKind = 'net' | 'netsetup' | 'theme' | 'gradient' | 'photos' | 'video' | 'root' | 'folder' | 'picture' | 'slideshow' | 'info' | 'retry';
+type RowKind = 'phone' | 'net' | 'netsetup' | 'theme' | 'gradient' | 'photos' | 'video' | 'root' | 'folder' | 'picture' | 'slideshow' | 'info' | 'retry';
 
 interface PickerRow {
 	key: string;
@@ -56,9 +71,14 @@ const VISIBLE_ROWS = 9;
 /** One row's height plus the gap below it (`.picker__row`: 84 + 12 px) and the fewest rows ever shown. */
 const ROW_PX = 96;
 const MIN_ROWS = 3;
+const EDGE_PCT = 3.125;
+const LIST_PCT = 65.0;
+const GAP_PCT = 1.0417;
+const HELP_LEFT = `${(EDGE_PCT + LIST_PCT * (100 - 2 * EDGE_PCT) / 100 + GAP_PCT).toFixed(3)}%`;
 const themesFolderRow = (): StorageRoot => ({label: tt('picker.themesFolder'), path: THEME_FOLDER});       // read when the picker opens, so the language in use counts (T2b)
 const languagesFolderRow = (): StorageRoot => ({label: tt('picker.languagesFolder'), path: LANGUAGE_FOLDER});
 const JSON_FILE = /\.json$/i;
+const videosFolderRow = (): StorageRoot => ({label: tt('picker.videosFolder'), path: VIDEO_DIR});
 
 const HINTS = {
 	get roots () { return tt('picker.pickWhereYourPicturesAre'); },
@@ -86,16 +106,10 @@ const THEME_HOWTO = (): string[] => [
 	tt('picker.tvAddressIsTheIp')
 ];
 
-const WALLPAPER_WARNING = (): string[] => [
-	tt('picker.recommendedSize1920x1080AGood'),
-	tt('picker.bigPicturesSlowDownThe'),
-	tt('picker.hardLimitMbMbAnd', {mb: Math.round(WALLPAPER.maxBytes / MB), mp: WALLPAPER.maxPixels / 1000000})
-];
-const WALLPAPER_HOWTO = (): string[] => [
-	tt('picker.toUseYourOwnPictures'),
-	tt('picker.overSshFromAComputer'),
-	tt('picker.withWebosDevManagerConnect'),
-	tt('picker.tvAddressIsTheIp')
+// p54a (user): the wallpaper note is 2 lines (was 7: size, limits, scp, Dev Manager, address); the how-to steps live in the docs
+const WALLPAPER_NOTE = (): string[] => [
+	tt('picker.wallpaperNote1', {mb: Math.round(WALLPAPER.maxBytes / MB), mp: WALLPAPER.maxPixels / 1000000}),
+	tt('picker.wallpaperNote2')
 ];
 
 /** Long paths keep their end (the current folder) and lose the start. */
@@ -107,7 +121,7 @@ function pictureCount (entries: DirEntry[]): number {
 	return entries.filter((e) => !e.isDir).length;
 }
 
-function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry[], failed: boolean, saver = false, userFolder: StorageRoot | null = null, theme = false, language = false, net: NetFolder | null = null, showNet = false): PickerRow[] {
+function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry[], failed: boolean, saver = false, userFolder: StorageRoot | null = null, theme = false, language = false, net: NetFolder | null = null, showNet = false, video = false, phone = false): PickerRow[] {
 	const first: PickerRow = saver
 		? {key: 'gradient', kind: 'gradient', label: tt('picker.sameAsTheWallpaper'), detail: tt('picker.theScreenSaverFollows')}
 		: {key: 'gradient', kind: 'gradient', label: tt('picker.builtInBackground'), detail: tt('picker.noPictureChangeWhich')};
@@ -122,7 +136,8 @@ function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry
 	}
 	if (path === null) {
 		const rows: PickerRow[] = top();
-		if (userFolder) rows.push({key: `root:${userFolder.path}`, kind: 'root', label: userFolder.label, detail: tt('picker.putYourOwn', {path: userFolder.path, what: language ? tt('picker.themeFiles2') : theme ? tt('picker.themeFiles') : saver ? tt('picker.picturesAndVideos') : tt('picker.pictures')}), path: userFolder.path});
+		if (phone) rows.push({key: 'phone', kind: 'phone', label: tt('picker.phoneUpload'), detail: tt('picker.phoneUploadDetail')});
+		if (userFolder) rows.push({key: `root:${userFolder.path}`, kind: 'root', label: userFolder.label, detail: tt('picker.putYourOwn', {path: userFolder.path, what: video ? tt('picker.videoFiles') : language ? tt('picker.themeFiles2') : theme ? tt('picker.themeFiles') : saver ? tt('picker.picturesAndVideos') : tt('picker.pictures')}), path: userFolder.path});
 		roots.forEach((r) => rows.push({key: `root:${r.path}`, kind: 'root', label: r.label, detail: r.path, path: r.path}));
 		if (!roots.some((r) => r.path !== INTERNAL_ROOT.path)) {
 			rows.push({key: 'no-usb', kind: 'info', label: tt('picker.noUsbDriveFound'), detail: tt('picker.plugOneInThen')});
@@ -164,7 +179,12 @@ function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry
 /** Folder browser for choosing a wallpaper picture or a slideshow folder.
  *  Top level: the default gradient, USB drives, internal storage. Inside a folder: sub-folders,
  *  pictures, and (when it has pictures) a row that plays the whole folder as a slideshow. */
-export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLanguage, onBuiltinVideo, onChoose, onClose}: Props) {
+/** p28: how many browsed pictures keep their preview (blob URL) while the picker is open. */
+/** p54f: a finished preview = the picture drawn complete into a small canvas (`canvas`, the file URL already given back), or, when the TV cannot do that, the plain URL. */
+interface PreviewItem { url: string; canvas: HTMLCanvasElement | null }
+const PREVIEW_CACHE_MAX = 1;          // p54a (user): ONE preview at a time (was 3; several kept previews + the RAM pressure on old TVs)
+
+export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLanguage, forVideo, onVideo, onBuiltinVideo, onPhoneUpload, onChoose, onClose, textSize, homePreview, videoPreview}: Props) {
 	const [roots, setRoots] = useState<StorageRoot[]>([]);
 	const [path, setPath] = useState<string | null>(null);
 	const [entries, setEntries] = useState<DirEntry[]>([]);
@@ -181,16 +201,97 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 	const [connecting, setConnecting] = useState(false);
 	const [message, setMessage] = useState<{text: string; error: boolean} | null>(null);
 	const netTry = useRef(0);
+	// p17: hold OK on a file or folder inside Hearth's own folders asks to delete it (a folder asks twice)
+	const [del, setDel] = useState<{path: string; name: string; isDir: boolean; step: number} | null>(null);
 	// How many rows fit under the title, note and path: the top level (with its warning note) has room for fewer than a folder,
 	// and rows below the screen could not be reached (the list showed 9 rows whatever the room). Measured once per change of screen.
 	const areaRef = useRef<HTMLDivElement>(null);
 	const [fit, setFit] = useState(VISIBLE_ROWS);
+	const [preview, setPreview] = useState<PreviewItem | null>(null);
+	const [previewFailed, setPreviewFailed] = useState(false);          // p46: the picture could not be read: say so instead of 'Loading…' for ever
+	const previewCache = useRef<Map<string, PreviewItem>>(new Map());
+	const [frameUrl, setFrameUrl] = useState<string | null>(null);          // p42: one still frame of the highlighted video file
+	const [frameState, setFrameState] = useState<'' | 'loading' | 'none'>('');
 
-	const rows = buildRows(path, roots, entries, !loading && error !== '', !!forSaver, forIcon ? null : forLanguage ? languagesFolderRow() : forTheme ? themesFolderRow() : forSaver ? SAVER_FOLDER : WALLPAPER_FOLDER, !!forTheme || !!forLanguage, !!forLanguage, net, showNet).filter((r) => !forIcon || (r.kind !== 'gradient' && r.kind !== 'photos' && r.kind !== 'video' && r.kind !== 'slideshow'));
+	const rows = buildRows(path, roots, entries, !loading && error !== '', !!forSaver, forIcon ? null : forVideo ? videosFolderRow() : forLanguage ? languagesFolderRow() : forTheme ? themesFolderRow() : forSaver ? SAVER_FOLDER : WALLPAPER_FOLDER, !!forTheme || !!forLanguage || !!forVideo, !!forLanguage, net, showNet, !!forVideo, !!onPhoneUpload && showNet && !forIcon && !forSaver && !forTheme && !forLanguage && !forVideo).filter((r) => !forIcon || (r.kind !== 'gradient' && r.kind !== 'photos' && r.kind !== 'video' && r.kind !== 'slideshow'));
 	const pathKey = path === null ? '' : path;
 
+	const currentRow = rows[index];
+	const currentPicPath = (currentRow && currentRow.kind === 'picture' && currentRow.path) ? currentRow.path : null;
+
+	useEffect(() => {
+		setPreviewFailed(false);
+		if (!homePreview || !currentPicPath) {
+			setPreview(null);
+			return;
+		}
+		const cached = previewCache.current.get(currentPicPath);
+		if (cached) {
+			previewCache.current.delete(currentPicPath);          // p28: newest last, so the oldest preview is the one released
+			previewCache.current.set(currentPicPath, cached);
+			setPreview(cached);
+			return;
+		}
+		setPreview(null);          // p54a: never show the previous picture while the next one loads
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			const started = Date.now();
+			loadPreviewUrl(currentPicPath, () => cancelled).then(
+				(url) => {
+					if (cancelled) { releasePicture(url); return undefined; }          // p28: a picture the user already scrolled past is not kept
+					// p54f (user: show nothing until the preview is complete): the picture is drawn whole into a small canvas first; the box shows only the finished canvas
+					return settlePreview(url, () => cancelled).then((canvas) => {
+						if (cancelled) { releasePicture(url); return; }
+						const item: PreviewItem = canvas ? {url: '', canvas} : {url, canvas: null};
+						if (canvas) releasePicture(url);          // the big file copy is not needed any more
+						log(`Picker preview: ready after ${Date.now() - started} ms (${canvas ? 'canvas copy' : 'plain picture'})`);
+						previewCache.current.set(currentPicPath, item);
+						if (canvas) storePreviewCanvas(currentPicPath, canvas);          // p54l: kept in the disk cache for next time (only after a slow first view)
+						while (previewCache.current.size > PREVIEW_CACHE_MAX) {          // p28 (W-H): only the last preview stays (old TVs)
+							const oldest = previewCache.current.keys().next().value as string;
+							const old = previewCache.current.get(oldest) as PreviewItem;
+							if (old.url) releasePicture(old.url);
+							previewCache.current.delete(oldest);
+						}
+						setPreview(item);
+					});
+				},
+				() => {
+					if (!cancelled) { setPreview(null); setPreviewFailed(true); }
+				}
+			);
+		}, 120);          // p28a: was 250 ms
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [currentPicPath, homePreview]);
+
+	const videoPath = forVideo && rows[index] && rows[index].kind === 'theme' && rows[index].path ? (rows[index].path as string) : null;
+	useEffect(() => {          // p42: a still frame of the highlighted video (made on the TV by gst, one call, not kept); none when the TV cannot make one
+		setFrameUrl((was) => { if (was) releasePicture(was); return null; });
+		if (!videoPath) { setFrameState(''); return undefined; }
+		setFrameState('loading');
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			loadVideoFrameUrl(videoPath, () => cancelled).then(
+				(url) => { if (cancelled) { releasePicture(url); return; } setFrameUrl(url); setFrameState(''); },
+				() => { if (!cancelled) setFrameState('none'); }
+			);
+		}, 300);
+		return () => { cancelled = true; clearTimeout(timer); };
+	}, [videoPath]);
+	useEffect(() => () => { setFrameUrl((was) => { if (was) releasePicture(was); return null; }); }, []);
+
+	useEffect(() => {
+		return () => {
+			previewCache.current.forEach((item) => { if (item.url) releasePicture(item.url); });
+			previewCache.current.clear();
+		};
+	}, []);
+
 	// The advised folders are made when a picker for wallpaper or saver opens (once ever; a deleted folder stays deleted).
-	useEffect(() => { if (forLanguage) exec(MAKE_LANGUAGE_FOLDER, 6000).catch(() => undefined); else if (forTheme) exec(MAKE_FOLDER_COMMAND, 6000).catch(() => undefined); else if (!forIcon) ensureUserFolders(); }, []);
+	useEffect(() => { if (forVideo) exec(MAKE_VIDEO_FOLDER, 6000).catch(() => undefined); else if (forLanguage) exec(MAKE_LANGUAGE_FOLDER, 6000).catch(() => undefined); else if (forTheme) exec(MAKE_FOLDER_COMMAND, 6000).catch(() => undefined); else if (!forIcon) ensureUserFolders(); }, []);
 
 	// Roots load once; a folder's contents load whenever the path changes.
 	useEffect(() => {
@@ -206,7 +307,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 		} else {
 			setLoading(true);
 			setError('');
-			listDir(path, !!forSaver, !!forTheme, forLanguage ? JSON_FILE : undefined).then(
+			listDir(path, !!forSaver, !!forTheme, forLanguage ? JSON_FILE : forVideo ? VIDEO_FILE : undefined).then(
 				(list) => { if (!cancelled) { setEntries(list); setLoading(false); } },
 				() => { if (!cancelled) { setEntries([]); setError(tt('picker.couldnTReadThisFolder', {v1: whySuffix() || ''})); setLoading(false); } }
 			);
@@ -251,6 +352,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 				});
 				break;
 			}
+			case 'phone': if (onPhoneUpload) onPhoneUpload(); break;
 			case 'netsetup': setForm(true); break;
 			case 'gradient': onChoose({mode: 'gradient'}); break;
 			case 'photos': onChoose({mode: 'photos'}); break;
@@ -258,7 +360,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 			case 'retry': setIndex(0); setAttempt((n) => n + 1); break;
 			case 'root':
 			case 'folder': if (row.path) goTo(row.path, 0); break;
-			case 'theme': { const pickFile = forLanguage ? onLanguage : onTheme; if (row.path && pickFile) { setBusy(true); pickFile(row.path).then(() => setBusy(false), () => setBusy(false)); } } break;
+			case 'theme': { const pickFile = forVideo ? onVideo : forLanguage ? onLanguage : onTheme; if (row.path && pickFile) { setBusy(true); pickFile(row.path).then(() => setBusy(false), () => setBusy(false)); } } break;
 			case 'picture': if (row.path) onChoose({mode: 'image', path: row.path}); break;
 			case 'slideshow': if (path) onChoose(row.deep ? {mode: 'folder', path, recursive: true} : {mode: 'folder', path}); break;
 			default: break;
@@ -269,14 +371,30 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 		switch (key) {
 			case 'up': setIndex((i) => clamp(i - 1, 0, Math.max(0, rows.length - 1))); break;
 			case 'down': setIndex((i) => clamp(i + 1, 0, Math.max(0, rows.length - 1))); break;
-			case 'enter': activate(index); break;
 			case 'back': if (connecting) { netTry.current++; setConnecting(false); } else if (!busy) goUp(); break;
 			default: break;
 		}
 		return true;
 	}, [rows.length, index, path, roots, loading, entries, busy, connecting]);
 
-	useKeys(handleKey, !form);
+	// p17: OK picks (on release); holding OK on a file or folder inside Hearth's own folders asks to delete it
+	const askDelete = () => {
+		const row = rows[index];
+		if (!row || loading || busy || connecting || !row.path || !(row.kind === 'picture' || row.kind === 'theme' || row.kind === 'folder') || !canDelete(row.path)) return;
+		setDel({path: row.path, name: row.label, isDir: row.kind === 'folder', step: 1});
+	};
+	const doDelete = (d: {path: string; name: string; isDir: boolean}) => {
+		setDel(null);
+		setMessage({text: tt('picker.deleting', {name: d.name}), error: false});
+		exec(deleteCommand(d.path, d.isDir), 15000).then((out) => {
+			const gone = /deleted/.test(out);
+			setMessage({text: gone ? tt('picker.deletedName', {name: d.name}) : tt('picker.couldNotDelete', {name: d.name}), error: !gone});
+			setIndex((i) => clamp(i, 0, Math.max(0, rows.length - 2)));
+			setAttempt((n) => n + 1);
+		}, (e) => { setMessage({text: failureText(e, tt('picker.couldNotDelete', {name: d.name})), error: true}); });
+	};
+	useKeys(handleKey, !form && !del);
+	useOkPress({onPress: () => activate(index), onLongPress: askDelete}, !form && !del);
 
 	useLayoutEffect(() => {
 		const el = areaRef.current;
@@ -288,7 +406,10 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 
 	const start = clamp(index - Math.floor(fit / 2), 0, Math.max(0, rows.length - fit));
 	const visible = rows.slice(start, start + fit);
-	const iconFor = (row: PickerRow) => row.kind === 'gradient' ? 'default' : row.kind === 'photos' || row.kind === 'video' ? 'slideshow' : row.kind === 'retry' || row.kind === 'netsetup' ? 'info' : row.kind === 'net' ? 'drive' : row.kind === 'theme' ? 'app' : row.kind === 'root' ? (row.path === INTERNAL_ROOT.path || row.path === WALLPAPER_FOLDER.path || row.path === SAVER_FOLDER.path || row.path === THEME_FOLDER || row.path === LANGUAGE_FOLDER ? 'folder' : 'drive') : row.kind;
+	const iconFor = (row: PickerRow) => row.kind === 'gradient' ? 'default' : row.kind === 'photos' || row.kind === 'video' ? 'slideshow' : row.kind === 'retry' || row.kind === 'netsetup' ? 'info' : row.kind === 'phone' ? 'app' : row.kind === 'net' ? 'drive' : row.kind === 'theme' ? 'app' : row.kind === 'root' ? (row.path === INTERNAL_ROOT.path || row.path === WALLPAPER_FOLDER.path || row.path === SAVER_FOLDER.path || row.path === THEME_FOLDER || row.path === LANGUAGE_FOLDER ? 'folder' : 'drive') : row.kind;
+
+	const cancelDel = () => setDel(null);
+	const folderStep2 = !!(del && del.isDir && del.step === 2);
 
 	if (form) {
 		return <NetFolderForm saved={net} onClose={() => setForm(false)} onDone={(text) => { setForm(false); setIndex(0); setAttempt((n) => n + 1); setMessage({text, error: false}); }} />;
@@ -296,9 +417,9 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 
 	return (
 		<div class="screen screen--picker">
-			<div class="settings">
-				<h1 class="settings__title">{forLanguage ? tt('picker.loadALanguage') : forTheme ? tt('picker.loadATheme') : forIcon ? tt('picker.chooseAPictureForThe') : forSaver ? tt('picker.chooseScreenSaverPictures') : tt('picker.chooseWallpaper')}</h1>
-				<p class="settings__hint">{connecting ? tt('picker.networkFolderConnecting') : busy ? (forLanguage ? tt('picker.loadingTheLanguage') : tt('picker.loadingTheTheme')) : forLanguage ? (path === null ? tt('picker.pickWhereTheLanguage') : tt('picker.okOpensAFolderLanguage')) : forTheme ? (path === null ? tt('picker.pickWhereTheThemeFile') : tt('picker.okOpensAFolderOr')) : path === null ? HINTS.roots : HINTS.folder}</p>
+			<div class="settings" data-text-size={textSize || 'medium'}>
+				<h1 class="settings__title">{forVideo ? tt('picker.chooseAVideo') : forLanguage ? tt('picker.loadALanguage') : forTheme ? tt('picker.loadATheme') : forIcon ? tt('picker.chooseAPictureForThe') : forSaver ? tt('picker.chooseScreenSaverPictures') : tt('picker.chooseWallpaper')}</h1>
+				<p class="settings__hint">{connecting ? tt('picker.networkFolderConnecting') : busy ? (forLanguage ? tt('picker.loadingTheLanguage') : tt('picker.loadingTheTheme')) : forVideo ? (path === null ? tt('picker.pickWhereTheVideo') : tt('picker.okOpensAFolderVideo')) : forLanguage ? (path === null ? tt('picker.pickWhereTheLanguage') : tt('picker.okOpensAFolderLanguage')) : forTheme ? (path === null ? tt('picker.pickWhereTheThemeFile') : tt('picker.okOpensAFolderOr')) : path === null ? HINTS.roots : HINTS.folder}{path !== null && canDelete(path + '/x') ? ` ${tt('picker.holdOkDeletes')}` : ''}</p>
 				{path === null && forSaver && (
 					<div class="picker__note">
 						<div class="picker__note-title">{SAVER_WARNING()[0]}</div>
@@ -318,16 +439,33 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 						<div class="picker__note-para">{[tt('picker.languageNote1'), tt('picker.languageNote2'), tt('picker.languageNote3')].map((line) => <div key={line} class="picker__note-line">{line}</div>)}</div>
 					</div>
 				)}
-				{path === null && !forIcon && !forSaver && !forTheme && !forLanguage && (
+				{path === null && !forIcon && !forSaver && !forTheme && !forLanguage && !forVideo && (
 					<div class="picker__note">
 						<div class="picker__note-title">{tt('picker.beforeYouChoose2')}</div>
-						<div class="picker__note-para">{WALLPAPER_WARNING().map((line) => <div key={line} class="picker__note-line">{line}</div>)}</div>
-						<div class="picker__note-para">{WALLPAPER_HOWTO().map((line) => <div key={line} class="picker__note-line">{line}</div>)}</div>
+						<div class="picker__note-para">{WALLPAPER_NOTE().map((line) => <div key={line} class="picker__note-line">{line}</div>)}</div>
 					</div>
 				)}
 				<div class="picker__path">{path === null ? tt('picker.locations') : shortPath(path)}</div>
 				{message && <div class={`picker__status${message.error ? ' picker__status--error' : ''}`}>{message.text}</div>}
-				<div class="picker" ref={areaRef}>
+				{homePreview && path !== null && (
+					<div class="help" style={{left: HELP_LEFT, top: '220px'}} aria-hidden="true">
+						<div class="help__box">
+							<div class="help__title">{rows[index]?.kind === 'picture' ? rows[index].label : tt('picker.previewWallpaper')}</div>
+							<div class="help__body">{rows[index]?.kind === 'picture' ? (preview ? tt('picker.previewNote') : previewFailed ? tt('picker.previewNone') : tt('picker.loading')) : tt('picker.previewHelp')}</div>
+							{rows[index]?.kind === 'picture' ? homePreview(preview ? preview.url : '', preview ? preview.canvas : null, !preview && !previewFailed) : null}          {/* p38: the box (clock and apps on a plain background) shows at once for the focused picture only; the picture fades in when read */}
+						</div>
+					</div>
+				)}
+				{forVideo && !homePreview && path !== null && (
+					<div class="help" style={{left: HELP_LEFT, top: '220px'}} aria-hidden="true">
+						<div class="help__box">
+							<div class="help__title">{videoPath ? rows[index].label : tt('picker.videoFrameTitle')}</div>
+							<div class="help__body">{videoPath ? (frameState === 'loading' ? tt('picker.loading') : frameState === 'none' ? tt('picker.videoFrameNone') : tt('picker.videoFrameNote')) : tt('picker.videoFrameHelp')}</div>
+							{videoPath ? (videoPreview ? videoPreview(frameUrl || '', null, frameState === 'loading') : frameUrl ? <div class="homeprev"><img class="videoframe" src={frameUrl} alt="" /></div> : null) : null}          {/* p42/p54l: the still frame of the video in the same box as the picture preview (clock and app row on it, spinner while it loads) */}
+						</div>
+					</div>
+				)}
+				<div class={`picker${(homePreview || forVideo) && path !== null ? ' picker--with-preview' : ''}`} ref={areaRef}>
 					{loading && <div class="picker__status">{tt('picker.loading')}</div>}
 					{!loading && error && <div class="picker__status picker__status--error">{error}</div>}
 					{!loading && visible.map((row, n) => {
@@ -349,6 +487,18 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 					})}
 				</div>
 			</div>
+			{del && (
+				<Notice
+					key={`del${del.step}`}
+					title={folderStep2 ? tt('picker.deleteAllTitle') : del.isDir ? tt('picker.deleteFolderTitle') : tt('picker.deleteFileTitle')}
+					text={folderStep2 ? tt('picker.deleteAllText', {name: del.name}) : del.isDir ? tt('picker.deleteFolderText', {name: del.name}) : tt('picker.deleteFileText', {name: del.name})}
+					buttons={[
+						{label: tt('picker.deleteCancel'), run: cancelDel},
+						{label: folderStep2 ? tt('picker.deleteEverything') : tt('picker.deleteYes'), tone: 'danger', run: () => { if (del.isDir && del.step === 1) setDel({...del, step: 2}); else doDelete(del); }}
+					]}
+					onBack={cancelDel}
+				/>
+			)}
 		</div>
 	);
 }

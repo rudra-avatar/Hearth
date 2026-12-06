@@ -57,6 +57,8 @@ LUNA="${LUNA_SEND:-luna-send}"
 MOUNT="${MOUNT_CMD:-mount}"
 UMOUNT="${UMOUNT_CMD:-umount}"
 NAP="${NAP:-sleep}"
+SHOW_WAIT="${SHOW_WAIT:-4}"                 # p52d: seconds to look for the saver after a Show screen saver call
+UPTIME_FILE="${UPTIME_FILE:-/proc/uptime}"
 LOWPRI=""; command -v nice >/dev/null 2>&1 && LOWPRI="nice -n 19"   # the boot job must not compete with the Home button start-up (P52d)
 NETSH="${NETSH:-$LAUNCHER/netfolder/netfolder.sh}"          # the network folder script (Hearth's own)
 NETMNT="${NETMNT:-/tmp/hearth-netfolder}"                   # where it mounts the share
@@ -483,8 +485,22 @@ cmd_boot () {
     if [ -n "$DRY_RUN" ]; then boot_job; else ( { fdclean; exec nohup $LOWPRI sh "$0" bootjob; } >/dev/null 2>&1 </dev/null & ); fi
 }
 
+# p52d (#66): the TV can enter the saver a second or two after the call (seen: warning at :50, Screen Saver at :51), and an answer
+# that fails is not the end either, so after the call the power state is read for up to SHOW_WAIT seconds. "shown" = the call was
+# accepted or the TV is seen in Screen Saver; "failed" only when both are missing. The stamps (uptime) give the start latency.
 cmd_show () {
-    if "$LUNA" -n 1 luna://com.webos.service.tvpower/power/turnOnScreenSaver '{}' >>"$LOG" 2>&1; then echo shown; else echo failed; fi
+    t0=$(cut -d' ' -f1 "$UPTIME_FILE" 2>/dev/null)
+    "$LUNA" -n 1 luna://com.webos.service.tvpower/power/turnOnScreenSaver '{}' >>"$LOG" 2>&1; rc=$?
+    log "show: turnOnScreenSaver exit $rc, called at up=$t0"
+    n=0; seen=
+    while :; do
+        st=$(power_state)
+        if in_saver "$st"; then seen=1; log "show: power state '$st' read at up=$(cut -d' ' -f1 "$UPTIME_FILE" 2>/dev/null) (called at up=$t0), poll $n"; break; fi
+        [ "$n" -ge "$SHOW_WAIT" ] && break
+        n=$((n + 1)); $NAP 1
+    done
+    [ -z "$seen" ] && log "show: power state '$st' after $SHOW_WAIT s (not Screen Saver)"
+    if [ "$rc" = 0 ] || [ -n "$seen" ]; then echo shown; else echo failed; fi
 }
 
 cmd_status () {

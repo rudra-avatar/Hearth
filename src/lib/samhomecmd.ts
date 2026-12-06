@@ -8,7 +8,7 @@ import {lastLine, parseExit, withStatus, writeFileCommands, type InstallStep} fr
 export {lastLine, parseExit, withStatus};
 
 /** Bump when takeover.sh or shim.html change: the launcher then rewrites the installed copies. */
-export const SAM_VERSION = '10';
+export const SAM_VERSION = '12';
 export const SAM_DIR = '/media/developer/launcher-takeover';
 export const SAM_LINK = '/var/lib/webosbrew/init.d/47-launcher-takeover';
 export const SAM_SCRIPT = `${SAM_DIR}/takeover.sh`;

@@ -8,6 +8,15 @@
 	font-display: block;
 	src: url('../assets/inter-latin-wght.woff2') format('woff2');
 }
+/* p52k (#64, TheoGal's suggestion): Greek letters of Inter (19 KB), fetched only when a Greek letter is drawn; Inter Variable, OFL, from @fontsource-variable/inter 5.3.0 (greek subset) */
+@font-face {
+	font-family: 'Inter Variable';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+	src: url('../assets/inter-greek-wght.woff2') format('woff2');
+}
 
 /* LA3: Arabic for menu texts and the widget; fetched only when an Arabic letter is drawn. */
 @font-face { font-family: 'Noto Sans Arabic'; font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; src: url('../assets/noto-sans-arabic-400.woff2') format('woff2'); }
@@ -18,38 +27,58 @@
 @font-face { font-family: 'Noto Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; unicode-range: U+0E01-0E5B, U+200B-200D, U+25CC; src: url('../assets/noto-sans-thai-700.woff2') format('woff2'); }
 
 /* Fonts for the clock (Look → Clock font). The browser fetches a file only when the clock uses it. */
+/* p29: every clock/label font carries all the weights the design has (Thin 200 to Bold 700); the thickness rows offer only these (lib/clockfont.ts FONT_WEIGHTS). Variable files are limited to 200-700; a latin-ext file (unicode-range) is fetched only when such a letter is drawn. */
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 200; font-display: block; src: url('../assets/poppins-latin-200.woff2') format('woff2'); }
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 300; font-display: block; src: url('../assets/poppins-latin-300.woff2') format('woff2'); }
-@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: block; src: url('../assets/nunito-latin-800.woff2') format('woff2'); }
 @font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/poppins-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/hearth-poppins-500.woff') format('woff'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: block; src: url('../assets/poppins-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: block; src: url('../assets/hearth-poppins-700.woff') format('woff'); }
 @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 200; font-display: block; src: url('../assets/oswald-latin-200.woff2') format('woff2'); }
 @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 300; font-display: block; src: url('../assets/oswald-latin-300.woff2') format('woff2'); }
 @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/oswald-latin-400.woff2') format('woff2'); }
-@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 300; font-display: block; src: url('../assets/cormorant-garamond-latin-300.woff2') format('woff2'); }
-/* more clock fonts (WOFF, subset to Latin) */
-@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/hearth-poppins-500.woff') format('woff'); }
-@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: block; src: url('../assets/hearth-poppins-700.woff') format('woff'); }
-@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-outfit.woff') format('woff'); }
-@font-face { font-family: 'Big Shoulders'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-bigshoulders.woff') format('woff'); }
-@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-lora.woff') format('woff'); }
-@font-face { font-family: 'Poiret One'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/hearth-poiret.woff') format('woff'); }
-@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/cormorant-garamond-latin-400.woff2') format('woff2'); }
-
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/oswald-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 600; font-display: block; src: url('../assets/oswald-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 700; font-display: block; src: url('../assets/oswald-latin-700.woff2') format('woff2'); }
 @font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 200; font-display: block; src: url('../assets/roboto-mono-latin-200.woff2') format('woff2'); }
 @font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 300; font-display: block; src: url('../assets/roboto-mono-latin-300.woff2') format('woff2'); }
 @font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/roboto-mono-latin-400.woff2') format('woff2'); }
-@font-face { font-family: 'Work Sans'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-worksans.woff') format('woff'); }
-@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-bricolage.woff') format('woff'); }
-@font-face { font-family: 'Jura'; font-style: normal; font-weight: 300 500; font-display: block; src: url('../assets/hearth-jura.woff') format('woff'); }
-@font-face { font-family: 'Tektur'; font-style: normal; font-weight: 400 500; font-display: block; src: url('../assets/hearth-tektur.woff') format('woff'); }
-@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-jetbrains.woff') format('woff'); }
-@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/hearth-pixelify.woff') format('woff'); }
+@font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/roboto-mono-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 600; font-display: block; src: url('../assets/roboto-mono-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto Mono'; font-style: normal; font-weight: 700; font-display: block; src: url('../assets/roboto-mono-latin-700.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 300; font-display: block; src: url('../assets/cormorant-garamond-latin-300.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/cormorant-garamond-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 500; font-display: block; src: url('../assets/cormorant-garamond-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 600; font-display: block; src: url('../assets/cormorant-garamond-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 700; font-display: block; src: url('../assets/cormorant-garamond-latin-700.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-outfit.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-outfit-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Work Sans'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-worksans.woff2') format('woff2'); }
+@font-face { font-family: 'Work Sans'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-worksans-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-bricolage.woff2') format('woff2'); }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-bricolage-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Big Shoulders'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-bigshoulders.woff2') format('woff2'); }
+@font-face { font-family: 'Big Shoulders'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-bigshoulders-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Jura'; font-style: normal; font-weight: 300 700; font-display: block; src: url('../assets/hearth-jura.woff2') format('woff2'); }
+@font-face { font-family: 'Jura'; font-style: normal; font-weight: 300 700; font-display: block; src: url('../assets/hearth-jura-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Tektur'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-tektur.woff2') format('woff2'); }
+@font-face { font-family: 'Tektur'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-tektur-ext.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-jetbrains.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-jetbrains-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-lora.woff2') format('woff2'); }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-lora-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-pixelify.woff2') format('woff2'); }
+@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-pixelify-ext.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 200 700; font-display: block; src: url('../assets/hearth-nunito.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 400 700; font-display: block; src: url('../assets/hearth-playfair.woff2') format('woff2'); }
+/* more clock fonts (WOFF, subset to Latin) */
+@font-face { font-family: 'Poiret One'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/hearth-poiret.woff') format('woff'); }
+
 
 /* more clock fonts, from the Fontsource packages (Latin subset; variable ones keep their weight range) */
 @font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 100 900; font-display: block; src: url('../assets/hearth-montserrat.woff2') format('woff2'); }
 @font-face { font-family: 'Jost'; font-style: normal; font-weight: 100 900; font-display: block; src: url('../assets/hearth-jost.woff2') format('woff2'); }
 @font-face { font-family: 'Raleway'; font-style: normal; font-weight: 100 900; font-display: block; src: url('../assets/hearth-raleway.woff2') format('woff2'); }
-@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 400 900; font-display: block; src: url('../assets/hearth-playfair.woff2') format('woff2'); }
 @font-face { font-family: 'Bebas Neue'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/hearth-bebas.woff2') format('woff2'); }
 @font-face { font-family: 'Bevan'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/hearth-bevan.woff2') format('woff2'); }
 @font-face { font-family: 'Alfa Slab One'; font-style: normal; font-weight: 400; font-display: block; src: url('../assets/hearth-alfaslab.woff2') format('woff2'); }
@@ -103,6 +132,8 @@ html, body {
 	background-position: 0 0, center, 0 0;
 	background-repeat: no-repeat, no-repeat, no-repeat;
 }
+/* p54e (user): a picture below full opacity fades against pure black (not the theme's gradient, which looked like a grey fog); the same black base for every theme */
+.wallpaper--dim { background-image: var(--wallpaper-veil, none), var(--wallpaper-image, none), linear-gradient(#000000, #000000); }
 .wallpaper__layer {
 	z-index: 1;
 	position: absolute;
@@ -231,6 +262,9 @@ html, body {
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
+/* #65 (design C): the high/low thermometers sit right before their number; the low one has a gap before it */
+.clock__weather-icon--range { margin-right: 0.05em; }
+.clock__weather-icon--low { margin-left: 0.55em; }
 
 /* ---------- rows ---------- */
 
@@ -281,6 +315,8 @@ html, body {
 	will-change: transform;
 }
 .row__track--centered { justify-content: center; }
+.row__track--left { justify-content: flex-start; }
+.row__track--right { justify-content: flex-end; }
 /* Left/right held down: each step is short and linear, so the steps run together into one smooth glide
    (an ease-out curve restarting on every key repeat looks like stuttering). */
 .row__track--fast { transition: transform 200ms linear; }
@@ -581,8 +617,8 @@ html, body {
 .grid__viewport {
 	overflow: hidden;
 	height: 69.4%;           /* p22c: of the Settings area (936.6 px at 1080 high), 650 px there; old: 650px */
-	padding: 16px 8px;       /* p29: 8 px each side for the focus border (old: 16px 0) */
-	margin-left: -8px;       /* p29 (user): tiles start at the same left edge as the Settings rows and tab pills */
+	padding: 16px 30px;      /* p31a: 30 px each side (was 22, p26b); sim found no clip, extra room against the left-edge ring cut on the TV */
+	margin-left: -30px;      /* p26b/p31a: visual tile start still matches the Settings rows and tab pills */
 }
 /* Flex-wrap instead of CSS grid: older webOS web views (Chrome 53) have no grid. A line of tiles
    (plus their right-hand gaps) fill one line, so the next one wraps, as the grid did. */
@@ -680,6 +716,25 @@ html, body {
 .option__description--reason { color: var(--color-text-secondary); font-style: italic; }
 .option__description { white-space: pre-line; margin-top: 8px; font-size: var(--font-option-description); line-height: 1.4; color: var(--color-text-secondary); }
 
+/* p21, p26a: settings text size S/M/L */
+[data-text-size="small"] .option__label { font-size: 23px; }
+[data-text-size="small"] .option__description { font-size: 17px; }
+[data-text-size="small"] .option__value { font-size: 23px; }
+[data-text-size="small"] .tab { font-size: 22px; padding: 8px 14px; }
+[data-text-size="small"] .help__title { font-size: 23px; }
+[data-text-size="small"] .help__body { font-size: 17px; }
+[data-text-size="small"] .picker__label { font-size: 23px; }
+[data-text-size="small"] .picker__detail { font-size: 17px; }
+
+[data-text-size="large"] .option__label { font-size: 32px; }
+[data-text-size="large"] .option__description { font-size: 24px; }
+[data-text-size="large"] .option__value { font-size: 32px; }
+[data-text-size="large"] .tab { font-size: 30px; padding: 12px 22px; }
+[data-text-size="large"] .help__title { font-size: 32px; }
+[data-text-size="large"] .help__body { font-size: 24px; }
+[data-text-size="large"] .picker__label { font-size: 32px; }
+[data-text-size="large"] .picker__detail { font-size: 24px; }
+
 .switch {
 	flex: 0 0 auto;
 	position: relative;
@@ -723,6 +778,7 @@ html, body {
 	text-overflow: ellipsis;
 }
 .picker { width: 79.3%; margin-top: 24px; }
+.picker--with-preview { width: 65%; }
 .picker__note { width: 79.3%; margin-top: 24px; padding: 18px 28px; border-radius: 20px; background: var(--color-picker-tile); box-sizing: border-box; }
 .picker__note-title { font-size: 22px; color: var(--color-text-primary); margin-bottom: 8px; }
 .picker__note-para + .picker__note-para { margin-top: 12px; }
@@ -749,6 +805,10 @@ html, body {
 .picker__row--danger .picker__label, .picker__row--danger .picker__detail { color: #ffffff; }
 .picker__row--light, .picker__row--light.picker__row--focused { background: #f2f2f2; }
 .picker__row--light .picker__label, .picker__row--light .picker__detail { color: #111111; }
+.picker__row--dark { background: #0b0b0b; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }          /* p54l: black button, white highlight when focused */
+.picker__row--dark .picker__label, .picker__row--dark .picker__detail { color: #ffffff; }
+.picker__row--dark.picker__row--focused { background: #ffffff; box-shadow: 0 0 0 5px #ffffff; }
+.picker__row--dark.picker__row--focused .picker__label, .picker__row--dark.picker__row--focused .picker__detail { color: #111111; }
 .picker__row--info { background: transparent; box-shadow: none; opacity: 0.8; }
 .picker__icon {
 	flex: 0 0 auto;
@@ -871,13 +931,21 @@ html, body {
 .remote-draw__name { fill: var(--color-text-muted); text-anchor: middle; font-size: 13px; }
 .picker__credit { width: 79.3%; margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--color-text-muted); }
 
-/* Settings -> Widget: miniature of the widget only (P76d). Left, width and height come from WidgetPreview (free space right of the option list). */
-/* p30: while a Widget position row is highlighted the full home preview shows instead (Settings sets this class on <html>) */
-.hearth-fullprev .widget-preview { display: none; }
-.widget-preview { position: absolute; top: 50%; z-index: 5; pointer-events: none; }   /* p22c: top was 540px */
+/* Settings -> Widget: miniature of the widget only (P76d). p39: it sits in the help box (box 1000:400, the strip inside is scaled by WidgetPreview). Old (p22c-p38): position absolute in the free space right of the list, top 50%, z-index 5, hidden by html.hearth-fullprev while the 16:9 preview showed. */
+.widget-preview { position: relative; width: 100%; padding-top: 40%; margin-top: 20px; overflow: hidden; pointer-events: none; }
 /* p23b: the home preview under the help text (16:9 box, the strip inside is drawn at 1920x1080 and scaled to the box width) */
 .homeprev { position: relative; width: 100%; padding-top: 56.25%; margin-top: 20px; overflow: hidden; border-radius: 12px; background: #000; box-shadow: 0 0 0 1px var(--color-outline); }
 .homeprev__strip { position: absolute; left: 0; top: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; overflow: hidden; }
+.videoframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; }          /* p42: the video picker's still frame (inside .homeprev) */
+/* p54f: small spinner in the picker preview box while the picture is made (the box stays black until the finished picture shows) */
+.homeprev__spin { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; box-sizing: border-box; border: 3px solid rgba(255,255,255,0.25); border-top-color: rgba(255,255,255,0.85); border-radius: 50%; z-index: 5; -webkit-animation: hearth-spin 0.9s linear infinite; animation: hearth-spin 0.9s linear infinite; }
+@-webkit-keyframes hearth-spin { to { -webkit-transform: rotate(360deg); } }
+@keyframes hearth-spin { to { transform: rotate(360deg); } }
+/* p54i: busy spinner while Export theme runs (fixed, centred, above the screens; the toast stays below it) */
+.busyblock { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 899; background: transparent; }          /* p54l: catches pointer clicks while a spinner is shown */
+.busyspin { position: fixed; left: 50%; top: 50%; width: 280px; margin: -70px 0 0 -140px; padding: 22px 16px 18px; box-sizing: border-box; text-align: center; border-radius: 14px; background: rgba(0,0,0,0.82); color: #fff; z-index: 900; }
+.busyspin__ring { width: 34px; height: 34px; margin: 0 auto 12px; box-sizing: border-box; border: 4px solid rgba(255,255,255,0.25); border-top-color: rgba(255,255,255,0.9); border-radius: 50%; -webkit-animation: hearth-spin 0.9s linear infinite; animation: hearth-spin 0.9s linear infinite; }
+.busyspin__text { font-size: 22px; }
 .homeprev__bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }
 .homeprev__screen { background: none; }
 .widget-preview__strip { position: absolute; left: 0; top: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
@@ -893,3 +961,30 @@ html, body {
 .upd__fill { height: 100%; border-radius: 7px; background: var(--color-text-primary); transition: width 0.4s linear; }
 .upd__step { font-size: var(--font-option-description); color: var(--color-text-muted); }
 .upd__line::before { content: ''; position: absolute; left: 4px; top: 0.55em; width: 9px; height: 9px; border-radius: 50%; background: var(--color-text-secondary); }
+
+/* p41/p41b: video wallpaper on (any theme; p41 had OLED black only): no picture, bundled photo or early saved picture before the video plays (class `videoblack` on <html>, lib/videowall.ts; the `videowall` rules below take over once it plays) */
+html.videoblack, html.videoblack body { background: #000000 !important; }          /* p41b: any theme */
+html.videoblack .wallpaper { background-image: none !important; background-color: #000000; }
+html.videoblack .wallpaper__layer { visibility: hidden; }
+
+/* p15 video wallpaper: the video plays on the TV's video plane under the page, so while it plays the page background and the picture layers
+   are see-through (class `videowall` on <html>, set by components/VideoWallpaper.tsx once the video is really playing). The shade
+   (.wallpaper__scrim, .wallpaper__fade) stays so text stays readable. */
+.videowall__video { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; z-index: 0; }
+html.videowall, html.videowall body { background: transparent !important; }
+html.videowall .wallpaper { background-image: none !important; background-color: var(--video-dim, transparent); }          /* p54e: Wallpaper: opacity below 100 puts a black layer of the missing share over the video (the video plane cannot be made see-through itself) */
+html.videowall .wallpaper__layer { visibility: hidden; }
+/* p42a: the Settings/picker home preview (.homeprev) copies the wallpaper element; with the video on it was transparent over black. In the preview the picture / gradient shows again
+   (a stand-in for the video; the real screen shows the video). */
+html.videowall .homeprev .wallpaper, html.videoblack .homeprev .wallpaper { background-image: var(--wallpaper-veil, none), var(--wallpaper-image, none), linear-gradient(155deg, var(--color-wallpaper-start) 0%, var(--color-wallpaper-mid) 55%, var(--color-wallpaper-end) 100%) !important; }
+html.videowall .homeprev .wallpaper__layer, html.videoblack .homeprev .wallpaper__layer { visibility: visible; }
+
+/* p17: phone upload screen (QR at the right edge, bigger; mock-up m08a) */
+.phoneup__body { display: flex; flex-direction: row; justify-content: space-between; align-items: flex-start; margin-top: 36px; }
+.phoneup__steps { width: 52%; }
+.phoneup__head { font-size: 30px; color: var(--color-text-primary); margin-top: 26px; }
+.phoneup__head:first-child { margin-top: 0; }
+.phoneup__text { font-size: 22px; line-height: 1.4; color: var(--color-text-secondary); margin-top: 6px; word-break: break-all; }
+.phoneup__status { font-size: 22px; color: var(--color-text-secondary); margin-top: 40px; }
+.phoneup__qr { width: 520px; height: 520px; border-radius: 28px; overflow: hidden; background: #ffffff; flex: none; }
+.phoneup__qr svg { display: block; width: 100%; height: 100%; }

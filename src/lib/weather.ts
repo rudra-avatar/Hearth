@@ -130,16 +130,17 @@ export interface WeatherView {
 	icon: WeatherIcon;
 	/** "29° Partly cloudy" */
 	main: string;
-	/** "H 31° L 25°", or empty */
-	range: string;
+	/** "31°" (the day's high) and "25°" (the low), both empty when the range is off or unknown; the clock draws a thermometer icon before each (#65, design C), no letters */
+	high: string;
+	low: string;
 	city: string;
 }
 
 /** What the clock shows. */
 export function weatherView (data: WeatherData, unit: TempUnit, showRange: boolean, cityName: string): WeatherView {
 	const d = describe(data.code, data.isDay);
-	const range = showRange && data.highC !== null && data.lowC !== null ? 'H ' + formatTemp(data.highC, unit) + '  L ' + formatTemp(data.lowC, unit) : '';
-	return {icon: d.icon, main: formatTemp(data.tempC, unit) + ' ' + d.text, range, city: cityName};
+	const both = showRange && data.highC !== null && data.lowC !== null;
+	return {icon: d.icon, main: formatTemp(data.tempC, unit) + ' ' + d.text, high: both ? formatTemp(data.highC as number, unit) : '', low: both ? formatTemp(data.lowC as number, unit) : '', city: cityName};
 }
 
 export function isFresh (data: WeatherData | null, lat: number, lon: number, now: number): boolean {

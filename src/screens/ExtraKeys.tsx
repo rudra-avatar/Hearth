@@ -4,12 +4,12 @@ import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
 import {readBinds} from '../lib/homekey';
 import {isHomeCode, isProtected, keyLabel, type DetectedKey, type Keybind, type Keybinds} from '../lib/homekeycore';
 import {clearExtraKey, mappedExtras, setExtraKey, whyNot} from '../lib/extrakeys';
-import {beginListening, endListening, listening, pressedKeys} from '../lib/keydetect';
+import {beginListening, endListening, listenOwner, listening, pressedKeys, resumeListening} from '../lib/keydetect';
 import {isWebOS} from '../lib/luna';
 import {RemoteDrawing} from '../components/RemoteDrawing';
 import {REMOTE_NAMES, nextModel, remoteLayout, type RemoteModel} from '../lib/remotedraw';
 import {isLgHomeCommand} from '../lib/lghomecmd';
-import {keyActionId} from '../lib/keyactcmd';
+import {keyActionId, keyLinkId} from '../lib/keyactcmd';
 import {sameAction, type RemapAction} from '../lib/remapcmd';
 import type {RemapTarget, TargetGroup} from '../lib/maptargets';
 import {t as tt} from '../i18n';
@@ -55,7 +55,12 @@ function bindAction (bind: Keybind | undefined): RemapAction | null {
 	if (bind.action === 'replace') return bind.keycode === 113 ? {t: 'mute'} : {t: 'key', code: bind.keycode};
 	if (bind.action === 'ignore') return {t: 'none'};
 	if (bind.action === 'exec' && isLgHomeCommand(bind.command)) return {t: 'lghome'};
-	if (bind.action === 'exec') { const id = keyActionId(bind.command); return id ? {t: 'act', id} : null; }
+	if (bind.action === 'exec') {
+		const link = keyLinkId(bind.command);
+		if (link) return {t: 'link', id: link, url: ''};
+		const id = keyActionId(bind.command);
+		return id ? {t: 'act', id} : null;
+	}
 	return null;
 }
 
@@ -76,7 +81,13 @@ export function ExtraKeys ({targets, model, onModel, paused, onLgHomeCheck, onCl
 	const onTv = isWebOS();
 
 	const refresh = () => readBinds().then((r) => { if (!alive.current) return; if (r.ok) { setBinds(r.binds); setWhy(''); } else { setBinds(null); setWhy(r.why); } }, () => undefined);
-	useEffect(() => { refresh(); return () => { alive.current = false; }; }, []);      // eslint-disable-line react-hooks/exhaustive-deps
+	// p54d-3: back from another app (a pressed button took the user out of Hearth): the listening of THIS screen is still fresh, so the find list comes back
+	useEffect(() => {
+		refresh();
+		const at = resumeListening();
+		if (at && listening(at) && listenOwner() === 'extrakeys') { setMode('find'); setIndex(0); setSince(at); }
+		return () => { alive.current = false; };
+	}, []);      // eslint-disable-line react-hooks/exhaustive-deps
 
 	// while finding a button: read what was pressed, every 2 s (only on this screen, only in this mode)
 	useEffect(() => {
@@ -95,12 +106,12 @@ export function ExtraKeys ({targets, model, onModel, paused, onLgHomeCheck, onCl
 	const labelOf = (action: RemapAction | null): string => {
 		if (!action) return tt('app.theTvSOwn');
 		const t = targets.filter((x) => sameAction(x.action, action))[0];
-		return action.t === 'app' ? tt('extrakeys.opensV1', {v1: t ? t.label : action.id}) : t ? t.label : action.t;
+		return action.t === 'app' || action.t === 'link' ? tt('extrakeys.opensV1', {v1: t ? t.label : action.id}) : t ? t.label : action.t;
 	};
 
 	const startFind = (forget: boolean) => {
 		setMode('find'); setIndex(0); setFound([]);
-		beginListening(forget).then((at) => { if (alive.current) setSince(at); });
+		beginListening(forget, 'extrakeys').then((at) => { if (alive.current) setSince(at); });
 	};
 
 	const choose = (code: number) => {

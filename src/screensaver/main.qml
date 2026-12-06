@@ -156,6 +156,7 @@ WebOSWindow {
     }
 
     Component.onCompleted: {
+        console.log("hearth-saver: started");   // p13: the saver report (Tests tab 99) looks for this line in the journal: no line = the TV did not load this file
         prepare();
         next();
     }

@@ -24,6 +24,8 @@ interface Props {
 	/** the TV inputs and the user's edits of them (B2): an input in the list shows its own name and drawn icon, as on the home row */
 	inputs?: InputSource[];
 	sourceEdits?: SourceEdits;
+	/** p52j (#69): the installed apps, for the own list on TVs without the recent service */
+	known?: {id: string; title: string}[];
 	/** panel size, % of the screen */
 	width: number;
 	height: number;
@@ -35,7 +37,7 @@ interface Props {
 
 /** The panel Back opens on the home screen: the TV's recent apps along the bottom. OK opens one, holding OK closes it,
  *  Up reaches "Close all", Back closes the panel. */
-export function Recents ({icons, edits, inputs, sourceEdits, width, height, onClose, onOpen, onToast}: Props) {
+export function Recents ({icons, edits, inputs, sourceEdits, known, width, height, onClose, onOpen, onToast}: Props) {
 	const [apps, setApps] = useState<RecentApp[] | null>(() => cachedRecents());       // L1b: the last list draws at once, the fresh one replaces it
 	const opened = useRef(performance.now());
 	const [error, setError] = useState('');
@@ -45,7 +47,7 @@ export function Recents ({icons, edits, inputs, sourceEdits, width, height, onCl
 	const live = useRef(true);
 	useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
-	const load = useCallback((): Promise<RecentApp[] | null> => listRecents().then(
+	const load = useCallback((): Promise<RecentApp[] | null> => listRecents(known || []).then(
 		(list) => { log(`recents: list read +${Math.round(performance.now() - opened.current)} ms`); if (live.current) { setApps(list); setError(''); setIndex((i) => clamp(i, 0, Math.max(0, list.length - 1))); if (!list.length) setOnButton(false); } return list; },
 		(e: Error) => { if (live.current) { setApps([]); setError(e && e.message ? e.message : tt('recents.couldnTReadTheRecent')); } return null; }
 	), []);

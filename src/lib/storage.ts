@@ -7,10 +7,12 @@ import type {ThemeName} from '../theme/tokens';
 import {BACKGROUND_IDS} from './backgrounds';
 import {currentPhotoId, currentSaverSource} from './legacyids';
 import {cleanEdits, type SourceEdits} from './sourceicons';
+import {cleanLinks, type LinkShortcut} from './links';
 import {CLOCK_FONT_IDS, restoreThemeFonts, type ClockFont} from './clockfont';
 import {SCROLL_SPEED_IDS, type ScrollSpeed} from './scrollspeed';
 import {writeWithRoom} from './storeguard';
 import {log} from './log';
+import {DATE_FORMATS, type DateFormat} from './dateformat';
 
 /** thickness choices for the app names */
 export const LABEL_WEIGHTS: readonly number[] = [300, 400, 500, 600, 700];
@@ -65,6 +67,9 @@ export function rangeValues (name: RangeName): number[] {
 export type ClockAlign = 'left' | 'center' | 'right';
 
 
+/** p54p: a date or weather thickness: 0 = Auto (the clock's thickness), else a weight */
+export type SideWeight = 0 | ClockWeight;
+
 export interface ClockConfig {
 	size: number;
 	weight: ClockWeight;
@@ -88,6 +93,16 @@ export interface ClockConfig {
 	/** how solid the whole widget is, % */
 	opacity: number;
 	showDate: boolean;
+	/** p3: how the date is written (see lib/clock.ts); missing in saved settings = `full`, the earlier look */
+	dateFormat: DateFormat;
+	/** p54p (additive): the date's own font ('same' = the clock's), size (0 = auto, scales with the clock; else px) and weight (0 = auto, follows the clock thickness: the default of a fresh install; else 200-700). A saved config from before these keys existed reads as 300 (Light, the earlier fixed look) so updaters see no change. */
+	dateFont: string;
+	dateSize: number;
+	dateWeight: SideWeight;
+	/** p54p: the same three for the weather line */
+	weatherFont: string;
+	weatherSize: number;
+	weatherWeight: SideWeight;
 	/** AM/PM beside the time (12-hour mode only) */
 	showPeriod: boolean;
 	/** which side of its position the clock, date and weather line up on */
@@ -109,7 +124,7 @@ export interface WallpaperConfig {
 	mode: WallpaperMode;
 	/** absolute path of the picture or the folder (empty for the default background) */
 	path: string;
-	/** seconds between pictures in a slideshow */
+	/** p1: seconds Hearth must have been away (hidden) before a slideshow shows a new picture; also a new one after each restart. 0 = the old Each visit, counts as 60 (lib/wallpaperaway.ts) */
 	intervalSec: number;
 	/** play the slideshow in random order */
 	shuffle: boolean;
@@ -131,6 +146,12 @@ export const isMonoStyle = (style: string): boolean => style !== 'original' && s
 /** P41f: bumped when this version's one-time reset of saved look settings must run again */
 export const DEFAULTS_VERSION = 1;
 
+export const TEXT_SIZE_VALUES = ['small', 'medium', 'large'] as const;
+export type TextSize = typeof TEXT_SIZE_VALUES[number];
+
+export const FAV_ALIGN_VALUES = ['left', 'center', 'right'] as const;
+export type FavAlign = typeof FAV_ALIGN_VALUES[number];
+
 export interface UserConfig {
 	/** P41f: the defaults version these settings were last reset to (missing = never; the look is reset once) */
 	defaultsV: number;
@@ -150,6 +171,16 @@ export interface UserConfig {
 	/** end LG's own home app when the launcher opens, to free memory */
 	/** end LG's home app each time the launcher opens. No row any more: only the safety switch (LG Home kept coming back) turns it off */
 	closeHome: boolean;
+	/** p3 (user 2026-11-13): keys 1-9 open the tile at that place on the home row; Off by default (new key, saved settings read Off) */
+	numberKeys: boolean;
+	/** p15 (2.2.1): video wallpaper on Home (rooted TV, opt-in); Off by default (new keys, saved settings read Off and no file) */
+	videoWall: boolean;
+	/** p15: absolute path of the video file on the TV ('' = none) */
+	videoWallPath: string;
+	/** p54g: where Export theme writes its zip: '' = the themes folder on the TV, else the root of a USB drive (e.g. /tmp/usb/sda/sda1) */
+	themeExportDir: string;
+	/** p4 (user 2026-11-13): once a day Hearth reads the update list and shows one pop-up per release; Off by default (new key, saved settings read Off) */
+	updateNotify: boolean;
 	/** EXPERIMENTAL: read the app list from the TV's remote-control service when there is no root (Options row) */
 	tvApps: boolean;
 	/** P86 (experimental, no root): the Home service opens Hearth when LG Home shows */
@@ -157,6 +188,12 @@ export interface UserConfig {
 	language: string;
 	/** show the Debug tab in Settings (Options → last row) */
 	showDebug: boolean;
+	/** p21: settings text size ('small' | 'medium' | 'large') */
+	textSize: TextSize;
+	/** p23: favourites row alignment ('left' | 'center' | 'right') */
+	favAlign: FavAlign;
+	/** p51: where the rows of the Home screen sit when they are shorter than the screen (the favourites row has `favAlign`); default centre = the look before p51 */
+	homeAlign: FavAlign;
 	/** a watcher opens this launcher whenever LG Home comes to the front (kept running whenever the launcher opens) */
 	replaceHome: boolean;
 	/** "Set Hearth as the TV's Home app" (experimental, webOS 4.x; PR #18): Hearth's id is in the TV's Home app setting; see src/homeapp */
@@ -169,6 +206,9 @@ export interface UserConfig {
 	keepReady: boolean;
 	/** P75 (experimental): with keepReady on, open Hearth once with keepAlive when the TV closed it and LG Home is in front */
 	keepRelaunch: boolean;
+	/** 2.2.1 p35 (experimental, additive): the passive Home key reader is on (System -> Remote control); it describes THIS TV, so an import never copies it */
+	passiveHome: boolean;
+	/** 2.2.1 p54d-2b: the non-root Home helper (separate ipk, no root) is wanted: Hearth starts it at launch (additive, default off) */
 	/** LEGACY: the removed SAM method was on (set by an older version). Cleaned up once at start, then false. Never set by this version. */
 	takeoverHome: boolean;
 	/** 2.0.3 (R3): Hearth sits in LG Home's place through SAM (experimental, rooted); additive, off by default */
@@ -269,6 +309,8 @@ export interface UserConfig {
 	sourceEdits: SourceEdits;
 	/** the user's own name and picture for apps (same shape as sourceEdits, keyed by app id) */
 	appEdits: SourceEdits;
+	/** web shortcuts (2.2.x p3): Home tiles that open an address in the LG browser (`lib/links.ts`) */
+	links: LinkShortcut[];
 	/** apps in one row or two */
 	rows: 1 | 2;
 	sideMargin: number;
@@ -324,6 +366,9 @@ export const DEFAULT_CLOCK: ClockConfig = {
 	scrim: RANGES.clockScrim.def,
 	opacity: RANGES.clockOpacity.def,
 	showDate: true,
+	dateFormat: 'full',
+	dateFont: 'same', dateSize: 0, dateWeight: 0,          // p54p: font of the clock, size follows the clock, thickness follows the clock (Auto)
+	weatherFont: 'same', weatherSize: 0, weatherWeight: 0,
 	showPeriod: true,
 	align: 'center'             // P113 (P41f had left)
 };
@@ -334,18 +379,27 @@ export const DEFAULT_CONFIG: UserConfig = {
 	hiddenIds: [],
 	sourceIds: [],
 	tileOrder: null,
-	essentials: null,
+	essentials: [],          // p2 (user 2026-11-13): a fresh install starts with an EMPTY Essentials tab; saved settings without the key stay null = the default list
 	favourites: [],
 	closeHome: true,
+	numberKeys: false,
+	videoWall: false,
+	videoWallPath: '',
+	themeExportDir: '',
+	updateNotify: false,
 	tvApps: false,
 	language: DEFAULT_LANGUAGE,
 	showDebug: false,
+	textSize: 'medium',
+	favAlign: 'center',
+	homeAlign: 'center',
 	replaceHome: false,
 	homeApp: false,
 	homeAppPrevious: '',
 	preloadOff: 0,
 	keepReady: false,
 	keepRelaunch: false,
+	passiveHome: false,
 	takeoverHome: false,
 	samHome: false,
 	screensaver: true,                // P41c: on by default (rooted TVs; a failed set-up turns it off with a message)
@@ -398,6 +452,7 @@ export const DEFAULT_CONFIG: UserConfig = {
 	remapKept: false,
 	sourceEdits: {},
 	appEdits: {},
+	links: [],
 	rows: 1,
 	sideMargin: RANGES.sideMargin.def,
 	bottomMargin: RANGES.bottomMargin.def,
@@ -414,6 +469,11 @@ function stringList (value: unknown): string[] | null {
 }
 
 /** A number within the range's limits, snapped to its step; the default when it isn't a number. */
+/** p54p: saved date/weather look values; anything unknown reads as today's look */
+function sideFont (v: unknown): string { return typeof v === 'string' && CLOCK_FONT_IDS.indexOf(v) !== -1 ? v : 'same'; }
+function sideSize (v: unknown): number { return typeof v === 'number' && v >= 20 && v <= 120 ? Math.round(v) : 0; }
+function sideWeight (v: unknown): SideWeight { return v === 0 || v === 200 || v === 400 || v === 500 || v === 600 || v === 700 ? v : 300; }          // missing/unknown = 300 = the look before the key existed
+
 function ranged (value: unknown, name: RangeName): number {
 	const r = RANGES[name];
 	if (typeof value !== 'number' || !isFinite(value)) return r.def;
@@ -421,16 +481,30 @@ function ranged (value: unknown, name: RangeName): number {
 	return Math.min(r.max, snapped);
 }
 
-/** Fields left alone by the P41f reset: the user's own apps, order, names and favourites, and everything installed on the TV (helper, Home key, power-on app, saver, keep-ready, remote, debug). */
-const KEPT_ON_RESET: readonly (keyof UserConfig)[] = ['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings',
-	'replaceHome', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle',
-	'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive', 'powerOnApp', 'powerOnNetwork', 'remoteModel', 'remap', 'remapKept', 'defaultsV'];
+/** p27: switches and values that describe what is installed or set up on THIS TV (helper, Home key, power-on app, saver, keep-ready, remote, video wallpaper): an import never copies them, and the P41f reset leaves them alone. */
+export const TV_STATE_KEYS: readonly (keyof UserConfig)[] = [
+	'replaceHome', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'passiveHome', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle',
+	'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive', 'powerOnApp', 'powerOnNetwork', 'remoteModel', 'remap', 'remapKept', 'videoWall', 'videoWallPath', 'defaultsV'];
+
+/** Fields left alone by the P41f reset: the user's own apps, order, names and favourites, and everything installed on the TV (TV_STATE_KEYS). p28 (W-J): `favAlign` is a Look row, so the reset now resets it too; `textSize` (System) stays. */
+const KEPT_ON_RESET: readonly (keyof UserConfig)[] = (['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'links', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings'] as (keyof UserConfig)[])
+	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize']);
 
 /** P41f: the saved settings with every look, widget, wallpaper, home-row and quiet-mode value at its default. */
 export function withDefaultLook (c: UserConfig): UserConfig {
 	const out = {...DEFAULT_CONFIG, clock: {...DEFAULT_CLOCK}, weather: {...DEFAULT_WEATHER}, wallpaper: {...DEFAULT_WALLPAPER}} as unknown as Record<string, unknown>;
 	const old = c as unknown as Record<string, unknown>;
 	KEPT_ON_RESET.forEach((k) => { out[k] = old[k]; });
+	out.defaultsV = DEFAULTS_VERSION;
+	return out as unknown as UserConfig;
+}
+
+/** p27 (W-C, W-F): an imported settings object read through `sanitiseConfig`; the TV-state values (TV_STATE_KEYS) stay as they are on this TV now. Null when it is not a JSON object. */
+export function withImportedSettings (current: UserConfig, imported: unknown): UserConfig | null {
+	if (!imported || typeof imported !== 'object' || Array.isArray(imported)) return null;
+	const out = sanitiseConfig(imported as ParsedConfig) as unknown as Record<string, unknown>;
+	const cur = current as unknown as Record<string, unknown>;
+	TV_STATE_KEYS.forEach((k) => { out[k] = cur[k]; });
 	out.defaultsV = DEFAULTS_VERSION;
 	return out as unknown as UserConfig;
 }
@@ -482,136 +556,157 @@ export function dropPrefsBackup (): void {
 	backupSeen = false;
 }
 
+/** p27: any parsed settings object (saved value or an imported file) read through the same checks: bad types, out-of-range numbers and unknown ids fall back to defaults; unknown keys are dropped. The result always carries the current `defaultsV`, so it never triggers the one-off look reset. */
+type ParsedConfig = Partial<UserConfig> & {wallpaper?: Partial<WallpaperConfig>; clock?: Partial<ClockConfig>; weather?: Partial<WeatherConfig>};
+export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
+	// Issue #32: the 1.2.0 photos (nature-NN) are other numbers in 2.0: a lookup table (lib/legacyids.ts), never a plain rename; runs BEFORE the backup below, so the backup carries the right id
+	if (typeof parsed.background === 'string') parsed.background = currentPhotoId(parsed.background);
+	if (typeof parsed.screensaverSource === 'string') parsed.screensaverSource = currentSaverSource(parsed.screensaverSource);
+	const w: Partial<WallpaperConfig> = parsed.wallpaper || {};
+	const c: Partial<ClockConfig> = parsed.clock || {};
+	const wx: Partial<WeatherConfig> = parsed.weather || DEFAULT_WEATHER;
+	const wc = wx.city as Partial<City> | null | undefined;
+	const city: City | null = wc && typeof wc.name === 'string' && wc.name && validCoords(wc.lat, wc.lon) ? {name: wc.name.slice(0, 60), lat: wc.lat as number, lon: wc.lon as number, detail: typeof wc.detail === 'string' ? wc.detail.slice(0, 80) : undefined} : null;
+	const mode: WallpaperMode = w.mode === 'image' || w.mode === 'folder' ? w.mode : 'gradient';
+	const path = typeof w.path === 'string' ? w.path : '';
+	const interval = typeof w.intervalSec === 'number' && (w.intervalSec === 0 || w.intervalSec >= 5) ? w.intervalSec : DEFAULT_WALLPAPER.intervalSec;
+	const out: UserConfig = {
+		defaultsV: DEFAULTS_VERSION,
+		appIds: stringList(parsed.appIds),
+		// older settings listed the apps to SHOW: they are converted once the app list is known
+		hiddenIds: stringList(parsed.hiddenIds) !== null ? stringList(parsed.hiddenIds) : (stringList(parsed.appIds) === null ? [] : null),
+		sourceIds: stringList(parsed.sourceIds) || [],
+		tileOrder: stringList(parsed.tileOrder),
+		essentials: stringList(parsed.essentials),
+		favourites: stringList(parsed.favourites) || [],
+		closeHome: parsed.closeHome !== false,
+		numberKeys: parsed.numberKeys === true,
+		videoWall: parsed.videoWall === true,
+		themeExportDir: typeof parsed.themeExportDir === 'string' && parsed.themeExportDir.charAt(0) === '/' && parsed.themeExportDir.length < 200 && !/[\0'"\\]/.test(parsed.themeExportDir) ? parsed.themeExportDir : '',
+		videoWallPath: typeof parsed.videoWallPath === 'string' && parsed.videoWallPath.charAt(0) === '/' ? parsed.videoWallPath.slice(0, 400) : '',
+		updateNotify: parsed.updateNotify === true,
+		tvApps: parsed.tvApps === true,
+		language: typeof parsed.language === 'string' ? languageId(parsed.language) : DEFAULT_LANGUAGE,
+		textSize: parsed.textSize && (TEXT_SIZE_VALUES as readonly string[]).includes(parsed.textSize) ? (parsed.textSize as TextSize) : 'medium',
+		favAlign: parsed.favAlign && (FAV_ALIGN_VALUES as readonly string[]).includes(parsed.favAlign) ? (parsed.favAlign as FavAlign) : 'center',
+		homeAlign: parsed.homeAlign && (FAV_ALIGN_VALUES as readonly string[]).includes(parsed.homeAlign) ? (parsed.homeAlign as FavAlign) : 'center',
+		showDebug: parsed.showDebug === true,
+		replaceHome: parsed.replaceHome === true,
+		homeApp: parsed.homeApp === true,
+		homeAppPrevious: typeof parsed.homeAppPrevious === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.homeAppPrevious) ? parsed.homeAppPrevious : '',
+		powerOnApp: typeof parsed.powerOnApp === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.powerOnApp) ? parsed.powerOnApp : '',
+		powerOnNetwork: parsed.powerOnNetwork === true,
+		keepReady: parsed.keepReady === true || (parsed.keepReady as unknown) === 3,   // P73: one switch; a saved level 3 reads as On, levels 1 and 2 as Off
+		keepRelaunch: parsed.keepRelaunch === true,
+		passiveHome: parsed.passiveHome === true,
+		preloadOff: typeof parsed.preloadOff === 'number' && parsed.preloadOff > 0 && parsed.preloadOff < 500 ? Math.floor(parsed.preloadOff) : 0,
+		takeoverHome: parsed.takeoverHome === true,
+		samHome: parsed.samHome === true,
+		screensaver: parsed.screensaver !== false,        // P41c: a saved setting without the field (updaters) reads as On
+		screensaverSource: typeof parsed.screensaverSource !== 'string' ? DEFAULT_CONFIG.screensaverSource : (parsed.screensaverSource.charAt(0) === '/' || /^@(photos|video|photo:photo-[0-9][0-9])$/.test(parsed.screensaverSource)) && parsed.screensaverSource.length < 400 ? parsed.screensaverSource : '',   // P41c: the built-in choices (@photos, @video) were dropped on reload before
+		screensaverInterval: typeof parsed.screensaverInterval === 'number' && parsed.screensaverInterval >= 5 && parsed.screensaverInterval <= 3600 ? Math.round(parsed.screensaverInterval) : 60,
+		screensaverShuffle: parsed.screensaverShuffle !== false,
+		screensaverPowerOff: typeof parsed.screensaverPowerOff === 'number' && parsed.screensaverPowerOff >= 0 && parsed.screensaverPowerOff <= 86400 ? (parsed.screensaverPowerOff === 30 ? 60 : Math.round(parsed.screensaverPowerOff)) : (parsed.screensaverPowerOff === undefined ? DEFAULT_CONFIG.screensaverPowerOff : 0),
+		screensaverCare: parsed.screensaverCare !== false && (parsed.screensaverCare as unknown) !== 'off',
+		screensaverDim: parsed.screensaverDim === true,
+		screensaverFit: parsed.screensaverFit === 'fill' ? 'fill' : 'fit',
+		screensaverRecursive: parsed.screensaverRecursive === true,
+		theme: THEME_IDS.indexOf(parsed.theme as ThemeName) !== -1 ? (parsed.theme as ThemeName) : 'black',
+		background: BACKGROUND_IDS.indexOf(parsed.background as string) !== -1 ? (parsed.background as string) : 'theme',
+		iconScale: ranged(parsed.iconScale, 'iconScale'),
+		iconOpacity: ranged(parsed.iconOpacity, 'iconOpacity'),
+		iconGap: ranged(parsed.iconGap, 'iconGap'),
+		wallpaperOpacity: ranged(parsed.wallpaperOpacity, 'wallpaperOpacity'),
+		fadeStrength: ranged(parsed.fadeStrength, 'fadeStrength'),
+		fadeHeight: ranged(parsed.fadeHeight, 'fadeHeight'),
+		iconStyle: ICON_STYLE_IDS.indexOf(parsed.iconStyle as string) !== -1 ? (parsed.iconStyle as string) : 'original',
+		iconLight: parsed.iconLight === true,
+		themeSel: typeof parsed.themeSel === 'string' && /^[a-z0-9-]{1,40}$/.test(parsed.themeSel) ? parsed.themeSel : '',
+		iconColor: PLAIN_COLOR_IDS.indexOf(parsed.iconColor as string) !== -1 ? (parsed.iconColor as string) : 'theme',
+		remoteModel: parsed.remoteModel === 'magic-2016' || parsed.remoteModel === 'magic-2019' || parsed.remoteModel === 'magic-2021' || parsed.remoteModel === 'magic-2025' ? parsed.remoteModel : 'ir',
+		tileShape: TILE_SHAPE_IDS.indexOf(parsed.tileShape as string) !== -1 ? (parsed.tileShape as string) : 'rounded',
+		recentsW: ranged(parsed.recentsW, 'recentsW'),
+		recentsH: ranged(parsed.recentsH, 'recentsH'),
+		quietSec: ranged(parsed.quietSec, 'quietSec'),
+		quietDimSec: ranged(parsed.quietDimSec, 'quietDimSec'),
+		quietDimLevel: ranged(parsed.quietDimLevel, 'quietDimLevel'),
+		quietPowerOff: typeof parsed.quietPowerOff === 'number' && parsed.quietPowerOff >= 0 && parsed.quietPowerOff <= 86400 ? Math.round(parsed.quietPowerOff) : 0,
+		screensaverDimLevel: typeof parsed.screensaverDimLevel === 'number' && parsed.screensaverDimLevel >= 10 && parsed.screensaverDimLevel <= 80 ? Math.round(parsed.screensaverDimLevel / 10) * 10 : 40,
+		oledShift: parsed.oledShift !== false,
+		labelColor: LABEL_COLOR_IDS.indexOf(parsed.labelColor as string) !== -1 ? (parsed.labelColor as string) : 'theme',
+		labelFont: parsed.labelFont === 'default' || CLOCK_FONT_IDS.indexOf(parsed.labelFont as ClockFont) !== -1 ? (parsed.labelFont as string) : 'default',
+		labelSize: typeof parsed.labelSize === 'number' && parsed.labelSize >= 80 && parsed.labelSize <= 140 ? Math.round(parsed.labelSize / 10) * 10 : 100,
+		labelWeight: LABEL_WEIGHTS.indexOf(parsed.labelWeight as number) !== -1 ? (parsed.labelWeight as number) : 400,
+		homeFocus: parsed.homeFocus === 'first' ? 'first' : 'last',          // p22b: a saved setting without a valid value keeps reading as 'last' (as before); only a fresh install and the reset use the new default
+		scrollSpeed: SCROLL_SPEED_IDS.indexOf(parsed.scrollSpeed as ScrollSpeed) !== -1 ? (parsed.scrollSpeed as ScrollSpeed) : 'medium',
+		showLabels: parsed.showLabels !== false,
+		minimal: parsed.minimal === true,
+		showLgHome: parsed.showLgHome !== false,
+		inputStatus: parsed.inputStatus !== false,   // P41c: a saved setting without the field (updaters) reads as On; an explicit Off stays
+		showSystem: parsed.showSystem !== false,
+		hideSettings: parsed.hideSettings === true,
+		orderByRecent: parsed.orderByRecent === true,
+		remap: cleanRemap(parsed.remap),
+		remapKept: parsed.remapKept === true,
+		sourceEdits: cleanEdits(parsed.sourceEdits),
+		appEdits: cleanEdits(parsed.appEdits),
+		links: cleanLinks(parsed.links),
+		rows: parsed.rows === 2 ? 2 : 1,
+		sideMargin: ranged(parsed.sideMargin, 'sideMargin'),
+		bottomMargin: ranged(parsed.bottomMargin, 'bottomMargin'),
+		favSideMargin: ranged(parsed.favSideMargin, 'favSideMargin'),
+		favBottomMargin: ranged(parsed.favBottomMargin, 'favBottomMargin'),
+		clockFormat: parsed.clockFormat === 'tv' || parsed.clockFormat === '24h' || parsed.clockFormat === '12h' ? parsed.clockFormat : DEFAULT_CONFIG.clockFormat,
+		clock: {
+			size: ranged(c.size, 'clockSize'),
+			show: c.show !== false,
+			weight: c.weight === 200 || c.weight === 300 || c.weight === 400 || c.weight === 500 || c.weight === 600 || c.weight === 700 ? c.weight : 400,
+			font: CLOCK_FONT_IDS.indexOf(c.font as ClockFont) !== -1 ? (c.font as ClockFont) : 'outfit',
+			top: ranged(c.top, 'clockTop'),
+			left: ranged(c.left, 'clockLeft'),
+			color: widgetColor(c.color, parsed.theme),
+			...(validInk(c.ink) ? {ink: validInk(c.ink)} : {}),
+			shadow: c.shadow !== false,
+			shadowStrength: ranged(c.shadowStrength, 'clockShadow'),
+			scrim: typeof c.scrim === 'number' ? ranged(c.scrim, 'clockScrim') : 0,   // saved config from before the row existed: stays Off (no change for updaters)
+			opacity: ranged(c.opacity, 'clockOpacity'),
+			showDate: c.showDate !== false,
+			dateFormat: DATE_FORMATS.indexOf(c.dateFormat as DateFormat) !== -1 ? c.dateFormat as DateFormat : 'full',
+			dateFont: sideFont(c.dateFont), dateSize: sideSize(c.dateSize), dateWeight: sideWeight(c.dateWeight),
+			weatherFont: sideFont(c.weatherFont), weatherSize: sideSize(c.weatherSize), weatherWeight: sideWeight(c.weatherWeight),
+			showPeriod: c.showPeriod !== false,
+			align: c.align === 'center' || c.align === 'right' ? c.align : 'left'
+		},
+		weather: {
+			on: wx.on === true && city !== null,
+			city,
+			unit: wx.unit === 'f' ? 'f' : 'c',
+			showCity: wx.showCity !== false,
+			showRange: wx.showRange === true   // P109: a saved setting without the field reads as Off (same as a fresh install)
+		},
+		wallpaper: {
+			mode: path ? mode : 'gradient',
+			path,
+			intervalSec: interval,
+			shuffle: w.shuffle !== false,
+			recursive: mode === 'folder' && w.recursive === true,
+			fit: w.fit === 'fit' ? 'fit' : 'fill'
+		}
+	};
+	return out;
+}
+
 const RESCUE_KEY = 'hearth-config-rescue-v1';
 
 export function loadConfig (): UserConfig {
+	flushConfig();          // p2a: a save still waiting (saveConfigSoon) is written first, so this reads the newest settings
 	let raw: string | null = null;
 	try {
 		raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return {...DEFAULT_CONFIG};
 		restoreThemeFonts();          // P80: the kept theme's font ids must be known before the saved font is checked
-		const parsed = JSON.parse(raw) as Partial<UserConfig> & {wallpaper?: Partial<WallpaperConfig>; clock?: Partial<ClockConfig>; weather?: Partial<WeatherConfig>};
-		// Issue #32: the 1.2.0 photos (nature-NN) are other numbers in 2.0: a lookup table (lib/legacyids.ts), never a plain rename; runs BEFORE the backup below, so the backup carries the right id
-		if (typeof parsed.background === 'string') parsed.background = currentPhotoId(parsed.background);
-		if (typeof parsed.screensaverSource === 'string') parsed.screensaverSource = currentSaverSource(parsed.screensaverSource);
-		const w: Partial<WallpaperConfig> = parsed.wallpaper || {};
-		const c: Partial<ClockConfig> = parsed.clock || {};
-		const wx: Partial<WeatherConfig> = parsed.weather || DEFAULT_WEATHER;
-		const wc = wx.city as Partial<City> | null | undefined;
-		const city: City | null = wc && typeof wc.name === 'string' && wc.name && validCoords(wc.lat, wc.lon) ? {name: wc.name.slice(0, 60), lat: wc.lat as number, lon: wc.lon as number, detail: typeof wc.detail === 'string' ? wc.detail.slice(0, 80) : undefined} : null;
-		const mode: WallpaperMode = w.mode === 'image' || w.mode === 'folder' ? w.mode : 'gradient';
-		const path = typeof w.path === 'string' ? w.path : '';
-		const interval = typeof w.intervalSec === 'number' && (w.intervalSec === 0 || w.intervalSec >= 5) ? w.intervalSec : DEFAULT_WALLPAPER.intervalSec;
-		const out: UserConfig = {
-			defaultsV: DEFAULTS_VERSION,
-			appIds: stringList(parsed.appIds),
-			// older settings listed the apps to SHOW: they are converted once the app list is known
-			hiddenIds: stringList(parsed.hiddenIds) !== null ? stringList(parsed.hiddenIds) : (stringList(parsed.appIds) === null ? [] : null),
-			sourceIds: stringList(parsed.sourceIds) || [],
-			tileOrder: stringList(parsed.tileOrder),
-			essentials: stringList(parsed.essentials),
-			favourites: stringList(parsed.favourites) || [],
-			closeHome: parsed.closeHome !== false,
-			tvApps: parsed.tvApps === true,
-			language: typeof parsed.language === 'string' ? languageId(parsed.language) : DEFAULT_LANGUAGE,
-			showDebug: parsed.showDebug === true,
-			replaceHome: parsed.replaceHome === true,
-			homeApp: parsed.homeApp === true,
-			homeAppPrevious: typeof parsed.homeAppPrevious === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.homeAppPrevious) ? parsed.homeAppPrevious : '',
-			powerOnApp: typeof parsed.powerOnApp === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.powerOnApp) ? parsed.powerOnApp : '',
-			powerOnNetwork: parsed.powerOnNetwork === true,
-			keepReady: parsed.keepReady === true || (parsed.keepReady as unknown) === 3,   // P73: one switch; a saved level 3 reads as On, levels 1 and 2 as Off
-			keepRelaunch: parsed.keepRelaunch === true,
-			preloadOff: typeof parsed.preloadOff === 'number' && parsed.preloadOff > 0 && parsed.preloadOff < 500 ? Math.floor(parsed.preloadOff) : 0,
-			takeoverHome: parsed.takeoverHome === true,
-			samHome: parsed.samHome === true,
-			screensaver: parsed.screensaver !== false,        // P41c: a saved setting without the field (updaters) reads as On
-			screensaverSource: typeof parsed.screensaverSource !== 'string' ? DEFAULT_CONFIG.screensaverSource : (parsed.screensaverSource.charAt(0) === '/' || /^@(photos|video|photo:photo-[0-9][0-9])$/.test(parsed.screensaverSource)) && parsed.screensaverSource.length < 400 ? parsed.screensaverSource : '',   // P41c: the built-in choices (@photos, @video) were dropped on reload before
-			screensaverInterval: typeof parsed.screensaverInterval === 'number' && parsed.screensaverInterval >= 5 && parsed.screensaverInterval <= 3600 ? Math.round(parsed.screensaverInterval) : 60,
-			screensaverShuffle: parsed.screensaverShuffle !== false,
-			screensaverPowerOff: typeof parsed.screensaverPowerOff === 'number' && parsed.screensaverPowerOff >= 0 && parsed.screensaverPowerOff <= 86400 ? (parsed.screensaverPowerOff === 30 ? 60 : Math.round(parsed.screensaverPowerOff)) : (parsed.screensaverPowerOff === undefined ? DEFAULT_CONFIG.screensaverPowerOff : 0),
-			screensaverCare: parsed.screensaverCare !== false && (parsed.screensaverCare as unknown) !== 'off',
-			screensaverDim: parsed.screensaverDim === true,
-			screensaverFit: parsed.screensaverFit === 'fill' ? 'fill' : 'fit',
-			screensaverRecursive: parsed.screensaverRecursive === true,
-			theme: THEME_IDS.indexOf(parsed.theme as ThemeName) !== -1 ? (parsed.theme as ThemeName) : 'black',
-			background: BACKGROUND_IDS.indexOf(parsed.background as string) !== -1 ? (parsed.background as string) : 'theme',
-			iconScale: ranged(parsed.iconScale, 'iconScale'),
-			iconOpacity: ranged(parsed.iconOpacity, 'iconOpacity'),
-			iconGap: ranged(parsed.iconGap, 'iconGap'),
-			wallpaperOpacity: ranged(parsed.wallpaperOpacity, 'wallpaperOpacity'),
-			fadeStrength: ranged(parsed.fadeStrength, 'fadeStrength'),
-			fadeHeight: ranged(parsed.fadeHeight, 'fadeHeight'),
-			iconStyle: ICON_STYLE_IDS.indexOf(parsed.iconStyle as string) !== -1 ? (parsed.iconStyle as string) : 'original',
-			iconLight: parsed.iconLight === true,
-			themeSel: typeof parsed.themeSel === 'string' && /^[a-z0-9-]{1,40}$/.test(parsed.themeSel) ? parsed.themeSel : '',
-			iconColor: PLAIN_COLOR_IDS.indexOf(parsed.iconColor as string) !== -1 ? (parsed.iconColor as string) : 'theme',
-			remoteModel: parsed.remoteModel === 'magic-2016' || parsed.remoteModel === 'magic-2019' || parsed.remoteModel === 'magic-2021' || parsed.remoteModel === 'magic-2025' ? parsed.remoteModel : 'ir',
-			tileShape: TILE_SHAPE_IDS.indexOf(parsed.tileShape as string) !== -1 ? (parsed.tileShape as string) : 'rounded',
-			recentsW: ranged(parsed.recentsW, 'recentsW'),
-			recentsH: ranged(parsed.recentsH, 'recentsH'),
-			quietSec: ranged(parsed.quietSec, 'quietSec'),
-			quietDimSec: ranged(parsed.quietDimSec, 'quietDimSec'),
-			quietDimLevel: ranged(parsed.quietDimLevel, 'quietDimLevel'),
-			quietPowerOff: typeof parsed.quietPowerOff === 'number' && parsed.quietPowerOff >= 0 && parsed.quietPowerOff <= 86400 ? Math.round(parsed.quietPowerOff) : 0,
-			screensaverDimLevel: typeof parsed.screensaverDimLevel === 'number' && parsed.screensaverDimLevel >= 10 && parsed.screensaverDimLevel <= 80 ? Math.round(parsed.screensaverDimLevel / 10) * 10 : 40,
-			oledShift: parsed.oledShift !== false,
-			labelColor: LABEL_COLOR_IDS.indexOf(parsed.labelColor as string) !== -1 ? (parsed.labelColor as string) : 'theme',
-			labelFont: parsed.labelFont === 'default' || CLOCK_FONT_IDS.indexOf(parsed.labelFont as ClockFont) !== -1 ? (parsed.labelFont as string) : 'default',
-			labelSize: typeof parsed.labelSize === 'number' && parsed.labelSize >= 80 && parsed.labelSize <= 140 ? Math.round(parsed.labelSize / 10) * 10 : 100,
-			labelWeight: LABEL_WEIGHTS.indexOf(parsed.labelWeight as number) !== -1 ? (parsed.labelWeight as number) : 400,
-			homeFocus: parsed.homeFocus === 'first' ? 'first' : 'last',          // p22b: a saved setting without a valid value keeps reading as 'last' (as before); only a fresh install and the reset use the new default
-			scrollSpeed: SCROLL_SPEED_IDS.indexOf(parsed.scrollSpeed as ScrollSpeed) !== -1 ? (parsed.scrollSpeed as ScrollSpeed) : 'medium',
-			showLabels: parsed.showLabels !== false,
-			minimal: parsed.minimal === true,
-			showLgHome: parsed.showLgHome !== false,
-			inputStatus: parsed.inputStatus !== false,   // P41c: a saved setting without the field (updaters) reads as On; an explicit Off stays
-			showSystem: parsed.showSystem !== false,
-			hideSettings: parsed.hideSettings === true,
-			orderByRecent: parsed.orderByRecent === true,
-			remap: cleanRemap(parsed.remap),
-			remapKept: parsed.remapKept === true,
-			sourceEdits: cleanEdits(parsed.sourceEdits),
-			appEdits: cleanEdits(parsed.appEdits),
-			rows: parsed.rows === 2 ? 2 : 1,
-			sideMargin: ranged(parsed.sideMargin, 'sideMargin'),
-			bottomMargin: ranged(parsed.bottomMargin, 'bottomMargin'),
-			favSideMargin: ranged(parsed.favSideMargin, 'favSideMargin'),
-			favBottomMargin: ranged(parsed.favBottomMargin, 'favBottomMargin'),
-			clockFormat: parsed.clockFormat === 'tv' || parsed.clockFormat === '24h' || parsed.clockFormat === '12h' ? parsed.clockFormat : DEFAULT_CONFIG.clockFormat,
-			clock: {
-				size: ranged(c.size, 'clockSize'),
-				show: c.show !== false,
-				weight: c.weight === 300 || c.weight === 400 || c.weight === 500 || c.weight === 600 || c.weight === 700 ? c.weight : 400,
-				font: CLOCK_FONT_IDS.indexOf(c.font as ClockFont) !== -1 ? (c.font as ClockFont) : 'outfit',
-				top: ranged(c.top, 'clockTop'),
-				left: ranged(c.left, 'clockLeft'),
-				color: widgetColor(c.color, parsed.theme),
-				...(validInk(c.ink) ? {ink: validInk(c.ink)} : {}),
-				shadow: c.shadow !== false,
-				shadowStrength: ranged(c.shadowStrength, 'clockShadow'),
-				scrim: typeof c.scrim === 'number' ? ranged(c.scrim, 'clockScrim') : 0,   // saved config from before the row existed: stays Off (no change for updaters)
-				opacity: ranged(c.opacity, 'clockOpacity'),
-				showDate: c.showDate !== false,
-				showPeriod: c.showPeriod !== false,
-				align: c.align === 'center' || c.align === 'right' ? c.align : 'left'
-			},
-			weather: {
-				on: wx.on === true && city !== null,
-				city,
-				unit: wx.unit === 'f' ? 'f' : 'c',
-				showCity: wx.showCity !== false,
-				showRange: wx.showRange === true   // P109: a saved setting without the field reads as Off (same as a fresh install)
-			},
-			wallpaper: {
-				mode: path ? mode : 'gradient',
-				path,
-				intervalSec: interval,
-				shuffle: w.shuffle !== false,
-				recursive: mode === 'folder' && w.recursive === true,
-				fit: w.fit === 'fit' ? 'fit' : 'fill'
-			}
-		};
+		const parsed = JSON.parse(raw) as ParsedConfig
+		const out = sanitiseConfig(parsed);
 		if (parsed.defaultsV !== DEFAULTS_VERSION) {          // P41f: once per version, every saved look setting (own wallpaper included) goes back to the defaults
 			backUpLook(out);          // P106: the old look stays available through one row in Look
 			const fresh = withDefaultLook(out);
@@ -633,8 +728,40 @@ let saveFailHandler: (() => void) | null = null;
 export function setSaveFailHandler (fn: (() => void) | null): void { saveFailHandler = fn; }
 let failReported = false;
 
+/** p2a (idea: hustlergt fork): a save waiting to be written (saveConfigSoon). Any direct save replaces it: settings are always changed from the
+ *  current state, so a later save holds everything the waiting one had. */
+let pendingSave: UserConfig | null = null;
+let pendingTimer = 0;
+const SAVE_SOON_MS = 300;
+
+/** For settings changed by key presses (holding an arrow steps a value many times a second): written once the presses stop,
+ *  at once when Hearth goes to the background or closes, and before the settings are read back (loadConfig). */
+export function saveConfigSoon (config: UserConfig): void {
+	pendingSave = config;
+	window.clearTimeout(pendingTimer);
+	pendingTimer = window.setTimeout(flushConfig, SAVE_SOON_MS);
+	watchForLeaving();
+}
+
+/** Writes a waiting save now, if there is one. */
+export function flushConfig (): void {
+	const config = pendingSave;
+	if (!config) return;
+	saveConfig(config);
+}
+
+let watching = false;
+function watchForLeaving (): void {
+	if (watching || typeof document === 'undefined') return;
+	watching = true;
+	document.addEventListener('visibilitychange', () => { if (document.hidden) flushConfig(); });
+	window.addEventListener('pagehide', flushConfig);
+	window.addEventListener('beforeunload', flushConfig);
+}
+
 /** Saves the settings. A full store frees rebuildable caches (lib/storeguard.ts) and retries. Returns whether the value was stored. */
 export function saveConfig (config: UserConfig): boolean {
+	if (pendingSave) { pendingSave = null; window.clearTimeout(pendingTimer); }
 	let json = '';
 	try { json = JSON.stringify(config); } catch { return false; }
 	const r = writeWithRoom(localStorage, STORAGE_KEY, json);

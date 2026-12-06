@@ -40,6 +40,15 @@ export function applyThemeParts (config: UserConfig, theme: ThemeData, avoidPath
 		if (wp.folder) { next.intervalSec = wp.intervalSec || c.wallpaper.intervalSec; next.shuffle = wp.shuffle !== undefined ? wp.shuffle : c.wallpaper.shuffle; }
 		set({wallpaper: next});
 	}
+	// p54g: the theme's own screen saver files (kept folder, like the wallpaper); the saver set-up follows the changed source by itself (app.tsx reapplySaver effect)
+	const sv = theme.saver;
+	if (sv && (sv.file || sv.folder)) {
+		const source = `${THEME_STORE}/current/${sv.file || sv.folder}`;
+		if (source !== c.screensaverSource) {
+			set({screensaverSource: source, screensaverRecursive: false});
+			if (sv.folder) set({screensaverInterval: sv.intervalSec || c.screensaverInterval, screensaverShuffle: sv.shuffle !== undefined ? sv.shuffle : c.screensaverShuffle});
+		}
+	}
 	const f = theme.fonts;
 	if (f) {
 		if (f.widget && f.widget !== c.clock.font) set({clock: {...c.clock, font: f.widget}});
@@ -80,6 +89,7 @@ export function removeThemeParts (config: UserConfig, theme: ThemeData): UserCon
 		if (theme.iconStyle.tile) c = {...c, iconLight: DEFAULT_CONFIG.iconLight};
 	}
 	if (theme.wallpaper && c.wallpaper.path.indexOf(THEME_STORE + '/') === 0) c = {...c, wallpaper: DEFAULT_WALLPAPER};     // P96: only while it is still the theme's own picture
+	if (theme.saver && c.screensaverSource.indexOf(THEME_STORE + '/') === 0) c = {...c, screensaverSource: DEFAULT_CONFIG.screensaverSource};     // p54g: only while it is still the theme's own file
 	if (theme.fonts) {
 		if (theme.fonts.widget) c = {...c, clock: {...c.clock, font: DEFAULT_CLOCK.font}};
 		if (theme.fonts.names) c = {...c, labelFont: DEFAULT_CONFIG.labelFont};

@@ -24,6 +24,7 @@ export type RemapAction =
 	| {t: 'lghome'}   // only in "Map additional keys" (key hook)
 	| {t: 'key'; code: number}   // K1: the button acts as another button (key hook `replace`)
 	| {t: 'act'; id: string}     // K1: a TV action (keyact.sh, key hook `exec`), see keyactcmd.ts
+	| {t: 'link'; id: string; url: string}   // p50: a saved web shortcut (key hook `exec`, keyact.sh link), only in "Map additional keys"
 	| {t: 'none'};
 
 export interface RemapConfig {
@@ -143,6 +144,7 @@ export function sameAction (a: RemapAction | null | undefined, b: RemapAction | 
 	if (a.t === 'app') return b.t === 'app' && a.id === b.id;
 	if (a.t === 'key') return b.t === 'key' && a.code === b.code;
 	if (a.t === 'act') return b.t === 'act' && a.id === b.id;
+	if (a.t === 'link') return b.t === 'link' && a.id === b.id;
 	return true;
 }
 

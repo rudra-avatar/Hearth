@@ -12,7 +12,7 @@ import type {TimeFormat} from '../lib/clock';
 import {clampPosition, favouriteSizes, favouriteSplit, initialPosition, movePosition, positionOf, rowOffsets, splitRows, type RowsPosition} from '../lib/rows';
 import {tileSizes, rowsScope, rowsClasses, rowsStyle, rowSide} from '../lib/homelook';
 import {edgeSpeedFactor, initialStepState, stepDecision, type ScrollSpeed} from '../lib/scrollspeed';
-import type {ClockConfig} from '../lib/storage';
+import type {ClockConfig, FavAlign} from '../lib/storage';
 import type {WeatherView} from '../lib/weather';
 import {LAYOUT} from '../theme/tokens';
 import {varScope} from '../lib/cssvars';
@@ -59,6 +59,8 @@ export interface Appearance {
 	/** margins of the favourites row (used while favourites exist) */
 	favSideMargin: number;
 	favBottomMargin: number;
+	favAlign?: FavAlign;
+	homeAlign?: FavAlign;
 	showLabels: boolean;
 	/** 1 or 2 rows of apps */
 	rows: number;
@@ -66,6 +68,8 @@ export interface Appearance {
 }
 
 interface Props {
+	/** p3: keys 1-9 open the tile at that place on the visible row */
+	numberKeys?: boolean;
 	/** the tiles: apps, then any chosen inputs, then LG Home and Settings (in one row, or split over two) */
 	items: TileModel[];
 	/** tile keys marked as favourites: when any is on the row, only they show until Down opens the row of all the others */
@@ -115,7 +119,7 @@ function useShift (on: boolean): {x: number; y: number} | null {
 /** The home screen: a clock and the tiles along the bottom, in one row or two.
  *  Left/Right move along a row, Up/Down change row (two rows), OK opens, holding OK opens the app's menu.
  *  Back opens the Recent apps panel. */
-export function Home ({items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
+export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
 	const now = useClock(paused);
 	const [position, setPosition] = useState<RowsPosition>(initialPosition);
 	// Favourites: with any chosen, the first row holds them alone; Down brings up a second row with everything else, Up hides it again.
@@ -386,6 +390,24 @@ export function Home ({items: allItems, favourites, timeFormat, appearance, acti
 	}, [sizeKey, onBack]);
 
 	useKeys(handleKey, active);
+
+	// p3 (user 2026-11-13): number keys 1-9 open the tile at that place on the row you see (with favourites and the second row closed: the favourites only)
+	const numRef = useRef({items, favN, open: false, activate: onActivate});
+	numRef.current = {items, favN, open, activate: onActivate};
+	useEffect(() => {
+		if (!active || !numberKeys) return;
+		const onNumber = (e: KeyboardEvent) => {
+			const n = e.keyCode >= 49 && e.keyCode <= 57 ? e.keyCode - 48 : e.keyCode >= 97 && e.keyCode <= 105 ? e.keyCode - 96 : 0;
+			if (!n || quietRef.current || moveRef.current || e.repeat) return;
+			const cur = numRef.current;
+			const shown = cur.favN > 0 && !cur.open ? Math.min(cur.favN, cur.items.length) : cur.items.length;
+			if (n > shown) return;
+			e.preventDefault();
+			cur.activate(cur.items[n - 1]);
+		};
+		window.addEventListener('keydown', onNumber);
+		return () => window.removeEventListener('keydown', onNumber);
+	}, [active, numberKeys]);
 	useOkPress({
 		onPress: () => {
 			if (!selectedItem || quietRef.current) return;
@@ -435,6 +457,7 @@ export function Home ({items: allItems, favourites, timeFormat, appearance, acti
 							tileGap={tileGap}
 							viewportWidth={LAYOUT.screenWidth - 2 * sideOf(r)}
 							sideMargin={favN > 0 ? sideOf(r) : undefined}
+							align={favN > 0 && r === 0 ? appearance.favAlign : appearance.homeAlign === 'center' ? undefined : appearance.homeAlign}
 							liftedKey={picked}
 							arrows={pickedArrows}
 						/>

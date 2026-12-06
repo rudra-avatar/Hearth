@@ -1,5 +1,8 @@
 import {SYSTEM_APP} from '../config/constants';
 import {exec, shellQuote} from './apps';
+import {log} from './log';
+import {readRecent} from './recency';
+import {markClosed, ownRecents, readClosed, writeClosed} from './recentsown';
 
 /** Recent apps through the TV's own services (root, via the Homebrew Channel's shell): the idea of the Back-key panel
  *  comes from a community contribution; the code is Hearth's own. */
@@ -25,10 +28,20 @@ let lastList: RecentApp[] | null = null;
 export function cachedRecents (): RecentApp[] | null { return lastList; }
 
 /** The apps the TV lists as recent, newest first, without Hearth and LG Home. Rejects with a plain reason. */
-export function listRecents (): Promise<RecentApp[]> {
+export function listRecents (known: RecentApp[] = []): Promise<RecentApp[]> {
 	return lunaJson('luna://com.webos.service.recent/listRecents').then(
 		(r) => {
-			if (!r || r.returnValue === false || !Array.isArray(r.recentsAppList)) throw new Error('The TV did not list its recent apps');
+			if (!r || r.returnValue === false || !Array.isArray(r.recentsAppList)) {
+				// p52j (#69): webOS 4.4 has no recent service (errorCode -1): build the list from Hearth's own history and the running apps
+				if (!known.length) throw new Error('The TV did not list its recent apps');
+				log(`recents: the TV service gave no list (${r ? 'returnValue ' + r.returnValue + ', errorCode ' + r.errorCode : 'no answer'}), using Hearth's own list`);
+				return running().then((run) => {
+					const list = ownRecents(readRecent(), run ? run.map((a) => a.id) : [], known, readClosed(), SKIP.concat([SELF]));
+					log(`recents: own list ${list.length} apps (history ${readRecent().length}, running ${run ? run.length : 'unknown'}, closed marks ${readClosed().length})`);
+					lastList = list;
+					return list;
+				});
+			}
 			const seen: Record<string, boolean> = {};
 			const apps: RecentApp[] = [];
 			r.recentsAppList.forEach((a: any) => {
@@ -65,5 +78,5 @@ export function closeRecents (ids: string[]): Promise<void> {
 			? lunaCmd('luna://com.palm.webappmanager/killApp', {appId: a.id})
 			: lunaCmd('luna://com.webos.applicationManager/closeByAppId', {id: a.id}));
 		return cmds.length ? exec(cmds.join('; ') + '; true', 15000).then(() => undefined) : undefined;
-	}).then(() => gone(10)).then(() => exec(ids.map((id) => lunaCmd('luna://com.webos.service.recent/removeRecent', {appId: id})).join('; ') + '; true', 15000)).then(() => undefined);
+	}).then(() => gone(10)).then(() => { writeClosed(markClosed(readClosed(), ids)); return exec(ids.map((id) => lunaCmd('luna://com.webos.service.recent/removeRecent', {appId: id})).join('; ') + '; true', 15000); }).then(() => undefined);          // p52j: the closed mark is what keeps the own list (TVs without the recent service) from showing it again
 }

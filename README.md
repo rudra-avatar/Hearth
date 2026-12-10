@@ -161,19 +161,14 @@ Settings, System has the row *Open Hearth without root: guide* (non-rooted TVs o
 
 
 </details>
-
-<details>
+</details>
 <summary>Experimental, not tested on a TV</summary>
 
 
 These are marked experimental in Settings too:
 
 - the screen saver on webOS 10 and newer
-- *Set Hearth as the TV's Home app* (worked on webOS 4.5, not on 7.6)
-- *Keep Hearth ready*
-- *LG preloaded apps*
-- *Map additional keys*
-
+- *Video Wallpaper*
 
 </details>
 
@@ -255,7 +250,7 @@ Installing over an older version keeps your apps, their order and names, and fav
 
 **Updating from 1.x to 2.0.0 resets the look, widget, wallpaper, home-row and quiet-mode values to the new defaults once.** *Settings, Look, Restore my settings from before the update* brings your old values back once.
 
-To remove Hearth, turn off *Replace LG Home with SAM* or *Replace LG Home (helper)*, the screen saver and *Map home button* first, then uninstall "Hearth" from the Homebrew Channel or Dev Manager. If you forget, the next TV start removes their start-up links and folders by itself.
+To remove Hearth, use **Uninstall and Undo** option from Hearth system settings, it will remove all changes Hearth made on TV. If you forget, the next TV start removes their start-up links and folders by itself. Your custom icons/wallpapers/screensavers etc are not removed.
 
 
 </details>

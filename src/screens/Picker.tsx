@@ -27,7 +27,8 @@ export type WallpaperChoice =
 	| {mode: 'gradient'}
 	| {mode: 'image'; path: string}
 	| {mode: 'folder'; path: string; recursive?: boolean}
-	| {mode: 'photos'};
+	| {mode: 'photos'}
+	| {mode: 'online'};          // p58a: the online photo slideshow (wallhaven), wallpaper picker only
 
 interface Props {
 	/** choosing one picture for a source's icon: no default-background or slideshow rows */
@@ -55,7 +56,7 @@ interface Props {
 	videoPreview?: (wallpaperUrl: string, wallpaperCanvas?: HTMLCanvasElement | null, loading?: boolean) => ComponentChildren;
 }
 
-type RowKind = 'phone' | 'net' | 'netsetup' | 'theme' | 'gradient' | 'photos' | 'video' | 'root' | 'folder' | 'picture' | 'slideshow' | 'info' | 'retry';
+type RowKind = 'phone' | 'net' | 'netsetup' | 'theme' | 'gradient' | 'photos' | 'online' | 'video' | 'root' | 'folder' | 'picture' | 'slideshow' | 'info' | 'retry';
 
 interface PickerRow {
 	key: string;
@@ -121,14 +122,15 @@ function pictureCount (entries: DirEntry[]): number {
 	return entries.filter((e) => !e.isDir).length;
 }
 
-function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry[], failed: boolean, saver = false, userFolder: StorageRoot | null = null, theme = false, language = false, net: NetFolder | null = null, showNet = false, video = false, phone = false): PickerRow[] {
+function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry[], failed: boolean, saver = false, userFolder: StorageRoot | null = null, theme = false, language = false, net: NetFolder | null = null, showNet = false, video = false, phone = false, icon = false): PickerRow[] {
 	const first: PickerRow = saver
 		? {key: 'gradient', kind: 'gradient', label: tt('picker.sameAsTheWallpaper'), detail: tt('picker.theScreenSaverFollows')}
 		: {key: 'gradient', kind: 'gradient', label: tt('picker.builtInBackground'), detail: tt('picker.noPictureChangeWhich')};
 	const top = (): PickerRow[] => theme ? [] : saver ? [first,
 		{key: 'photos', kind: 'photos', label: tt('picker.photosSlideshowBuiltIn'), detail: tt('picker.the25PhotosThat')},
 		{key: 'video', kind: 'video', label: tt('picker.builtInVideoScreen'), detail: tt('picker.aVideoThatComes')}
-	] : [first, {key: 'photos', kind: 'photos', label: tt('picker.photosSlideshow'), detail: tt('picker.the25PhotosThat2')}];
+	] : [first, {key: 'photos', kind: 'photos', label: tt('picker.photosSlideshow'), detail: tt('picker.the25PhotosThat2')},
+		{key: 'online', kind: 'online', label: tt('picker.onlinePhotosSlideshow'), detail: tt('picker.onlinePhotosDetail')}];          // p58a (user 2026-12-08): own row under the built-in photos
 	if (failed) {
 		const rows: PickerRow[] = [{key: 'retry', kind: 'retry', label: tt('picker.tryAgain'), detail: tt('picker.readTheStorageAgain')}];
 		if (path === null) rows.unshift(...top());
@@ -136,7 +138,7 @@ function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry
 	}
 	if (path === null) {
 		const rows: PickerRow[] = top();
-		if (phone) rows.push({key: 'phone', kind: 'phone', label: tt('picker.phoneUpload'), detail: tt('picker.phoneUploadDetail')});
+		if (phone) rows.push({key: 'phone', kind: 'phone', label: video || saver ? tt('picker.phoneUploadVideo') : icon ? tt('picker.phoneUploadIcon') : tt('picker.phoneUpload'), detail: video || saver ? tt('picker.phoneUploadVideoDetail') : icon ? tt('picker.phoneUploadIconDetail') : tt('picker.phoneUploadDetail')});          // p60b: the video wallpaper and saver pickers send a video; p60c: the icon picker sends one picture
 		if (userFolder) rows.push({key: `root:${userFolder.path}`, kind: 'root', label: userFolder.label, detail: tt('picker.putYourOwn', {path: userFolder.path, what: video ? tt('picker.videoFiles') : language ? tt('picker.themeFiles2') : theme ? tt('picker.themeFiles') : saver ? tt('picker.picturesAndVideos') : tt('picker.pictures')}), path: userFolder.path});
 		roots.forEach((r) => rows.push({key: `root:${r.path}`, kind: 'root', label: r.label, detail: r.path, path: r.path}));
 		if (!roots.some((r) => r.path !== INTERNAL_ROOT.path)) {
@@ -213,7 +215,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 	const [frameUrl, setFrameUrl] = useState<string | null>(null);          // p42: one still frame of the highlighted video file
 	const [frameState, setFrameState] = useState<'' | 'loading' | 'none'>('');
 
-	const rows = buildRows(path, roots, entries, !loading && error !== '', !!forSaver, forIcon ? null : forVideo ? videosFolderRow() : forLanguage ? languagesFolderRow() : forTheme ? themesFolderRow() : forSaver ? SAVER_FOLDER : WALLPAPER_FOLDER, !!forTheme || !!forLanguage || !!forVideo, !!forLanguage, net, showNet, !!forVideo, !!onPhoneUpload && showNet && !forIcon && !forSaver && !forTheme && !forLanguage && !forVideo).filter((r) => !forIcon || (r.kind !== 'gradient' && r.kind !== 'photos' && r.kind !== 'video' && r.kind !== 'slideshow'));
+	const rows = buildRows(path, roots, entries, !loading && error !== '', !!forSaver, forIcon ? null : forVideo ? videosFolderRow() : forLanguage ? languagesFolderRow() : forTheme ? themesFolderRow() : forSaver ? SAVER_FOLDER : WALLPAPER_FOLDER, !!forTheme || !!forLanguage || !!forVideo, !!forLanguage, net, showNet, !!forVideo, !!onPhoneUpload && showNet && !forTheme && !forLanguage, !!forIcon).filter((r) => !forIcon || (r.kind !== 'gradient' && r.kind !== 'photos' && r.kind !== 'online' && r.kind !== 'video' && r.kind !== 'slideshow'));
 	const pathKey = path === null ? '' : path;
 
 	const currentRow = rows[index];
@@ -356,6 +358,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 			case 'netsetup': setForm(true); break;
 			case 'gradient': onChoose({mode: 'gradient'}); break;
 			case 'photos': onChoose({mode: 'photos'}); break;
+			case 'online': onChoose({mode: 'online'}); break;
 			case 'video': if (onBuiltinVideo) onBuiltinVideo(); break;
 			case 'retry': setIndex(0); setAttempt((n) => n + 1); break;
 			case 'root':
@@ -406,7 +409,7 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 
 	const start = clamp(index - Math.floor(fit / 2), 0, Math.max(0, rows.length - fit));
 	const visible = rows.slice(start, start + fit);
-	const iconFor = (row: PickerRow) => row.kind === 'gradient' ? 'default' : row.kind === 'photos' || row.kind === 'video' ? 'slideshow' : row.kind === 'retry' || row.kind === 'netsetup' ? 'info' : row.kind === 'phone' ? 'app' : row.kind === 'net' ? 'drive' : row.kind === 'theme' ? 'app' : row.kind === 'root' ? (row.path === INTERNAL_ROOT.path || row.path === WALLPAPER_FOLDER.path || row.path === SAVER_FOLDER.path || row.path === THEME_FOLDER || row.path === LANGUAGE_FOLDER ? 'folder' : 'drive') : row.kind;
+	const iconFor = (row: PickerRow) => row.kind === 'gradient' ? 'default' : row.kind === 'photos' || row.kind === 'online' || row.kind === 'video' ? 'slideshow' : row.kind === 'retry' || row.kind === 'netsetup' ? 'info' : row.kind === 'phone' ? 'app' : row.kind === 'net' ? 'drive' : row.kind === 'theme' ? 'app' : row.kind === 'root' ? (row.path === INTERNAL_ROOT.path || row.path === WALLPAPER_FOLDER.path || row.path === SAVER_FOLDER.path || row.path === THEME_FOLDER || row.path === LANGUAGE_FOLDER ? 'folder' : 'drive') : row.kind;
 
 	const cancelDel = () => setDel(null);
 	const folderStep2 = !!(del && del.isDir && del.step === 2);

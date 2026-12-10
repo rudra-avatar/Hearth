@@ -14,18 +14,18 @@
       "fullDescriptionUrl": "https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/description.html",
       "manifest": {
         "id": "tld.my.customlauncher",
-        "version": "2.3.0",
+        "version": "2.3.1",
         "type": "web",
         "title": "Hearth for WebOS",
         "appDescription": "A fast, calm home screen for LG webOS TVs: clock, weather, your apps and inputs, wallpaper or slideshow.",
         "iconUri": "https://raw.githubusercontent.com/rudra-avatar/Hearth/main/public/largeIcon.png",
         "sourceUrl": "https://github.com/rudra-avatar/Hearth",
         "rootRequired": "optional",
-        "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.0/tld.my.customlauncher_2.3.0_all.ipk",
+        "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.1/tld.my.customlauncher_2.3.1_all.ipk",
         "ipkHash": {
-          "sha256": "68993920566f1bf894b342f9e648fc302fb2c3f1a35c9bbc1e6d56cccb0f941a"
+          "sha256": "71effc4265677121d06289ba947753b0f327f886678f7a382ec4cfbc62571b9c"
         },
-        "ipkSize": 20654164
+        "ipkSize": 20734350
       }
     }
   ]

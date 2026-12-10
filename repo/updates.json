@@ -2,6 +2,18 @@
   "format": 1,
   "versions": [
     {
+      "version": "2.3.1",
+      "date": "2026-12-10",
+      "summary": [
+        "Online wallpaper from Wallhaven, Picsum or Bing, also without root; send videos and icon pictures from your phone (rooted).",
+        "Edit Essentials as a tree, an update notice you can switch on, backup and restore of system settings, MET Norway as a weather source.",
+        "A safer screen saver on webOS 9.2.2 OLED TVs, and every new text in all twelve languages."
+      ],
+      "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.1/tld.my.customlauncher_2.3.1_all.ipk",
+      "sha256": "71effc4265677121d06289ba947753b0f327f886678f7a382ec4cfbc62571b9c",
+      "size": 20734350
+    },
+    {
       "version": "2.3.0",
       "date": "2026-12-06",
       "summary": [

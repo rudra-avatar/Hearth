@@ -23,6 +23,8 @@ The bar is only a guide. The first part, the download, is a real percent. The in
 
 **TV without root.** A TV that is **not rooted** cannot install by itself. **OK** opens the Homebrew Channel for you, where you update Hearth.
 
+**Tell me about new versions.** The row *Check and notify when a new update is released* is off by default. When it is on, Hearth reads the update list from GitHub once a day while it is on the home screen (and tries again later if the network is not ready) and shows one pop-up when a new version is out. Each version is announced once. It works on TVs without root too.
+
 **Debug tab on.** The **Left** and **Right** arrows pretend that you have an older version. This is only a test for the list.
 
 ## Hearth language

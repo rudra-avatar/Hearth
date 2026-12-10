@@ -5,7 +5,7 @@
 import {STORAGE_KEY, WALLPAPER} from '../config/constants';
 import type {ThemeName} from '../theme/tokens';
 import {BACKGROUND_IDS} from './backgrounds';
-import {DEFAULT_ONLINE_CATEGORY, ONLINE_CATEGORIES} from './onlinephotos';
+import {DEFAULT_ONLINE_CATEGORY, DEFAULT_ONLINE_PROVIDER, ONLINE_CATEGORIES, ONLINE_PROVIDERS} from './onlinephotos';
 import {currentPhotoId, currentSaverSource} from './legacyids';
 import {cleanEdits, type SourceEdits} from './sourceicons';
 import {cleanLinks, type LinkShortcut} from './links';
@@ -23,7 +23,7 @@ import {cleanRemap, DEFAULT_REMAP, type RemapConfig} from './remapcmd';
 import {TILE_SHAPE_IDS} from './tileshape';
 import type {HomeFocus} from './homefocus';
 import {DEFAULT_CITY} from './cities';
-import {validCoords, type City, type TempUnit} from './weather';
+import {validCoords, type City, type TempUnit, type WeatherSource} from './weather';
 import {DEFAULT_LANGUAGE, languageId} from './languages';
 
 export type WallpaperMode = 'gradient' | 'image' | 'folder';
@@ -118,6 +118,8 @@ export interface WeatherConfig {
 	showCity: boolean;
 	/** today's high and low */
 	showRange: boolean;
+	/** the forecast service */
+	source: WeatherSource;
 }
 
 export interface WallpaperConfig {
@@ -244,6 +246,8 @@ export interface UserConfig {
 	background: string;
 	/** the category of the online photo slideshow (onlinephotos.ts) */
 	onlineCategory: string;
+	/** p59: where the online photos come from: 'wallhaven' (default, uses the category), 'picsum' or 'bing' (onlinephotos.ts); a new key, old saves read as wallhaven */
+	onlineProvider: string;
 	iconScale: number;
 	/** how solid the home row's icons are, % */
 	iconOpacity: number;
@@ -353,7 +357,8 @@ export const DEFAULT_WEATHER: WeatherConfig = {
 	city: DEFAULT_CITY,
 	unit: 'c',
 	showCity: true,
-	showRange: false
+	showRange: false,
+	source: 'open-meteo'
 };
 
 export const DEFAULT_CLOCK: ClockConfig = {
@@ -419,6 +424,7 @@ export const DEFAULT_CONFIG: UserConfig = {
 	powerOnNetwork: false,
 	theme: 'black',
 	onlineCategory: DEFAULT_ONLINE_CATEGORY,
+	onlineProvider: DEFAULT_ONLINE_PROVIDER,
 	background: 'photo-17',           // P41f/P113: the default photo (fish); shown as "Photo: 1" (P107, P113: labels and list order swapped, ids and files unchanged; photo-20 is now "Photo: 17")
 	iconScale: RANGES.iconScale.def,
 	iconOpacity: RANGES.iconOpacity.def,
@@ -511,6 +517,15 @@ export function withImportedSettings (current: UserConfig, imported: unknown): U
 	TV_STATE_KEYS.forEach((k) => { out[k] = cur[k]; });
 	out.defaultsV = DEFAULTS_VERSION;
 	return out as unknown as UserConfig;
+}
+
+/** p56c2: the TV-state values (TV_STATE_KEYS) of an imported settings object, read through the same checks; null when it is not a JSON object. */
+export function importedSystemValues (imported: unknown): Record<string, unknown> | null {
+	if (!imported || typeof imported !== 'object' || Array.isArray(imported)) return null;
+	const out = sanitiseConfig(imported as ParsedConfig) as unknown as Record<string, unknown>;
+	const keep: Record<string, unknown> = {};
+	TV_STATE_KEYS.forEach((k) => { keep[k] = out[k]; });
+	return keep;
 }
 
 /** P106: the look, widget, wallpaper, home-row and quiet-mode values from before the P41f reset, kept once so one row in Look can bring them back. */
@@ -618,6 +633,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		theme: THEME_IDS.indexOf(parsed.theme as ThemeName) !== -1 ? (parsed.theme as ThemeName) : 'black',
 		background: BACKGROUND_IDS.indexOf(parsed.background as string) !== -1 ? (parsed.background as string) : 'theme',
 		onlineCategory: ONLINE_CATEGORIES.indexOf(parsed.onlineCategory as string) !== -1 ? (parsed.onlineCategory as string) : DEFAULT_ONLINE_CATEGORY,
+		onlineProvider: ONLINE_PROVIDERS.indexOf(parsed.onlineProvider as string) !== -1 ? (parsed.onlineProvider as string) : DEFAULT_ONLINE_PROVIDER,
 		iconScale: ranged(parsed.iconScale, 'iconScale'),
 		iconOpacity: ranged(parsed.iconOpacity, 'iconOpacity'),
 		iconGap: ranged(parsed.iconGap, 'iconGap'),
@@ -687,7 +703,8 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 			city,
 			unit: wx.unit === 'f' ? 'f' : 'c',
 			showCity: wx.showCity !== false,
-			showRange: wx.showRange === true   // P109: a saved setting without the field reads as Off (same as a fresh install)
+			showRange: wx.showRange === true,   // P109: a saved setting without the field reads as Off (same as a fresh install)
+			source: wx.source === 'met' ? 'met' : 'open-meteo'
 		},
 		wallpaper: {
 			mode: path ? mode : 'gradient',

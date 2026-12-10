@@ -35,6 +35,7 @@ nav:
     - Screen saver: features/screensaver.md
     - Network folder: features/network-folder.md
     - System: features/system.md
+    - Replace LG Home (recommended set-up): features/replace-home.md
     - Without root: features/no-root.md
     - Home button without root (Home Helper): features/home-helper.md
   - Custom themes: theme/theme-guide.md

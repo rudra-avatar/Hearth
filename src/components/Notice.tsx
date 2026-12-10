@@ -5,8 +5,8 @@ import {useOkPress} from '../hooks/useOkPress';
 export interface NoticeButton {
 	label: string;
 	detail?: string;
-	/** a filled button: red (a risky choice), white, or (p54l) black with a white highlight */
-	tone?: 'danger' | 'light' | 'dark';
+	/** a filled button: red (a risky choice), white, or (p54l) black with a white highlight, or (p57e) 'black': black, a white outline when focused */
+	tone?: 'danger' | 'light' | 'dark' | 'black';
 	run: () => void;
 }
 

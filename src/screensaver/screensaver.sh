@@ -65,6 +65,10 @@ NETMNT="${NETMNT:-/tmp/hearth-netfolder}"                   # where it mounts th
 NETFAIL="${NETFAIL:-$DIR/netfail}"                          # exists while the chosen share could not be reached at the last build
 WATCH_PID="${WATCH_PID:-$DIR/watch.pid}"                     # the power-off watcher (one process)
 POLL="${POLL:-5}"                                            # seconds between looks at the TV's power state
+EPL_SVC="${EPL_SVC:-luna://com.webos.service.oledepl}"      # p58c/p58d: LG's OLED panel care (webOS 9.2.2 G3 refuses the saver for 30 min after a key press)
+EPL_MARK="${EPL_MARK:-$DIR/epl-lifted}"                      # journal: the app id whose panel-care saver policy WE changed (written BEFORE the call)
+EPL_NO="${EPL_NO:-$DIR/epl-unsupported}"                     # exists when the TV has no setEplAppInfo: never called again
+EPL_WAIT="${EPL_WAIT:-8}"                                    # seconds to look for the saver after the second request
 
 log () { echo "$(date '+%H:%M:%S') $*" >> "$LOG" 2>/dev/null; }
 # >>> fdclean (the same lines in every helper; checked by scripts/test-fdclean.sh) >>>
@@ -356,7 +360,7 @@ power_off_now () {
 }
 
 watch_loop () {
-    secs="$1"; since=0; fired=0; last="-"; loops=0
+    secs="$1"; since=0; fired=0; last="-"; loops=0; was=0
     log "power-off watcher started: $secs s"
     while :; do
         st=$(power_state)
@@ -368,10 +372,13 @@ watch_loop () {
         if in_saver "$st"; then
             t=$(now)
             [ "$since" -eq 0 ] && since="$t"
-            if [ "$fired" -eq 0 ] && [ $((t - since)) -ge "$secs" ]; then fired=1; power_off_now "$secs"; fi
+            if [ "$secs" -gt 0 ] && [ "$fired" -eq 0 ] && [ $((t - since)) -ge "$secs" ]; then fired=1; power_off_now "$secs"; fi
         else
             since=0; fired=0
+            # p58d: on a TV with panel care the app in front is allowed to start the saver, checked about every 30 s (log lines "epl:")
+            if [ $((loops % 6)) -eq 0 ] && epl_wanted; then epl_lift >/dev/null; fi
         fi
+        if in_saver "$st"; then was=1; elif [ "$was" = 1 ]; then was=0; epl_restore; fi
         loops=$((loops + 1))
         [ -n "$WATCH_LOOPS" ] && [ "$loops" -ge "$WATCH_LOOPS" ] && break
         $NAP "$POLL"
@@ -391,7 +398,8 @@ stop_watcher () {
 start_watcher () {
     secs=$(num "$(setting poweroff)" 0)
     # the same watcher is already running with the same time: leave it (a restart would reset a count in progress)
-    if [ -z "$DRY_RUN" ] && [ "$secs" -gt 0 ]; then
+    need=0; [ "$secs" -gt 0 ] && need=1; epl_wanted && need=1
+    if [ -z "$DRY_RUN" ] && [ "$need" = 1 ]; then
         pid=$(watch_pid)
         if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null && [ "$(watch_secs)" = "$secs" ]; then
             log "power-off watcher already running ($secs s): kept"
@@ -399,13 +407,13 @@ start_watcher () {
         fi
     fi
     stop_watcher
-    [ "$secs" -gt 0 ] || return 0
+    [ "$need" = 1 ] || return 0
     if [ -n "$DRY_RUN" ]; then watch_loop "$secs"; else ( { fdclean; exec nohup sh "$0" watchjob; } >/dev/null 2>&1 </dev/null & ); fi
 }
 
 cmd_watchjob () {
     secs=$(num "$(setting poweroff)" 0)
-    [ "$secs" -gt 0 ] || exit 0
+    [ "$secs" -gt 0 ] || epl_wanted || exit 0
     echo "$$ $secs" > "$WATCH_PID"
     watch_loop "$secs"
 }
@@ -436,6 +444,7 @@ cmd_off () {
     log "off"
     rm -f "$FLAG" "$LINK" "$NETFAIL"
     stop_watcher
+    epl_restore
     unmount_all
     restore_sam
     rm -rf "$STAGE"
@@ -458,7 +467,8 @@ boot_job () {
     # the app storage can be slow to appear at start-up: look a few times before deciding Hearth is gone
     n=0
     while [ ! -f "$LAUNCHER/appinfo.json" ] && [ "$n" -lt 6 ]; do $NAP 5; n=$((n + 1)); done
-    if [ ! -f "$LAUNCHER/appinfo.json" ]; then clean_self; return 0; fi
+    if [ ! -f "$LAUNCHER/appinfo.json" ]; then epl_restore; clean_self; return 0; fi
+    epl_restore      # p58d: a policy mark left by a lost restore (power cut during a saver) is undone
     result=$(take | tail -n 1)
     # on webOS 10 and later the app manager may not answer yet this early: try again a few times
     n=0
@@ -485,6 +495,73 @@ cmd_boot () {
     if [ -n "$DRY_RUN" ]; then boot_job; else ( { fdclean; exec nohup $LOWPRI sh "$0" bootjob; } >/dev/null 2>&1 </dev/null & ); fi
 }
 
+# --- p58c/p58d: panel care (OLED, webOS 9.2.2) ------------------------------------------------------------------------
+# Glasshouse measured (G3, 9.2.2): LG's eplmanager refuses a screen saver for 30 min after each key press or app change
+# (tvpower sees "Request Screen Saver", then "Screen On" 10-30 ms later). Its fix, used here: tell the oledepl service that
+# the app in front allows a screen saver (setEplAppInfo, supportScreenSaverPolicy true, screenSaverDelay 1), ask again, and put
+# the policy back (supportScreenSaverPolicy false) when the saver has closed. The app id is written to EPL_MARK BEFORE the call
+# (a lost answer can still mean it changed) and removed after the restore; a leftover mark is restored at boot and at off.
+# HDMI inputs and live TV are never touched. An answer "unknown method" or "service does not exist" = unsupported (EPL_NO).
+# Every step is logged with the prefix "epl:".
+epl_skip_app () {
+    case "$1" in ''|com.webos.app.hdmi*|com.webos.app.livetv|com.webos.app.externalinput*|com.webos.app.screensaver|com.webos.app.inputcommon|com.webos.app.inputpicker) return 0 ;; esac
+    return 1
+}
+
+epl_set () {   # appId, true|false -> prints the TV's answer on one line
+    extra=''; [ "$2" = true ] && extra=',"screenSaverDelay":1'
+    "$LUNA" -n 1 "$EPL_SVC/setEplAppInfo" "{\"appId\":\"$1\",\"supportScreenSaverPolicy\":$2$extra}" 2>&1 | tr -d '\n' | cut -c1-200
+}
+
+# 0 = lifted for the app in front (or it already was), 1 = not applicable (unsupported, HDMI/live TV, no app), 2 = the call did not confirm
+epl_lift () {
+    [ -f "$EPL_NO" ] && return 1
+    app=$(foreground_app)
+    if epl_skip_app "$app"; then log "epl: no lift, app in front '$app'"; return 1; fi
+    old=$(cat "$EPL_MARK" 2>/dev/null)
+    [ "$old" = "$app" ] && return 0
+    [ -n "$old" ] && epl_restore
+    echo "$app" > "$EPL_MARK"
+    out=$(epl_set "$app" true)
+    log "epl: lift app=$app answer=$out"
+    case "$out" in
+        *[Uu]nknown*[Mm]ethod*|*[Ss]ervice*[Dd]oes*[Nn]ot*[Ee]xist*|*[Nn]ot*[Ff]ound*)
+            rm -f "$EPL_MARK"; : > "$EPL_NO"; log "epl: unsupported on this TV (no later calls)"; return 1 ;;
+    esac
+    printf '%s' "$out" | luna_ok && return 0
+    return 2
+}
+
+epl_restore () {
+    [ -f "$EPL_MARK" ] || return 0
+    app=$(cat "$EPL_MARK" 2>/dev/null)
+    if [ -n "$app" ]; then out=$(epl_set "$app" false); log "epl: restore app=$app answer=$out"; fi
+    rm -f "$EPL_MARK"
+}
+
+# a background job: waits until the TV has left the saver (or 3 h), then puts the policy back
+epl_restore_job () {
+    n=0
+    while [ "$n" -lt 2160 ]; do
+        st=$(power_state)
+        in_saver "$st" || break
+        n=$((n + 1)); $NAP 5
+    done
+    epl_restore
+}
+
+epl_restore_later () {
+    [ -f "$EPL_MARK" ] || return 0
+    if [ -n "$DRY_RUN" ]; then epl_restore_job; else ( { fdclean; exec nohup sh "$0" restorejob; } >/dev/null 2>&1 </dev/null & ); fi
+}
+
+# is this TV one with panel care (a process named eplmanager)? A cheap look, only used to decide whether the watcher runs
+epl_wanted () {
+    [ -f "$EPL_NO" ] && return 1
+    [ -n "$EPL_FORCE" ] && return 0
+    (ps -ef 2>/dev/null || ps 2>/dev/null) | grep -q '[e]plmanager'
+}
+
 # p52d (#66): the TV can enter the saver a second or two after the call (seen: warning at :50, Screen Saver at :51), and an answer
 # that fails is not the end either, so after the call the power state is read for up to SHOW_WAIT seconds. "shown" = the call was
 # accepted or the TV is seen in Screen Saver; "failed" only when both are missing. The stamps (uptime) give the start latency.
@@ -500,7 +577,57 @@ cmd_show () {
         n=$((n + 1)); $NAP 1
     done
     [ -z "$seen" ] && log "show: power state '$st' after $SHOW_WAIT s (not Screen Saver)"
+    # p58d: the TV did not enter the saver: lift the panel-care hold for the app in front and ask once more
+    if [ -z "$seen" ]; then
+        epl_lift; lift=$?
+        if [ "$lift" = 0 ] || [ "$lift" = 2 ]; then
+            t1=$(cut -d' ' -f1 "$UPTIME_FILE" 2>/dev/null)
+            "$LUNA" -n 1 luna://com.webos.service.tvpower/power/turnOnScreenSaver '{}' >>"$LOG" 2>&1; rc=$?
+            log "show: second turnOnScreenSaver after the lift, exit $rc, called at up=$t1"
+            n=0
+            while :; do
+                st=$(power_state)
+                if in_saver "$st"; then seen=1; log "epl: RESULT the saver started after the lift (power '$st', poll $n)"; break; fi
+                [ "$n" -ge "$EPL_WAIT" ] && break
+                n=$((n + 1)); $NAP 1
+            done
+            [ -z "$seen" ] && log "epl: RESULT the saver did NOT start after the lift (power '$st' after $EPL_WAIT s)"
+        else
+            log "epl: RESULT no lift tried (code $lift)"
+        fi
+        epl_restore_later
+    fi
     if [ "$rc" = 0 ] || [ -n "$seen" ]; then echo shown; else echo failed; fi
+}
+
+# Test 50: the same steps with a plain report, written to EPLTEST_FILE (key=value lines at the end)
+cmd_epltest () {
+    EPLTEST_FILE="${EPLTEST_FILE:-/tmp/hearth-epl-test.txt}"
+    L0=$(wc -l < "$LOG" 2>/dev/null || echo 0); L0=$(num "$L0" 0)
+    {
+        echo "== panel care test $(date '+%Y-%m-%d %H:%M:%S')"
+        echo "eplmanager processes: $( (ps -ef 2>/dev/null || ps 2>/dev/null) | grep -c '[e]plmanager' )"
+        echo "app in front: '$(foreground_app)'"
+        echo "power before: '$(power_state)'"
+        if [ -f "$EPL_MARK" ]; then echo "leftover mark: $(cat "$EPL_MARK") (restored now)"; epl_restore; fi
+        rm -f "$EPL_NO"
+        r1=$(cmd_show | tail -n 1)
+        echo "show result: $r1"
+        echo "== script log of this run (epl and show lines)"
+        tail -n +$((L0 + 1)) "$LOG" 2>/dev/null | grep -E 'epl:|show:' | tail -n 16
+    } > "$EPLTEST_FILE" 2>&1
+    run=$(tail -n +$((L0 + 1)) "$LOG" 2>/dev/null)
+    if [ -f "$EPL_NO" ]; then v=unsupported
+    elif printf '%s\n' "$run" | grep -q 'epl: RESULT the saver started after the lift'; then v=lift-worked
+    elif printf '%s\n' "$run" | grep -q 'epl: RESULT the saver did NOT start'; then v=lift-failed
+    elif printf '%s\n' "$run" | grep -q 'epl: RESULT no lift tried'; then v=no-lift
+    elif [ "$r1" = shown ]; then v=started-without-lift
+    else v=unknown; fi
+    echo "verdict=$v" >> "$EPLTEST_FILE"
+    echo "report=$EPLTEST_FILE"
+    echo "verdict=$v"
+    echo "front=$(sed -n "s/^app in front: '\(.*\)'/\1/p" "$EPLTEST_FILE" | head -n 1)"
+    echo "answer=$(printf '%s\n' "$run" | grep 'epl: lift' | tail -n 1 | sed 's/.*answer=//' | cut -c1-120)"
 }
 
 cmd_status () {
@@ -536,5 +663,7 @@ case "${1:-boot}" in
     boot) cmd_boot ;;
     bootjob) boot_job ;;
     watchjob) cmd_watchjob ;;
-    *) echo "usage: $0 on|apply|off|show|status|diagnose|boot" >&2; exit 1 ;;
+    restorejob) epl_restore_job ;;
+    epltest) cmd_epltest ;;
+    *) echo "usage: $0 on|apply|off|show|status|diagnose|boot|epltest" >&2; exit 1 ;;
 esac

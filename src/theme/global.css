@@ -986,5 +986,34 @@ html.videowall .homeprev .wallpaper__layer, html.videoblack .homeprev .wallpaper
 .phoneup__head:first-child { margin-top: 0; }
 .phoneup__text { font-size: 22px; line-height: 1.4; color: var(--color-text-secondary); margin-top: 6px; word-break: break-all; }
 .phoneup__status { font-size: 22px; color: var(--color-text-secondary); margin-top: 40px; }
+.phoneup__steps .upd__bar { width: 100%; margin: 14px 0 6px; }
 .phoneup__qr { width: 520px; height: 520px; border-radius: 28px; overflow: hidden; background: #ffffff; flex: none; }
 .phoneup__qr svg { display: block; width: 100%; height: 100%; }
+
+/* p56d: Edit Essentials = edit mode. A calm dark umber wash and a thin rose frame over the picker screen, a banner on top, chosen rows in rose.
+ * The rose is fixed on purpose (no theme uses it), so the screen reads as a different mode in every theme. Old: the plain picker look. */
+.screen--essedit { background: linear-gradient(rgba(38, 22, 24, 0.66), rgba(14, 9, 10, 0.9)), var(--color-picker-bg); box-shadow: inset 0 0 0 4px rgba(176, 118, 108, 0.4); }
+.essedit__banner { position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; flex-direction: row; align-items: center; padding: 0 60px; box-sizing: border-box; background: rgba(120, 82, 78, 0.92); color: #f3e4e0; font-size: 20px; font-weight: 700; letter-spacing: 0.14em; }
+.essedit__note { margin-left: auto; font-size: 17px; font-weight: 500; letter-spacing: 0.04em; }
+.essedit__tabs { margin: 22px 0 22px; }
+.essedit__tabs .tab { color: rgba(226, 196, 190, 0.6); box-shadow: 0 0 0 3px rgba(176, 118, 108, 0.35); }
+.essedit__tabs .tab--active { color: #ffffff; background: rgba(176, 118, 108, 0.2); box-shadow: 0 0 0 3px #c4948a; }
+.essedit__tabs .tab--focused, .essedit__tabs .tab--active.tab--focused { color: #ffffff; box-shadow: 0 0 0 5px #ffffff; }
+.essedit__badge { display: inline-block; margin-left: 10px; padding: 0 9px; border-radius: 999px; background: #c4948a; color: #1e1112; font-size: 0.7em; font-weight: 700; letter-spacing: 0; vertical-align: middle; }
+.screen--essedit .picker__row { background: rgba(26, 16, 17, 0.6); box-shadow: 0 0 0 2px rgba(176, 118, 108, 0.25); }
+.screen--essedit .picker__row--chosen { background: linear-gradient(90deg, rgba(176, 118, 108, 0.32), rgba(176, 118, 108, 0.12)); box-shadow: 0 0 0 2px rgba(176, 118, 108, 0.55), inset 8px 0 0 #c4948a; }
+.screen--essedit .picker__row--chosen .picker__icon { stroke: #c4948a; stroke-width: 2.2; }
+.screen--essedit .picker__row--focused, .screen--essedit .picker__row--chosen.picker__row--focused { box-shadow: 0 0 0 5px #ffffff, inset 8px 0 0 #c4948a; }
+.screen--essedit .picker__row--focused:not(.picker__row--chosen) { box-shadow: 0 0 0 5px #ffffff; }
+.essedit__header { height: 72px; }
+.essedit__header .picker__label { font-size: calc(var(--font-option-label) * 0.85); letter-spacing: 0.16em; text-transform: uppercase; color: rgba(232, 208, 202, 0.85); }
+.essedit__sub { margin-left: 36px; margin-right: 36px; }
+.essedit__pos { margin-left: 16px; font-size: var(--font-option-label); color: #c4948a; }
+.essedit__side { display: flex; flex-direction: row; align-items: center; color: rgba(232, 208, 202, 0.8); font-size: var(--font-option-description); }
+.essedit__side span { margin-right: 16px; }
+
+/* p57e: update-notice buttons: black, white outline only when focused (old: white buttons, tone 'light'). */
+.picker__row--black, .picker__row--black.picker__row--focused { background: #0b0b0b; }
+.picker__row--black { box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
+.picker__row--black.picker__row--focused { box-shadow: 0 0 0 5px #ffffff; }
+.picker__row--black .picker__label, .picker__row--black .picker__detail { color: #ffffff; }

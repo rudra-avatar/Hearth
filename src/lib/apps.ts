@@ -10,6 +10,7 @@
 import {APP_CATALOG, type CatalogApp} from '../config/catalog';
 import {APP_ID, LUNA} from '../config/constants';
 import {NOROOT_MOCK} from '../config/features';
+import {nrSimOn} from './nrsim';
 import {isWebOS, lunaCall, type LunaResponse} from './luna';
 import {appExists} from './launch';
 import {noteExec, rootState, type RootState} from './failure';
@@ -147,7 +148,7 @@ export function shellQuote (value: string): string {
 
 /** Run a shell command as root through the Homebrew Channel service; resolves with stdout. */
 export function exec (command: string, timeoutMs = 8000): Promise<string> {
-	if (NOROOT_MOCK) { const e = new Error('Service does not exist: org.webosbrew.hbchannel.service (mock non-root build)'); noteExec(e); return Promise.reject(e); }
+	if (NOROOT_MOCK || nrSimOn()) { const e = new Error('Service does not exist: org.webosbrew.hbchannel.service (' + (NOROOT_MOCK ? 'mock non-root build' : 'non-root simulation, Test 51') + ')'); noteExec(e); return Promise.reject(e); }
 	return lunaCall<ExecResponse>(LUNA.homebrewExec, {command}, timeoutMs).then(
 		(r) => { noteExec(); return r.stdoutString || ''; },
 		(error) => { noteExec(error); throw error; }

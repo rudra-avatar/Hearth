@@ -9,7 +9,7 @@ import {DATE_FORMATS} from './dateformat';
 import type {OptionItem} from '../components/OptionList';
 import type {ThemeName} from '../theme/tokens';
 import {BACKGROUND_IDS, ONLINE_SHOW, PHOTO_SHOW, backgroundLabel} from './backgrounds';
-import {ONLINE_CATEGORIES} from './onlinephotos';
+import {ONLINE_CATEGORIES, ONLINE_PROVIDERS} from './onlinephotos';
 import {
 	DEFAULT_CLOCK, DEFAULT_CONFIG, DEFAULT_WALLPAPER, DEFAULT_WEATHER, INTERVAL_VALUES, RANGES, rangeValues, stepValue,
 	type ClockAlign, type ClockFormat, type ClockWeight, type SideWeight, type RangeName, type UserConfig
@@ -25,7 +25,7 @@ import {isWebOS} from './luna';
 import {QUIET_POWEROFF_VALUES} from './quietoff';
 import {SAVER_FIT_VALUES, fitText, SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText, SAVER_PHOTOS, SAVER_VIDEO, saverIsSlideshow} from './saverconfig';
 import {WEATHER_ENABLED} from '../config/features';
-import type {TempUnit} from './weather';
+import {WEATHER_SOURCES, type TempUnit} from './weather';
 import {lastFailure, rootState, type RootState} from './failure';
 import {APP_ID} from '../config/constants';
 import {HOME_FOCUS_IDS, homeFocusText} from './homefocus';
@@ -102,7 +102,7 @@ export function disabledReason (id: string, info?: SystemInfo, config?: UserConf
 	if (id === 'numberKeys' && config && config.orderByRecent) return td('disabled.numberKeys');
 	if (id === 'rows' && config && config.favourites && config.favourites.length > 0) return td('disabled.rows');
 	// p54a (user): while a video wallpaper plays, the picture wallpaper rows are greyed out (the saved values stay)
-	if ((id === 'wallpaper' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
+	if ((id === 'wallpaper' || id === 'onlineProvider' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
 	// the Home app setting and the helper + Home button are two ways of replacing LG Home: only one at a time (a row that is on stays usable, so it can be switched off)
 	// 2.0.3 (R3, F2): helper, SAM stand-in and Home app: any one that is on greys the other two out (a row that is on stays usable, so it can be switched off)
 	if (id === 'samHome' && info && info.samBusy) return td('disabled.samBusy');
@@ -321,6 +321,8 @@ const WEATHER_PREFS: PrefDef[] = [
 		id: 'weatherCity', tab: 'clock', kind: 'action',
 		text: (c) => (c.weather.city ? c.weather.city.name : td('pref.notSet'))
 	},
+	choice('weatherSource', 'clock',
+		WEATHER_SOURCES, (c) => c.weather.source, (c, v) => ({...c, weather: {...c.weather, source: v}}), (v) => td('weather.source.' + v)),
 	choice('weatherUnit', 'clock',
 		UNITS, (c) => c.weather.unit, (c, v) => ({...c, weather: {...c.weather, unit: v}}), (v) => (v === 'f' ? td('pref.fahrenheit') : td('pref.celsius'))),
 	toggle('weatherCityName', 'clock',
@@ -536,8 +538,12 @@ const BASE_PREFS: PrefDef[] = [
 			return {...c, background: stepValue(BACKGROUND_IDS, c.background, delta(press), false)};
 		}
 	},
+	{...choice('onlineProvider', 'wallpaper',
+		ONLINE_PROVIDERS, (c) => c.onlineProvider, (c, v) => ({...c, onlineProvider: v}), (v) => td('onlineprov.' + v)), visible: isOnlineShow},          // p59
+	{id: 'onlineNext', tab: 'wallpaper', kind: 'action', text: () => td('act.next'), visible: isOnlineShow},          // p59c: OK = the next picture at once
+	{id: 'onlineSave', tab: 'wallpaper', kind: 'action', text: () => td('act.save'), visible: (c) => isOnlineShow(c) && rootState() !== 'no'},          // p59d: OK = save the picture on screen to the Wallpapers folder (needs root)
 	{...choice('onlineCategory', 'wallpaper',
-		ONLINE_CATEGORIES, (c) => c.onlineCategory, (c, v) => ({...c, onlineCategory: v}), (v) => td('online.' + v)), visible: isOnlineShow},
+		ONLINE_CATEGORIES, (c) => c.onlineCategory, (c, v) => ({...c, onlineCategory: v}), (v) => td('online.' + v)), visible: (c) => isOnlineShow(c) && c.onlineProvider === 'wallhaven'},          // only wallhaven has categories
 	{...choice('wallpaperFit', 'wallpaper',
 		SAVER_FIT_VALUES, (c) => (c.wallpaper.fit === 'fit' ? 'fit' : 'fill'), (c, v) => ({...c, wallpaper: {...c.wallpaper, fit: v}}), fitText), visible: (c) => c.wallpaper.mode !== 'gradient' || c.background.indexOf('photo-') === 0 || c.background === ONLINE_SHOW},
 	{...choice('interval', 'wallpaper',
@@ -715,8 +721,8 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', '', ['widgetOn']],
 	['clock', 'Time and date', ['clockFormat', 'showPeriod', 'showDate', 'dateFormat', 'dateFont', 'dateSize', 'dateWeight']],
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
-	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
-	['wallpaper', '', ['wallpaper', 'onlineCategory', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
+	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherSource', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
+	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
 	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],
@@ -765,6 +771,11 @@ export function essentialIds (config: UserConfig): string[] {
 export function essentialChoices (): string[] {
 	return PREFS.filter((p) => ESSENTIALS_EXCLUDED.indexOf(p.id) === -1 && !!PLACE[p.id])
 		.sort((a, b) => PLACE[a.id].order - PLACE[b.id].order).map((p) => p.id);
+}
+
+/** p56d: the group a row sits in ('' = no group), for the Essentials editor's tab tree. */
+export function prefGroup (id: string): string {
+	return PLACE[id] ? PLACE[id].group : '';
 }
 
 /** The tab a row lives in (for the edit list's detail line). */

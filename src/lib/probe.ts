@@ -4,6 +4,7 @@
 
 import { LUNA} from '../config/constants';
 import {NOROOT_MOCK} from '../config/features';
+import {nrSimOn} from './nrsim';
 import type {OptionItem} from '../components/OptionList';
 import {classifyFailure} from './failure';
 import {lunaCall} from './luna';
@@ -23,6 +24,10 @@ import {UP_TESTS} from './probeup';
 import {VIDEOPATH_TESTS} from './probevideopath';
 import {WALL_TESTS} from './probewall';
 import {INPUTS_TESTS} from './probeinputs';
+import {NOTICE_TESTS} from './probenotice';
+import {ONLINE_TESTS} from './probeonline';
+import {EPL_TESTS} from './probeepl';
+import {NRSIM_TESTS} from './probenrsim';
 
 export interface ProbeResult {
 	ok: boolean;
@@ -146,7 +151,7 @@ const BASE_TESTS: ProbeTest[] = [
 	{
 		id: 'homebrew', label: '10. Homebrew Channel service',
 		description: 'Does the TV answer the Homebrew Channel\'s shell service (this is what "rooted" means for Hearth)?',
-		run: () => call(NOROOT_MOCK ? 'luna://mock.noroot.service/none' : LUNA.homebrewExec, {command: 'id -u'}).then((r) => good(`answered; this shell runs as user ${String(r.stdoutString || '?').trim()} (0 = root)`), bad)
+		run: () => call(NOROOT_MOCK || nrSimOn() ? 'luna://mock.noroot.service/none' : LUNA.homebrewExec, {command: 'id -u'}).then((r) => good(`answered; this shell runs as user ${String(r.stdoutString || '?').trim()} (0 = root)`), bad)
 	},
 	{
 		id: 'storage', label: '11. Saving settings',
@@ -163,7 +168,7 @@ function testOrder (t: ProbeTest): [number, string] {
 	return m ? [parseInt(m[1], 10), m[2]] : [9999, ''];
 }
 
-export const PROBE_TESTS: ProbeTest[] = BASE_TESTS.concat(KEY_TESTS, PERF_TESTS, MORE_TESTS, STORAGE_TESTS, INSTALL_TESTS, MAPPER_TESTS, SAVER_PROBE_TESTS, BOOT_TESTS, VIDEO_TESTS, UP_TESTS, TIMELINE_TESTS, VIDEOPATH_TESTS, WALL_TESTS, INPUTS_TESTS)
+export const PROBE_TESTS: ProbeTest[] = BASE_TESTS.concat(KEY_TESTS, PERF_TESTS, MORE_TESTS, STORAGE_TESTS, INSTALL_TESTS, MAPPER_TESTS, SAVER_PROBE_TESTS, BOOT_TESTS, VIDEO_TESTS, UP_TESTS, TIMELINE_TESTS, VIDEOPATH_TESTS, WALL_TESTS, INPUTS_TESTS, NOTICE_TESTS, ONLINE_TESTS, EPL_TESTS, NRSIM_TESTS)
 	.map((t, i) => ({t, i, k: testOrder(t)}))
 	.sort((a, b) => a.k[0] - b.k[0] || (a.k[1] < b.k[1] ? -1 : a.k[1] > b.k[1] ? 1 : 0) || a.i - b.i)
 	.map((x) => x.t);

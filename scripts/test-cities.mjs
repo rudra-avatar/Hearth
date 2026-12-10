@@ -7,9 +7,9 @@ let fail = 0;
 const ok = (cond, m) => { if (!cond) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
 const list = c.countries();
-const SHIPPED = ['Brazil','Egypt','France','Germany','India','Indonesia','Italy','Mexico','Poland','Russia','Saudi Arabia','Spain','Thailand','United Arab Emirates','United Kingdom','United States'];
+const SHIPPED = ['Brazil','Egypt','France','Germany','Greece','India','Indonesia','Italy','Mexico','Netherlands','Poland','Russia','Saudi Arabia','Spain','Thailand','United Arab Emirates','United Kingdom','United States'];
 ok(list.map((k) => k.name).join('|') === SHIPPED.join('|'), 'only the countries of the shipped languages are listed (' + list.length + ')');
-ok(list.filter((k) => k.cities.length >= 48).length >= 13, 'most countries have about 50 cities');
+ok(list.filter((k) => k.cities.length >= 48).length >= 15, 'most countries have about 50 cities');
 ok(list.every((k) => k.cities.length >= 1 && k.cities.length <= c.MAX_CITIES_PER_COUNTRY), 'every country has 1..50 cities');
 const names = list.map((k) => k.name);
 ok(new Set(names).size === names.length, 'no country twice');
@@ -31,4 +31,15 @@ ok(india && india.cities.some((x) => x.name === 'Thiruvananthapuram' && x.detail
 ok(c.DEFAULT_CITY.name === 'Delhi' && c.DEFAULT_CITY.detail === 'India', 'default city unchanged');
 ok(c.parseCountry('X', 'A|1|2|R;bad|x|y|;|1|2|').cities.length === 1, 'bad entries are skipped');
 ok(c.countries() === list, 'parsed once, then kept');
+
+// RULE (user 2026-12-09): every bundled language has its country (and cities) in the weather city picker. A new language needs an entry here AND in citydata.ts.
+import {readFileSync} from 'node:fs';
+const LANGUAGE_COUNTRIES = {ar: ['Saudi Arabia', 'Egypt', 'United Arab Emirates'], de: ['Germany'], el: ['Greece'], es: ['Spain', 'Mexico'], fr: ['France'], id: ['Indonesia'], it: ['Italy'], nl: ['Netherlands'], pl: ['Poland'], 'pt-BR': ['Brazil'], ru: ['Russia'], th: ['Thailand']};
+const bundled = [...readFileSync(new URL('../src/config/bundledlanguages.ts', import.meta.url), 'utf8').matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
+ok(bundled.length >= 12, 'bundled languages read (' + bundled.join(', ') + ')');
+bundled.forEach((id) => {
+	const want = LANGUAGE_COUNTRIES[id];
+	ok(!!want, 'language ' + id + ' is listed in LANGUAGE_COUNTRIES of this test (add its country when adding a language)');
+	(want || []).forEach((name) => ok(list.some((k) => k.name === name && k.cities.length >= 20), 'language ' + id + ': ' + name + ' has cities in the picker'));
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

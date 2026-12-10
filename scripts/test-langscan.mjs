@@ -14,7 +14,7 @@ const files = [];
 const missing = [];
 for (const f of files) {
   const s = readFileSync(f, 'utf8');
-  for (const m of s.matchAll(/\b(?:tt|td|t)\(\s*'((?:\\.|[^'\\])*)'/g)) if (!(m[1] in en) && !/^[a-z]+\.$/.test(m[1]) && !/^(bg|shape|clock\.(day|month))/.test(m[1])) missing.push(f.slice(root.length) + ': ' + m[1]);
+  for (const m of s.matchAll(/\b(?:tt|td|t)\(\s*'((?:\\.|[^'\\])*)'/g)) if (!(m[1] in en) && !/^[a-z]+(\.[a-z]+)*\.$/.test(m[1]) && !/^(bg|shape|clock\.(day|month))/.test(m[1])) missing.push(f.slice(root.length) + ': ' + m[1]);
 }
 if (missing.length) { fail++; console.log('FAIL keys not in en.ts:\n' + missing.join('\n')); } else console.log('ok   every key used in the code is in en.ts');
 process.exit(fail ? 1 : 0);

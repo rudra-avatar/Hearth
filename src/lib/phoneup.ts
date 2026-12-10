@@ -4,17 +4,18 @@
 import {exec} from './apps';
 import {writeFileCommands} from './homehookcmd';
 import {
-	NODE_SCRIPT_TEXT, POLL_COMMAND, PREPARE_COMMAND, PU_JS, PU_LOOK, PU_PY, PU_SCRIPT_TEXT, PU_SH, PY_SCRIPT_TEXT, START_COMMAND, STOP_COMMAND,
-	parsePhoneLog, type PhoneState
+	NODE_SCRIPT_TEXT, POLL_COMMAND, PREPARE_COMMAND, PU_JS, PU_LOOK, PU_MODE, PU_PY, PU_SCRIPT_TEXT, PU_SH, PY_SCRIPT_TEXT, START_COMMAND, STOP_COMMAND,
+	parsePhoneLog, type PhoneMode, type PhoneState
 } from './phoneupcmd';
 
 function writeFile (path: string, text: string): Promise<void> {
 	return writeFileCommands(path, text).reduce((chain, piece) => chain.then(() => exec(piece, 8000).then(() => undefined)), Promise.resolve<undefined>(undefined));
 }
 
-/** Writes the three script files, starts a fresh listener and resolves with its first log (address, engine, or the error). Rejects when exec is refused. */
-export function startPhoneUpload (): Promise<PhoneState> {
+/** Writes the mode (p60a: `wall` pictures, `video` for the video wallpaper picker, `saver` for the saver picker) and the three script files, starts a fresh listener and resolves with its first log (address, engine, or the error). Rejects when exec is refused. */
+export function startPhoneUpload (mode: PhoneMode = 'wall'): Promise<PhoneState> {
 	return exec(PREPARE_COMMAND, 6000)
+		.then(() => writeFile(PU_MODE, mode))
 		.then(() => writeFile(PU_JS, NODE_SCRIPT_TEXT)).then(() => writeFile(PU_PY, PY_SCRIPT_TEXT)).then(() => writeFile(PU_SH, PU_SCRIPT_TEXT))
 		.then(() => exec(START_COMMAND, 25000)).then(parsePhoneLog);
 }

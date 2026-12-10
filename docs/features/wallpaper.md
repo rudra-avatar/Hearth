@@ -15,11 +15,22 @@ The wallpaper is the picture behind everything. Open **Settings, Wallpaper**.
 
 A slideshow of new pictures from the internet, by category. No account and no root needed; the TV must be online.
 
-1. In **Settings, Wallpaper** press left or right on the **Wallpaper** row until it says **Slideshow: online photos**.
-2. **Wallpaper: online photos category** chooses what they show: Nature, Landscapes, Mountains, Forest, Ocean, Space, City, Architecture, Animals, Cars, Abstract or Minimal.
-3. **Wallpaper: new picture after being away** works as for the other slideshows: a new picture after each restart and when Hearth is back after that long away. A new category shows a new picture at once.
+1. In **Settings, Wallpaper** press OK on the **Wallpaper** row and choose **Photos slideshow (online)** (or press left or right on the row until it says **Slideshow: online photos**).
+2. **Wallpaper: online provider** chooses where the pictures come from: **All (shuffled)** (a random one of the three for each batch; if that one does not answer, the other two are tried before the current picture stays), **Wallhaven**, **Picsum (Unsplash photos)** or **Bing daily pictures (archive)**.
+3. **Wallpaper: online photos category** (only when the provider is Wallhaven; hidden for All, Picsum and Bing; with All, Wallhaven pictures come from a random category) chooses what they show: All (shuffled through every category below, a random one for each batch of pictures), Nature, Landscapes, Mountains, Forest, Ocean, Space, City, Architecture, Animals, Cars, Abstract or Minimal. Picsum and Bing have no categories.
+4. **Wallpaper: next picture now**: OK shows the next online picture at once.
+5. **Wallpaper: save current online wallpaper to the TV** (rooted TVs only): OK saves the picture on screen to the TV's Wallpapers folder (`/media/developer/wallpapers`). A pop-up says whether it worked; if so you can choose **Set as wallpaper** (that picture becomes your still wallpaper and the slideshow ends; pick the online slideshow again any time in the Wallpaper row) or **Keep the slideshow going**. The file name comes from the picture (for example `wallhaven-xxxxxx.jpg`, `picsum-237.jpg`, `bing-2024-01-02.jpg`); saving the same picture twice makes no second copy.
+6. **Wallpaper: new picture after being away** works as for the other slideshows: a new picture after each restart and when Hearth is back after that long away. A new provider or category shows a new picture as soon as it has loaded.
 
-The pictures come from [wallhaven.cc](https://wallhaven.cc)'s public search: only pictures marked safe for work, from its General category, exactly 1920x1080. Hearth asks for 24 random pictures at a time and shows them one by one. When the TV has no internet the plain background stays and Hearth tries again once a minute. The pictures belong to their uploaders; Hearth only shows them and keeps no copy.
+The wallpaper is never left empty. Hearth fetches the next picture in the background while the current one is on screen (not in the first seconds after the TV starts), so a restart or a return from an app shows a ready picture at once. The picture shown stays until the next one has loaded. When the TV has no internet, or the provider does not answer, the current picture stays and Hearth tries again after 1, 2 and 5 minutes, then every 10 minutes. If the provider fails twice in a row, one pop-up says why (once per provider until Hearth restarts); you can then pick another provider. Until the first online picture has loaded after you switch this on, one of Hearth's own photos stands in.
+
+The providers are free and need no account:
+
+- **Wallhaven** ([wallhaven.cc](https://wallhaven.cc)): only pictures marked safe for work, from its General category, exactly 1920x1080 and under 6 MB. Hearth asks for 24 random pictures at a time.
+- **Picsum** ([picsum.photos](https://picsum.photos)): about a thousand photos from [Unsplash](https://unsplash.com), asked for at 1920x1080.
+- **Bing daily pictures (archive)**: the pictures of Bing's start page since 2018 (US edition), from the community archive [Bing-Wallpaper-Archive](https://github.com/npanuhin/Bing-Wallpaper-Archive) by npanuhin. They are larger files (about 3.5 MB); the pictures belong to their owners and Microsoft allows them as wallpaper only.
+
+Hearth shows the pictures one by one; they belong to their authors and Hearth only shows them. When the image host allows it, Hearth keeps at most two of them (the next one and the last one shown) in its own storage on the TV, so a restart needs no wait for the internet.
 
 ## Your own pictures (rooted TV)
 
@@ -50,7 +61,7 @@ Put a picture from your phone on the TV without a USB stick.
 2. The TV shows a QR code and a web address. The phone and the TV must be on the **same Wi-Fi or network**.
 3. Scan the code with the phone camera (or type the address into the phone's browser).
 4. On the phone page choose a picture and press **Set as Wallpaper**.
-5. Hearth crops the picture to 16:9, saves it in the TV's Wallpapers folder and shows it as your wallpaper. The phone page then says it is done.
+5. Hearth saves the picture in the TV's Wallpapers folder and shows it as your wallpaper (the Fit/Fill setting decides how it fills the screen). The phone page then says it is done.
 
 Good to know:
 
@@ -58,6 +69,17 @@ Good to know:
 - Only phones on your own network can reach it, and only while the screen is open.
 - Hearth never deletes the picture on your phone. The copy on the TV can be removed later in the picker (hold OK).
 - If the page does not open: check both devices use the same Wi-Fi (not a guest network) and that the address on the TV matches. Run **Test 46** (see [Troubleshooting](../troubleshooting.md)) if a picture stays black.
+
+## Send a video from your phone (rooted TV)
+
+The same QR code works for a video, for the video wallpaper and for the screen saver.
+
+1. On the TV open the picker you want: **Settings, Wallpaper, Video wallpaper**, or the screen saver's picture picker. Choose **Send a video from your phone** at the top.
+2. Scan the code (phone and TV on the same network), press **Choose video** on the phone page and then **Set as video wallpaper** or **Set as screensaver**, whichever the page shows.
+3. A bar on the phone and one on the TV show how much has arrived. There is no size limit; the phone page refuses a video only when the TV does not have enough free space.
+4. When the last byte is in, Hearth saves the file (video wallpaper: `hearth-videos`, screen saver: `screensavers`) and sets it. The picture wallpaper shows again, with an error message, if the TV cannot play that file.
+
+Good to know: the page shows no preview of a video. If the connection breaks half way, no half file is kept and the old wallpaper stays. Large videos take a while over Wi-Fi; keep the TV screen open until the bar is full. The formats are the ones listed under *Video wallpaper* below.
 
 ## Delete a picture from the picker (rooted TV)
 

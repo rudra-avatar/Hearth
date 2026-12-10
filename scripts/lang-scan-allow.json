@@ -430,5 +430,21 @@
   {
     "file": "lib/testclips.ts",
     "text": "video wallpaper: {} {}{} {}x{}, playing {} ms after the start, {} over {} s, dropped {}, speed {}"
+  },
+  {
+    "file": "lib/hlstats.ts",
+    "text": "keys: {} Left/Right presses in {} ms, {} moved, {} dropped, {} auto-repeat, shortest gap {} ms, worst input de"
+  },
+  {
+    "file": "lib/hlstats.ts",
+    "text": "resets this page life: TV start {}, back from another app {}, Home key {}"
+  },
+  {
+    "file": "lib/onlinesave.ts",
+    "text": "download failed"
+  },
+  {
+    "file": "lib/onlinesave.ts",
+    "text": "no root"
   }
 ]

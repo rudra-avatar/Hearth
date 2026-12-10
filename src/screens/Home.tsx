@@ -12,6 +12,7 @@ import type {TimeFormat} from '../lib/clock';
 import {clampPosition, favouriteSizes, favouriteSplit, initialPosition, movePosition, positionOf, rowOffsets, splitRows, type RowsPosition} from '../lib/rows';
 import {tileSizes, rowsScope, rowsClasses, rowsStyle, rowSide} from '../lib/homelook';
 import {edgeSpeedFactor, initialStepState, stepDecision, type ScrollSpeed} from '../lib/scrollspeed';
+import {inputDelay, noteKey} from '../lib/hlstats';
 import type {ClockConfig, FavAlign} from '../lib/storage';
 import type {WeatherView} from '../lib/weather';
 import {LAYOUT} from '../theme/tokens';
@@ -363,6 +364,8 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 			// a held key repeats faster than the row can glide: thin the repeats out, gently at first
 			const d = stepDecision(stepRef.current, Date.now(), !!(event && event.repeat), speedRef.current);
 			stepRef.current = d.state;
+			const runLine = noteKey(Date.now(), !!(event && event.repeat), d.move, event ? inputDelay(event.timeStamp, performance.now(), Date.now()) : 0);          // p56a: log only
+			if (runLine) log(runLine);
 			if (!d.move) return true;
 		}
 		if (favN > 0 && key === 'down' && !openRef.current && items.length > favN) {       // bring up the row of all the other apps

@@ -10,10 +10,10 @@ import {
 } from '../lib/wallpaper';
 import {t as tt} from '../i18n';
 import {awayChangeMs} from '../lib/wallpaperaway';
+import {fetchOnlineNow, prefetchOnline, suspendOnline, takeOnline, type OnlinePicture} from '../lib/onlinesource';
+import {retryDelayMs} from '../lib/onlinephotos';
+import {startDelay} from '../lib/startup';
 import {inNetFolder} from '../lib/netfoldercmd';
-import {nextOnlinePhoto} from '../lib/onlinephotos';
-import {fetchText} from '../lib/weathernet';
-import {rootState} from '../lib/failure';
 
 /** p1 (user 2026-11-13): every interval means the same: back in front after being away that long = a new picture, and a new picture after each restart (no change while Hearth stays in front, no timer). The saved 0 (old Each visit) counts as 1 minute (`awayChangeMs`). The change starts at once, no wait for a quiet moment (p31b/p31c); after a restart the saved picture shows first and the change starts as soon as the first frames are drawn. */
 let restartHandled = false;
@@ -302,7 +302,7 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 	);
 }
 
-/** The bundled-photo slideshow, or with `online` (a category) the online photo slideshow. Own component and own state, so a change of picture re-renders nothing else.
+/** The bundled-photo slideshow, or with `online` (a category) the online photo slideshow (p57c: lib/onlinesource.ts keeps the next picture ready, so a change is instant and the wallpaper is never empty). Own component and own state, so a change of picture re-renders nothing else.
  *  The first photo appears at once; each next one is loaded and drawn invisibly for a moment (so the picture is
  *  already decoded), then fades in over the old one. Pauses while `paused` (launcher in the background). */
 export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, online = ''}: {intervalSec: number; shuffle: boolean; paused: boolean; fit?: boolean; opacity?: number; online?: string}) {
@@ -312,7 +312,7 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 	const firstPhoto = useRef(takeEarlyPhoto()).current;       // chosen and already loading since main.tsx, else random
 	const away = useRef(0);
 	const pending = useRef(false);          // p31/p1: a change is due (back after being away, or a failed load) and no new photo is on screen yet (a re-run of the effect used to lose it)
-	const state = useRef({front: -1, index: firstPhoto >= 0 ? firstPhoto : Math.floor(Math.random() * PHOTO_IDS.length), busy: false});
+	const state = useRef({front: -1, index: firstPhoto >= 0 ? firstPhoto : Math.floor(Math.random() * PHOTO_IDS.length), busy: false, fails: 0, release: null as (() => void) | null, stale: [] as Array<() => void>});
 	const shownSource = useRef(online);
 
 	useEffect(() => { clearWallpaperCache(); }, []);
@@ -326,15 +326,19 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 		let warm = 0;
 		let img: HTMLImageElement | null = null;
 		let back = false;                                      // p1: back in front after being away long enough (awayChangeMs)
-		const switched = shownSource.current !== online;          // another category, or between Hearth and online photos: a new picture at once
+		const switched = shownSource.current !== online;          // p57c: another category, or between Hearth and online photos: a new picture at once
 		shownSource.current = online;
+		if (online) suspendOnline(paused);
+		const flushStale = () => { const list = st.stale; st.stale = []; list.forEach((r) => r()); };          // p57c: object addresses of pictures that are off screen
 		if (paused) { if (!away.current) away.current = Date.now(); }
 		else if (away.current) { if (Date.now() - away.current >= awayChangeMs(intervalSec)) pending.current = true; away.current = 0; }
 		back = pending.current && !paused;
 
-		const show = (url: string) => {
+		const show = (url: string, release?: () => void) => {
 			const back = st.front === 0 ? 1 : 0;
 			const old = st.front;
+			if (st.release && old >= 0) st.stale.push(st.release);
+			st.release = release || null;
 			const layer = layers[back];
 			layer.style.transition = 'none';
 			layer.classList.remove('wallpaper__layer--on');
@@ -357,6 +361,7 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 						l.style.transition = 'none';
 						l.classList.remove('wallpaper__layer--on');
 						l.style.backgroundImage = '';
+						flushStale();
 					}, WALLPAPER.fadeMs + 150);
 				}
 			};
@@ -369,26 +374,58 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 			else warm = window.setTimeout(() => { if (!disposed) fadeIn(); }, 200);
 		};
 
+		// p1: a photo that failed to load is tried again (10 s); an online one keeps the picture on screen and is tried again later (1, 2, 5, then every 10 min)
+		const failed = (then: () => void) => {
+			st.busy = false;
+			if (disposed) return;
+			if (online) { pending.current = true; st.fails++; log(`wallpaper: online picture not available (try ${st.fails}); the current picture stays`); }
+			then();
+			if (pending.current) timer = window.setTimeout(() => { if (!disposed && !st.busy) change(); }, online ? retryDelayMs(st.fails) : 10000);
+		};
+		const draw = (url: string, then: () => void, release?: () => void) => {
+			const t0 = performance.now();
+			img = new Image();
+			const go = () => {
+				st.busy = false;
+				if (disposed) { if (release) release(); return; }
+				log(`wallpaper: photo ready in ${Math.round(performance.now() - t0)} ms`);
+				show(url, release);
+				pending.current = false;
+				if (online) { st.fails = 0; prefetchOnline(online, startDelay(45000, 8000)); }          // p57c: the next one is fetched in the background, not in the first seconds after a start
+				then();
+			};
+			// W1: where the browser can decode ahead (Chromium 64+), the photo is decoded before its layer is made; else the 0.01 opacity trick below
+			img.onload = () => { const i = img as HTMLImageElement & {decode?: () => Promise<void>}; if (typeof i.decode === 'function') i.decode().then(go, go); else go(); };
+			img.onerror = () => { if (release) release(); failed(then); };
+			img.src = url;
+		};
+		// p57c: an online picture comes from onlinesource.ts: the one fetched in advance (a start also accepts the last shown one); with nothing kept
+		// the first picture of a start is a bundled photo (never an empty wallpaper) and the online one follows once the start-up is over
+		const loadOnline = (then: () => void) => {
+			const first = st.front < 0;
+			const use = (p: OnlinePicture) => { if (disposed) { p.release(); st.busy = false; return; } draw(p.url, then, p.release); };
+			takeOnline(online, first).then((p) => {
+				if (p) { use(p); return; }
+				if (disposed) { st.busy = false; return; }
+				if (first) {
+					log('wallpaper: no online picture kept yet: a bundled photo stands in');
+					pending.current = true;
+					draw(photoUrl(st.index), () => {
+						pending.current = true;
+						timer = window.setTimeout(() => { if (!disposed && !st.busy) change(); }, startDelay(45000, 4000));
+					});
+					return;
+				}
+				fetchOnlineNow(online).then(use, () => failed(then));
+			}, () => failed(then));
+		};
 		const load = (then: () => void) => {
 			st.busy = true;
-			const t0 = performance.now();
-			// p1: a photo that failed to load is tried again; an online one also when it was the first (no network yet), once a minute
-			const failed = () => { st.busy = false; if (!disposed) { if (online) pending.current = true; then(); if (pending.current) timer = window.setTimeout(() => { if (!disposed && !st.busy) change(); }, online ? 60000 : 10000); } };
-			const draw = (url: string) => {
-				if (disposed) { st.busy = false; return; }
-				img = new Image();
-				const go = () => { st.busy = false; if (!disposed) { log(`wallpaper: photo ready in ${Math.round(performance.now() - t0)} ms`); show(url); pending.current = false; then(); } };
-				// W1: where the browser can decode ahead (Chromium 64+), the photo is decoded before its layer is made; else the 0.01 opacity trick below
-				img.onload = () => { const i = img as HTMLImageElement & {decode?: () => Promise<void>}; if (typeof i.decode === 'function') i.decode().then(go, go); else go(); };
-				img.onerror = failed;
-				img.src = url;
-			};
-			if (online) nextOnlinePhoto(online, (url) => fetchText(url, rootState() === 'yes')).then(draw, failed);
-			else draw(photoUrl(st.index));
+			if (online) loadOnline(then); else draw(photoUrl(st.index), then);
 		};
 
 		// p1: no timer; a change comes when Hearth is back after being away long enough (`pending`), at once (p31b), no quiet wait
-		const change = () => { st.index = nextPhoto(st.index, shuffle); load(() => {}); };
+		const change = (done?: () => void) => { if (!online) st.index = nextPhoto(st.index, shuffle); load(done || (() => {})); };
 
 		// P63: a re-run (the launcher went to the background, a setting changed) may have cancelled the end of a fade: finish it,
 		// so the new picture is fully on and the old layer is empty (a stuck old layer showed through at a lowered picture opacity)
@@ -400,12 +437,18 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 			f.classList.add('wallpaper__layer--on');
 			o.classList.remove('wallpaper__layer--on');
 			o.style.backgroundImage = '';
+			flushStale();
 			void f.offsetWidth;
 			f.style.transition = ''; o.style.transition = '';
 		}
-		if (st.front < 0) load(() => {}); else if (switched) change(); else if (back) { log('wallpaper: back in front after being away: a new photo at once'); if (!st.busy) change(); }          // p31b (user): no quiet wait
+		const nextDone = () => { try { window.dispatchEvent(new Event('hearth-next-done')); } catch { /* no event support: the spinner ends by its own timeout */ } };          // p61: ends the spinner of the Next row (picture shown, or the try failed)
+		const onNext = () => { if (online && !st.busy) { log('wallpaper: next picture asked for (Settings)'); change(nextDone); } else nextDone(); };          // p59c
+		window.addEventListener('hearth-next-picture', onNext);
+		if (st.front < 0) load(() => {}); else if (switched) { if (!st.busy) change(); } else if (back) { log('wallpaper: back in front after being away: a new photo at once'); if (!st.busy) change(); }          // p31b (user): no quiet wait
 		return () => {
 			disposed = true;
+			window.removeEventListener('hearth-next-picture', onNext);
+			nextDone();
 			window.clearTimeout(timer);
 			window.clearTimeout(warm);
 			if (img) { img.onload = null; img.onerror = null; }

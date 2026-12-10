@@ -4,7 +4,7 @@
 // check: the reply is public weather data that is only ever read as numbers and a place name).
 
 import {exec} from './apps';
-import {FORECAST_HOSTS, forecastUrl, geocodeUrl, parseCities, parseWeather, validCoords, type City, type ForecastHost, type WeatherData} from './weather';
+import {FORECAST_HOSTS, forecastUrl, geocodeUrl, metUrl, parseCities, parseMet, parseWeather, validCoords, type City, type ForecastHost, type WeatherData, type WeatherSource} from './weather';
 
 /** Only plain https addresses made of safe characters ever reach a shell. */
 const SAFE_URL = /^https:\/\/[A-Za-z0-9._\/?=&,%-]+$/;
@@ -65,8 +65,15 @@ function forecastFrom (city: City, host: ForecastHost, viaShellToo: boolean): Pr
 	});
 }
 
-export function fetchWeather (city: City, allowShell: boolean): Promise<WeatherData> {
+export function fetchWeather (city: City, allowShell: boolean, source: WeatherSource = 'open-meteo'): Promise<WeatherData> {
 	if (!validCoords(city.lat, city.lon)) return Promise.reject(new Error('bad place'));
+	if (source === 'met') {
+		return fetchText(metUrl(city.lat, city.lon), allowShell).then((text) => {
+			const data = parseMet(text, city.lat, city.lon, Date.now());
+			if (!data) throw new Error('unreadable reply');
+			return data;
+		});
+	}
 	const hosts = hostOrder(savedHost());
 	// every host through the web view first (quick), then, on a rooted TV, every host through the TV's curl/wget
 	const plan: Array<[ForecastHost, boolean]> = hosts.map((h): [ForecastHost, boolean] => [h, false]);

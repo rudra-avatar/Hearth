@@ -1,3 +1,4 @@
+import type {ComponentChild} from 'preact';
 import {useEffect, useRef, useState} from 'preact/hooks';
 import {PickerIcon} from '../components/Glyph';
 import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
@@ -22,6 +23,8 @@ interface Props {
 	onChange: (list: LinkShortcut[]) => void;
 	onToast: (text: string, kind?: 'info' | 'error') => void;
 	onClose: () => void;
+	/** p60d: the phone upload screen for ONE picture (the form keeps its draft while it is open); omitted = no phone row in the icon picker */
+	renderPhone?: (onPicture: (path: string) => void, onClose: () => void) => ComponentChild;
 }
 
 interface Draft {
@@ -34,13 +37,14 @@ interface Draft {
 
 type Field = 'url' | 'name';
 
-export function LinkForm ({links, editId, onChange, onToast, onClose}: Props) {
+export function LinkForm ({links, editId, onChange, onToast, onClose, renderPhone}: Props) {
 	const first = editId ? links.filter((l) => l.id === editId)[0] : undefined;
 	const [draft, setDraft] = useState<Draft>(first ? {id: first.id, url: first.url, title: first.title, iconData: first.iconData} : {id: '', url: '', title: '', iconData: ''});
 	const [index, setIndex] = useState(0);
 	const [typing, setTyping] = useState<Field | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [picking, setPicking] = useState(false);
+	const [phoning, setPhoning] = useState(false);          // p60d: the phone upload screen is open
 	const [message, setMessage] = useState('');
 	const own = useRef({title: !!first, icon: !!first});           // the user typed the name / chose the picture: never replaced by a suggestion
 	const job = useRef(0);                                     // the running icon look-up; a new number cancels the old one
@@ -116,7 +120,7 @@ export function LinkForm ({links, editId, onChange, onToast, onClose}: Props) {
 		else if (key === 'enter') rows[at].run();
 		return true;
 	};
-	useKeys(handleKey, !typing && !picking);
+	useKeys(handleKey, !typing && !picking && !phoning);
 
 	// the text field: Enter keeps the text, Back leaves it unchanged
 	const onFieldKey = (e: KeyboardEvent) => {
@@ -134,17 +138,24 @@ export function LinkForm ({links, editId, onChange, onToast, onClose}: Props) {
 		} else if (e.keyCode === 461 || e.keyCode === 27) { e.preventDefault(); setTyping(null); }
 	};
 
+	const applyIcon = (path: string) => iconFromFile(path).then(
+		(data) => { if (alive.current) { own.current.icon = true; setDraft((d) => ({...d, iconData: data})); } },
+		() => onToast(tt('links.pictureFailed'), 'error')
+	);
+
+	if (phoning && renderPhone) {          // p60d: the picture sent from the phone is used like one chosen in the picker; Back returns to the picker
+		return <>{renderPhone((path) => { setPhoning(false); setPicking(false); applyIcon(path); }, () => setPhoning(false))}</>;
+	}
+
 	if (picking) {
 		return (
 			<Picker
 				forIcon
+				onPhoneUpload={renderPhone ? () => setPhoning(true) : undefined}
 				onChoose={(choice) => {
 					if (choice.mode !== 'image') return;
 					setPicking(false);
-					iconFromFile(choice.path).then(
-						(data) => { if (alive.current) { own.current.icon = true; setDraft((d) => ({...d, iconData: data})); } },
-						() => onToast(tt('links.pictureFailed'), 'error')
-					);
+					applyIcon(choice.path);
 				}}
 				onClose={() => setPicking(false)}
 			/>

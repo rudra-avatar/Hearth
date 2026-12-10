@@ -42,7 +42,7 @@ In **Settings, Apps & Sources** hold **OK** on an app or an input, let go, then 
 ![Editing an app](../screenshots/edit-app-icon.jpg)
 
 - **Name:** up to 24 letters. Inputs offer ideas (PlayStation 5, Xbox, Laptop ...). Press OK to type any name.
-- **Icon:** pick one that comes with Hearth, or **use your own picture** from a USB stick or the TV's storage (rooted TVs). A square picture is best. Hearth shrinks it and keeps it inside its own settings, so you can pull the USB stick out afterwards.
+- **Icon:** pick one that comes with Hearth, or **use your own picture** from a USB stick or the TV's storage (rooted TVs), or send one from your phone with **Send a picture from your phone** at the top of the picker (scan the code, choose a picture, press **Use as icon**; the file is kept in the TV's `/media/developer/icons` folder). A square picture is best. Hearth shrinks it and keeps it inside its own settings, so you can pull the USB stick out afterwards.
 - **Use the app's name and icon** puts the original back.
 
 The names in the *Hide* and *Uninstall* menus stay the real names.
@@ -60,7 +60,7 @@ Press **Back** on the home row to see the apps you used lately. **OK** opens one
 ## Number keys and web shortcuts
 
 - **Number keys open apps** (Apps & Sources, off by default): the keys 1 to 9 on the remote open the tile at that place on the home row.
-- **Web shortcuts** (Settings, Apps & Sources, Web shortcuts): add a tile that opens a web page. Hold OK on it to edit; it is deleted in the same place. A web shortcut can also be a target when you map a remote button.
+- **Web shortcuts** (Settings, Apps & Sources, Web shortcuts): add a tile that opens a web page. Hold OK on it to edit; it is deleted in the same place. Its icon can be your own picture too, from your phone (rooted TVs), a USB stick or the TV's storage. A web shortcut can also be a target when you map a remote button.
 
 ## Essentials, help and previews
 

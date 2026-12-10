@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.3.1
+
+A release about wallpapers from the internet and from your phone, a tree editor for Essentials, a new update notice and a second weather source.
+
+### Changes
+
+- **Online wallpaper.** *Photos slideshow (online)* in the wallpaper picker plays fresh photos. *Wallpaper: online provider* picks Wallhaven (with a category row), Picsum, the Bing daily pictures archive or *All (shuffled)*. The next picture is fetched ahead and kept, so the wallpaper never turns plain black while a picture loads, and a failed download keeps the picture you have. It works on TVs without root. *Next picture now* shows a spinner until the new picture is on screen, and *Save current online wallpaper to the TV* (rooted) keeps the picture in the Wallpapers folder. Based on pull request #75 by meron1122, reworked.
+- **Video from your phone** (rooted). The QR code page can now send a video: the video wallpaper picker and the screen saver picker each have *Send a video from your phone*. A progress bar shows on the phone and on the TV; there is no size limit, only a check that the TV has room.
+- **Icons from your phone** (rooted). The icon picker for an app, an input or a web shortcut has *Send a picture from your phone* (button *Use as icon*). Icon pictures go to the new folder `/media/developer/icons`, not to the wallpapers folder.
+- **Edit Essentials** is a tree like Settings: tabs and groups, ← → moves a chosen row, and edit mode is tinted so you can see it at once.
+- **Update notice** (System, *Check and notify when a new update is released*, off by default). Once a day Hearth reads the update list and shows one pop-up when a new version is out; it also works without root.
+- **Backup and restore.** The backup saves every setting. When you restore, a second choice brings back the system settings too (Home button method, mapped keys, memory options), with a warning first.
+- **Weather source.** *Weather: service* can switch from Open-Meteo to MET Norway (pull request #76 by meron1122). High and low then mean the next 24 hours.
+- **Home key.** With *When Home is pressed* set to the last app, the last app also wins right after the TV starts.
+- **Screen saver on webOS 9.2.2 OLED TVs.** The saver lifts the panel-care hold for the app in front before it starts, then restores it. Test 50 in the Tests tab checks it, and Test 51 lets you try the online wallpaper as if the TV had no root.
+- **Languages.** Every new text exists in all twelve bundled languages. Greece and the Netherlands have their own cities in the weather city picker, and every new language will need its country there. Polish texts for the new rows came from pull request #77 by meron1122.
+- **Guides.** A new guide page, *Replace LG Home (recommended set-up)*, and updated pages for the wallpaper, the phone upload, the widget and the update notice. The README is shorter, with collapsible sections.
+
+### Fixes
+
+- A video that cannot be played leaves the picture wallpaper in place and shows one error message.
+
 ## 2.3.0
 
 A release about fewer black screens, more ways to set your wallpaper, a Home button for TVs without root, and Greek and Dutch.

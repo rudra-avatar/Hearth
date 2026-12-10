@@ -1496,6 +1496,26 @@
     "links.typeHint": "Wpisz, potem naciśnij OK lub Enter · Wstecz anuluje",
     "pref.noRootGuide.desc": "Sposoby otwierania Hearth bez roota, z pomocnikiem przycisku Home. OK je pokazuje.",
     "app.withoutRootNothingCan": "Sam Hearth nie może zastąpić LG Home bez roota. 1) Home Helper od TheoGal (osobny projekt, github.com/TheoGal/lg-homehelper): pierwszy wybór dla przycisku Home w telewizorze bez roota; postępuj według jego strony. 2) Quick Access: otwórz Hearth raz, potem przytrzymaj klawisz cyfry 1-9 na pilocie i wybierz Hearth; ten klawisz otwiera Hearth z dowolnej aplikacji (wolniej niż z rootem). 3) Zaawansowane: drugie, stale włączone urządzenie (Raspberry Pi) z webos-vibehack otwiera Hearth, gdy pojawi się LG Home. ",
-    "help.pref.noRootGuide": "Bez roota Hearth sam nie przejmie przycisku Home. OK pokazuje sposoby, by mimo to otworzyć Hearth: Home Helper od TheoGal (osobny projekt, pierwszy wybór), jeden z przycisków Quick Access LG (od 1 do 9) albo mały obserwator na drugim urządzeniu, który otwiera Hearth, gdy pojawi się LG Home. Tylko do odczytu; nic w telewizorze się nie zmienia."
+    "help.pref.noRootGuide": "Bez roota Hearth sam nie przejmie przycisku Home. OK pokazuje sposoby, by mimo to otworzyć Hearth: Home Helper od TheoGal (osobny projekt, pierwszy wybór), jeden z przycisków Quick Access LG (od 1 do 9) albo mały obserwator na drugim urządzeniu, który otwiera Hearth, gdy pojawi się LG Home. Tylko do odczytu; nic w telewizorze się nie zmienia.",
+    "pref.onlineCategory.label": "Tapeta: kategoria zdjęć online",
+    "pref.onlineCategory.desc": "Co pokazują zdjęcia online. Pochodzą z wallhaven.cc; telewizor potrzebuje internetu.",
+    "bg.online-show": "Pokaz slajdów: zdjęcia online",
+    "online.nature": "Natura",
+    "online.landscape": "Krajobrazy",
+    "online.mountains": "Góry",
+    "online.forest": "Las",
+    "online.ocean": "Ocean",
+    "online.space": "Kosmos",
+    "online.city": "Miasto",
+    "online.architecture": "Architektura",
+    "online.animals": "Zwierzęta",
+    "online.cars": "Samochody",
+    "online.abstract": "Abstrakcja",
+    "online.minimalism": "Minimalizm",
+    "pref.weatherSource.label": "Pogoda: serwis",
+    "pref.weatherSource.desc": "Skąd pochodzi prognoza. Spróbuj drugiego, gdy pogoda się nie wczytuje albo wygląda źle.",
+    "help.pref.weatherSource": "Open-Meteo albo MET Norway (prognoza, z której korzysta yr.no). Oba są bezpłatne i nie wymagają konta; dostają tylko położenie miasta na mapie. Z MET Norway temperatura maks. i min. dotyczy najbliższych 24 godzin.",
+    "weather.source.open-meteo": "Open-Meteo",
+    "weather.source.met": "MET Norway (yr.no)"
   }
 }

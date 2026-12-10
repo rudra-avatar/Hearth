@@ -23,6 +23,7 @@ const plain = (c: string): [string, string, string] => [c, c, c];
 const RAW_BACKGROUNDS: readonly Omit<Background, 'label'>[] = [
 	{id: 'theme', colors: ['', '', '']},
 	{id: 'photo-show', colors: ['#10161a', '#10161a', '#080b0d']},
+	{id: 'online-show', colors: ['#10161a', '#10161a', '#080b0d']},
 	{id: 'photo-17', num: 1, colors: ['#1a251a', '#141e13', '#09130c'], image: 'wallpapers/photo-17.jpg'},
 	{id: 'photo-02', num: 2, colors: ['#06102e', '#0a1c47', '#192855'], image: 'wallpapers/photo-02.jpg'},
 	{id: 'photo-03', num: 3, colors: ['#455463', '#acaeb1', '#999792'], image: 'wallpapers/photo-03.jpg'},
@@ -70,6 +71,8 @@ export const BACKGROUNDS: readonly Background[] = RAW_BACKGROUNDS.map((b) => {
 
 /** The bundled photos, and the id of the slideshow that plays them one after another (see app.tsx). */
 export const PHOTO_SHOW = 'photo-show';
+/** The slideshow of pictures from the internet, by category (see onlinephotos.ts); drawn by the same PhotoShow. */
+export const ONLINE_SHOW = 'online-show';
 export const PHOTO_IDS: string[] = BACKGROUNDS.filter((b) => !!b.image).map((b) => b.id);
 
 /** The next photo of the slideshow: a random other one when shuffled, else the following one. */

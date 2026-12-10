@@ -92,7 +92,7 @@ import {checkColdBoot, markOpened, openedThisPage} from './lib/coldstart';
 import {applyTheme, THEMES} from './theme/tokens';
 import {setRootVars} from './lib/cssvars';
 import {iconInkVars} from './lib/clockcolor';
-import {applyBackground, PHOTO_SHOW} from './lib/backgrounds';
+import {applyBackground, ONLINE_SHOW, PHOTO_SHOW} from './lib/backgrounds';
 import {mark, startupSplit} from './lib/perfmarks';
 import {noteFirstScreen} from './lib/firstscreen';
 import {aboutText, readHomebrewVersion, readIp, readVersions, type Versions} from './lib/about';
@@ -662,8 +662,9 @@ export function App () {
 	const recentKnown = useMemo(() => apps.map((a) => ({id: a.id, title: a.title})), [apps]);          // p52j (#69)
 	const recentIcons = useMemo(() => { const m: Record<string, string | undefined> = {}; apps.forEach((a) => { m[a.id] = a.iconUrl; }); return m; }, [apps]);
 
-	// The bundled-photo slideshow is drawn (and timed) by PhotoShow; it pauses while the launcher is in the background.
-	const photoShow = config.background === PHOTO_SHOW && config.wallpaper.mode === 'gradient';
+	// The bundled-photo and online photo slideshows are drawn (and timed) by PhotoShow; it pauses while the launcher is in the background.
+	const onlineShow = config.background === ONLINE_SHOW && config.wallpaper.mode === 'gradient';
+	const photoShow = onlineShow || (config.background === PHOTO_SHOW && config.wallpaper.mode === 'gradient');
 
 	// W1 (user 2026-11-07): the wallpaper is never released while Hearth runs (one decoded photo, about 8 MB), so coming back from an app
 	// finds it ready: no rebuild, no second decode, no wipe. The slideshow only pauses its timer while hidden (`PhotoShow paused`).
@@ -1836,7 +1837,7 @@ export function App () {
 	);
 	return (
 		<>
-			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} shuffle={config.wallpaper.shuffle} paused={asleep} />}
+			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} shuffle={config.wallpaper.shuffle} paused={asleep} online={onlineShow ? config.onlineCategory : ''} />}
 			<VideoWallpaper on={config.videoWall} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind) => showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded'), 'error')} />
 			{!photoShow && <Wallpaper config={config.wallpaper} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
 			{/* Home stays mounted under the other screens so it keeps its focus position. */}

@@ -62,7 +62,7 @@ It is a normal webOS app (app ID `tld.my.customlauncher`). On a rooted TV it can
   - One or two rows, margins, app-name font and size
 - **Custom themes** (rooted). Load a zip with colours, fonts, icons, app order and names, cities and a wallpaper, or export your apps as a starting point. See *Custom themes* below.
 - **Wallpaper.** Plain black, one picture, a slideshow of a whole folder (USB drive or the TV's storage, subfolders too), the bundled photos, a looping video, or fresh photos from the internet (Wallhaven, Picsum or Bing; no root needed). Pictures and videos can be sent from your phone by QR code (rooted).
-- **Home Assistant** (experimental). Values from your Home Assistant under the clock, lights, switches and scenes as tiles on the home row, and a pop-up (with a camera picture) when the doorbell rings. See *Home Assistant* below.
+- **Home Assistant** (experimental). Values from your Home Assistant under the clock, lights, switches and scenes as tiles in their own row above the apps, and a pop-up (with a camera picture) when the doorbell rings. See *Home Assistant* below.
 - **Network folder** (rooted, experimental). Use pictures, icons, themes, language files and screen saver pictures from a NAS or PC on your home network (SMB share, read only). See *Network folder* below.
 - **Quiet mode and OLED care.** After a pause the apps hide and the screen dims; OLED shift moves the picture a few pixels each minute.
 - **Screen saver** (rooted, experimental). Your pictures, GIFs, videos or a slideshow, or a built-in fireplace video, in place of the TV's saver; it can switch the TV off after a chosen time.
@@ -377,7 +377,7 @@ Steps, the list of error messages and what each one means: [Network folder guide
 2. In Hearth, type the address (for example `192.168.1.20:8123`) and the token, then *Connect*. Hearth saves them only when Home Assistant accepts the token. The token stays on the TV and is never part of a settings export.
 3. Choose the entities for each place:
    - **Under the clock**: sensors and other values, three to a line under the date and weather
-   - **On the home row**: lights, switches, fans, scenes, scripts, covers, media players and vacuums as tiles after your apps; OK switches, runs or toggles it. Locks and alarms are left out on purpose.
+   - **Tiles above the apps**: lights, switches, fans, scenes, scripts, covers, media players and vacuums in their own row above your apps (Up from the apps goes there, Down comes back); OK switches, runs or toggles it. Locks and alarms are left out on purpose.
    - **Pop-ups**: a pop-up when one of these changes while Hearth is on screen (on/off entities only when they turn on). A camera in this list adds its picture, refreshed every 2 seconds. The pop-up closes after 30 seconds.
 
 Hearth follows only the chosen entities, and only while it is in front; it connects again when it comes back. `http://` with the IP address works best at home: older TVs cannot check newer HTTPS certificates.

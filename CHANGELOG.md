@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Home Assistant** (experimental). *Settings, Home Assistant*: connect with the address and a long-lived access token, then choose values to show under the clock, lights, switches and scenes as tiles on the home row (OK switches them), and entities that show a pop-up when they change, with a camera picture. Hearth follows only the chosen entities over Home Assistant's websocket API, only while it is in front. The token is kept apart from the settings, so a settings export never carries it.
+- **Home Assistant** (experimental). *Settings, Home Assistant*: connect with the address and a long-lived access token, then choose values to show under the clock, lights, switches and scenes as tiles in their own row above the apps (OK switches them), and entities that show a pop-up when they change, with a camera picture. Hearth follows only the chosen entities over Home Assistant's websocket API, only while it is in front. The token is kept apart from the settings, so a settings export never carries it.
 
 ## 2.3.1
 

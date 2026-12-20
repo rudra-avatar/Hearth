@@ -8,6 +8,8 @@ import {t as tt} from '../i18n';
 
 interface Props {
 	label?: string;
+	/** an extra class on the row (`row--ha`: the Home Assistant row) */
+	cls?: string;
 	items: TileModel[];
 	focused: boolean;
 	selected: number;
@@ -42,7 +44,7 @@ function shiftNow (el: HTMLElement): number {
 
 /** Horizontal strip of tiles. Centred when it fits; otherwise a carousel that keeps
  *  the selected tile in the middle (clamped at the ends). */
-export function Row ({label, items, focused, selected, emptyText, onSelect, onActivate, tileSize = LAYOUT.tileSize, tileGap = LAYOUT.tileGap, viewportWidth = LAYOUT.screenWidth - 2 * LAYOUT.edgePadding, sideMargin, liftedKey, arrows, align, edgeSpeed = 1}: Props) {
+export function Row ({label, cls, items, focused, selected, emptyText, onSelect, onActivate, tileSize = LAYOUT.tileSize, tileGap = LAYOUT.tileGap, viewportWidth = LAYOUT.screenWidth - 2 * LAYOUT.edgePadding, sideMargin, liftedKey, arrows, align, edgeSpeed = 1}: Props) {
 	const step = tileSize + tileGap;
 	const total = items.length * step - tileGap;
 	// p22: the width the row really has (layout px, measured; CSS gives it as a percent of the screen); the prop is the first guess and the fallback
@@ -220,7 +222,7 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 	});
 
 	return (
-		<section class={`row${focused ? ' row--focused' : ''}`} style={sideMargin === undefined ? undefined : {marginLeft: `${sideMargin}px`, marginRight: `${sideMargin}px`}}>
+		<section class={`row${cls ? ' ' + cls : ''}${focused ? ' row--focused' : ''}`} style={sideMargin === undefined ? undefined : {marginLeft: `${sideMargin}px`, marginRight: `${sideMargin}px`}}>
 			{label && <h2 class="row__label">{label}</h2>}
 			<div ref={viewportRef} class="row__viewport" onMouseMove={edgeMove} onMouseLeave={edgeLeave}>
 				{items.length === 0

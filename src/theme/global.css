@@ -276,7 +276,7 @@ html, body {
 .rows--quiet { opacity: 0; }
 /* Favourites: Down / Up swap between the favourites row alone and the pair. The rows change place at once while the whole block is invisible and then fades in (opacity only: no gliding, no overshoot). */
 /* p12 (user, option B): the favourites row glides (Home.tsx, transform) and only the new row fades in; the favourites row never disappears. p13 (user): slower, 0.24 s -> 0.36 s (glide in Home.tsx 240 -> 360 ms, the same). */
-.rows--fav-open .row + .row { -webkit-animation: hearth-rows-a 0.24s ease-out; animation: hearth-rows-a 0.24s ease-out; }   /* p30 (user): the fade-in is shorter than the glide (old: 0.36s, the same as the glide) */
+.rows--fav-open .row:not(.row--ha) + .row { -webkit-animation: hearth-rows-a 0.24s ease-out; animation: hearth-rows-a 0.24s ease-out; }   /* p30 (user): the fade-in is shorter than the glide (old: 0.36s, the same as the glide) */
 @-webkit-keyframes hearth-rows-a { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hearth-rows-a { from { opacity: 0; } to { opacity: 1; } }
 /* OLED shift: the clock and the apps move by a few pixels (set on .screen as --shift-x / --shift-y). */
@@ -296,6 +296,8 @@ html, body {
 	transition: color var(--motion-focus-ms) ease-out;
 }
 .row--focused .row__label { color: var(--color-text-secondary); }
+.row--ha .row__label { text-align: center; }   /* the Home Assistant row is centred: its name sits over the middle of it */
+.row--ha { -webkit-animation: hearth-rows-a 0.24s ease-out; animation: hearth-rows-a 0.24s ease-out; }   /* it comes and goes with the second row of apps: fade in */
 
 /* The viewport clips; the track slides. Extra vertical padding leaves room for the
    focus scale so tiles are never clipped while enlarged. */

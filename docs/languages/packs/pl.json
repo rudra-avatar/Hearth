@@ -1595,8 +1595,8 @@
     "pref.haServer.desc": "Adres serwera Home Assistant i token dostępu. OK łączy.",
     "pref.haClock.label": "Pod zegarem",
     "pref.haClock.desc": "Wartości pokazywane pod datą i pogodą, po trzy w wierszu.",
-    "pref.haRow.label": "W rzędzie głównym",
-    "pref.haRow.desc": "Światła, przełączniki, sceny i skrypty jako kafelki za aplikacjami. OK na kafelku go przełącza.",
+    "pref.haRow.label": "Kafelki nad aplikacjami",
+    "pref.haRow.desc": "Światła, przełączniki, sceny i skrypty w osobnym rzędzie nad aplikacjami; strzałka w górę z aplikacji przechodzi do niego. OK na kafelku go przełącza.",
     "pref.haNotify.label": "Powiadomienia",
     "pref.haNotify.desc": "Okno pojawia się, gdy coś z tej listy się zmieni, a Hearth jest na ekranie. Kamera z tej listy dodaje do okna swój obraz.",
     "ha.count": "Wybrano: {n}",
@@ -1626,6 +1626,7 @@
     "ha.tooMany": "Można wybrać najwyżej {n}.",
     "ha.refused": "Home Assistant odrzucił token. Wpisz nowy w Ustawienia → Home Assistant.",
     "ha.callFailed": "Home Assistant nie mógł przełączyć: {label}.",
-    "ha.close": "Zamknij"
+    "ha.close": "Zamknij",
+    "ha.rowTitle": "Dom"
   }
 }

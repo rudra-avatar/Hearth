@@ -1595,8 +1595,8 @@
     "pref.haServer.desc": "The address of your Home Assistant and an access token. OK connects.",
     "pref.haClock.label": "Under the clock",
     "pref.haClock.desc": "Values shown under the date and the weather, three to a line.",
-    "pref.haRow.label": "On the home row",
-    "pref.haRow.desc": "Lights, switches, scenes and scripts as tiles after your apps. OK on a tile switches it.",
+    "pref.haRow.label": "Tiles above the apps",
+    "pref.haRow.desc": "Lights, switches, scenes and scripts in their own row above your apps; Up from the apps goes there. OK on a tile switches it.",
     "pref.haNotify.label": "Pop-ups",
     "pref.haNotify.desc": "A pop-up when one of these changes while Hearth is on screen. A camera in this list adds its picture.",
     "ha.count": "{n} chosen",
@@ -1626,6 +1626,7 @@
     "ha.tooMany": "At most {n} here.",
     "ha.refused": "Home Assistant refused the token. Settings → Home Assistant to type a new one.",
     "ha.callFailed": "Home Assistant could not switch {label}.",
-    "ha.close": "Close"
+    "ha.close": "Close",
+    "ha.rowTitle": "Smart home"
   }
 }

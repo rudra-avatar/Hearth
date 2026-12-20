@@ -97,6 +97,8 @@ interface Props {
 	weather?: WeatherView | null;
 	/** Home Assistant values under the weather line (one string per line) */
 	ha?: string[];
+	/** Home Assistant tiles: their own row above the apps; Up on the top row of apps goes there, Down comes back */
+	haItems?: TileModel[];
 	/** 2.0.3 T2 move mode (on while set): `picked` is the key of the tile picked up, or null when none is */
 	moveMode?: {picked: string | null} | null;
 	/** keys of the apps and inputs in their saved order (the tiles that can be moved) */
@@ -122,7 +124,7 @@ function useShift (on: boolean): {x: number; y: number} | null {
 /** The home screen: a clock and the tiles along the bottom, in one row or two.
  *  Left/Right move along a row, Up/Down change row (two rows), OK opens, holding OK opens the app's menu.
  *  Back opens the Recent apps panel. */
-export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, ha, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
+export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, ha, haItems, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
 	const now = useClock(paused);
 	const [position, setPosition] = useState<RowsPosition>(initialPosition);
 	// Favourites: with any chosen, the first row holds them alone; Down brings up a second row with everything else, Up hides it again.
@@ -131,6 +133,14 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 	const split = useMemo(() => favouriteSplit(allItems, (item) => item.key, favList), [allItems, favSig]);       // eslint-disable-line react-hooks/exhaustive-deps
 	const items = split.list;
 	const favN = split.favourites;
+	const haList = haItems || [];
+	const haN = haList.length;
+	const [onHa, setOnHa] = useState(false);              // the highlight is on the Home Assistant row
+	const [haCol, setHaCol] = useState(0);
+	const haOn = onHa && haN > 0;
+	const haCur = Math.min(haCol, Math.max(0, haN - 1));
+	const haRef = useRef({on: haOn, n: haN});              // read by the key handler, which is registered once per row layout
+	haRef.current = {on: haOn, n: haN};
 	const [open, setOpen] = useState(false);
 	const everOpen = useRef(false);
 	const rowsRef = useRef<HTMLDivElement>(null);
@@ -141,16 +151,20 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 	const noteTop = (closing?: boolean) => {
 		dropGhost();
 		const box = rowsRef.current;
-		const el = box && box.children[0] as HTMLElement | undefined;
+		const el = box && box.children[leadRef.current] as HTMLElement | undefined;
 		topBefore.current = el ? el.getBoundingClientRect().top : null;       // p25a: was offsetTop inside the bottom-anchored box = 0 before and after, so the glide never ran
 		ghostFrom.current = null;
-		const second = closing && box && box.children[1] as HTMLElement | undefined;
+		const second = closing && box && box.children[leadRef.current + 1] as HTMLElement | undefined;
 		if (second) { const r = second.getBoundingClientRect(); ghostFrom.current = {node: second.cloneNode(true) as HTMLElement, top: r.top, left: r.left, width: r.width}; }
 	};
 	const sizes = favN ? favouriteSizes(favN, items.length, open) : splitRows(items.length, appearance.rows);
+	// The HA row shows above a single row of apps, or while it has the highlight: above two rows it would cover the text under the clock
+	const haShown = haN > 0 && (sizes.length === 1 || haOn);
+	const leadRef = useRef(0);                            // 1 while the HA row is the first child of `.rows` (the app rows follow it)
+	leadRef.current = haShown ? 1 : 0;
 	const offsets = rowOffsets(sizes);
 	const at = clampPosition(sizes, position);
-	const selectedItem = items[offsets[at.row] + at.cols[at.row]];
+	const selectedItem = haOn ? haList[haCur] : items[offsets[at.row] + at.cols[at.row]];
 	const sizeKey = sizes.join(',') + ':' + favN + ':' + items.length;
 	const openRef = useRef(false);
 	const rowRef = useRef(0);
@@ -162,7 +176,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 		const ghost = ghostFrom.current;
 		ghostFrom.current = null;
 		const box = rowsRef.current;
-		const el = box && box.children[0] as HTMLElement | undefined;
+		const el = box && box.children[leadRef.current] as HTMLElement | undefined;
 		if (before === null || !el || !box) return;
 		const rect = el.getBoundingClientRect();
 		const scale = el.offsetHeight && rect.height ? rect.height / el.offsetHeight : 1;       // a fitted screen is scaled: transforms are in unscaled pixels
@@ -217,10 +231,14 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 	const pickRef = useRef<(node: unknown) => void>(() => undefined);
 	pickRef.current = (node) => {
 		const slot = tileSlot(node);
-		if (!slot || moveRef.current || slot.row >= sizes.length || slot.col >= sizes[slot.row]) return;
+		if (!slot || moveRef.current) return;
+		const row = slot.row - leadRef.current;            // row -1 is the Home Assistant row
+		if (row >= sizes.length || (row >= 0 && slot.col >= sizes[row])) return;
 		pendingKey.current = null;
 		hoverSelected();
-		setPosition((p) => ({row: slot.row, cols: clampPosition(sizes, p).cols.map((c, i) => (i === slot.row ? slot.col : c))}));
+		setOnHa(row < 0);
+		if (row < 0) setHaCol(slot.col);
+		else setPosition((p) => ({row, cols: clampPosition(sizes, p).cols.map((c, i) => (i === row ? slot.col : c))}));
 	};
 	useEffect(() => hoverCancel, []);
 
@@ -317,6 +335,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 		pendingKey.current = found ? null : homeKey || null;
 		setPosition(found || initialPosition());
 		setOpen(false);
+		setOnHa(false);
 		if (moveRef.current && moveCb.current.onMoveExit) moveCb.current.onMoveExit();       // Hearth came back to the front: the move mode ends
 	}, [wake]);
 	useEffect(() => {
@@ -330,6 +349,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 		if (!focus) return;
 		const index = items.findIndex((item) => item.key === focus.key);
 		if (index === -1) return;
+		setOnHa(false);
 		const wantOpen = favN > 0 && (open || index >= favN);
 		if (wantOpen !== open) setOpen(wantOpen);
 		const sz = favN ? favouriteSizes(favN, items.length, wantOpen) : sizes;
@@ -370,6 +390,13 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 			if (runLine) log(runLine);
 			if (!d.move) return true;
 		}
+		const hr = haRef.current;
+		if (hr.on) {                                          // on the Home Assistant row: Left/Right walk it (looping like the apps), Down goes back to the apps
+			if (key === 'left' || key === 'right') setHaCol((c) => movePosition([hr.n], {row: 0, cols: [c]}, key).cols[0]);
+			else if (key === 'down') setOnHa(false);
+			else if (key === 'back') onBack();
+			return true;
+		}
 		if (favN > 0 && key === 'down' && !openRef.current && items.length > favN) {       // bring up the row of all the other apps
 			noteTop();
 			setOpen(true);
@@ -380,6 +407,11 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 			noteTop(true);
 			setOpen(false);
 			setPosition((p) => movePosition(favouriteSizes(favN, items.length, true), p, 'up'));
+			return true;
+		}
+		if (key === 'up' && hr.n > 0 && !mv && clampPosition(sizes, posRef.current).row === 0) {     // Up on the top row of apps: to the Home Assistant row
+			if (favN > 0 && openRef.current) setOpen(false);          // the favourites row alone, so the HA row has room
+			setOnHa(true);
 			return true;
 		}
 		if (key === 'down' && deadCall.current && !moveRef.current) {             // R10: five Down presses that do nothing bring the hidden Settings tile back
@@ -447,15 +479,32 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 			{moveMode && <div class="movehint"><div class="movehint__main">{tt('move.hint')}</div><div class="movehint__sub">{tt('move.hintBack')}</div></div>}
 			{appearance.clock.show && !moveMode && <Clock now={now} format={timeFormat} config={appearance.clock} weather={weather} ha={ha} />}
 			<div ref={rowsRef} class={classes} style={rowStyle}>
+				{haShown && (
+					<Row
+						key="ha"
+						cls="row--ha"
+						label={tt('ha.rowTitle')}
+						items={haList}
+						focused={haOn}
+						selected={haCur}
+						onSelect={(col) => { pendingKey.current = null; setOnHa(true); setHaCol(col); }}
+						onActivate={(col) => { if (!moveRef.current) onActivate(haList[col]); }}
+						edgeSpeed={edgeSpeedFactor(appearance.scrollSpeed)}
+						tileSize={tileSize}
+						tileGap={tileGap}
+						viewportWidth={LAYOUT.screenWidth - 2 * appearance.sideMargin}
+						sideMargin={favN > 0 ? appearance.sideMargin : undefined}
+					/>
+				)}
 				{sizes.map((size, r) => {
 					const start = offsets[r];
 					return (
 						<Row
 							key={r}
 							items={items.slice(start, start + size)}
-							focused={r === at.row}
+							focused={!haOn && r === at.row}
 							selected={at.cols[r]}
-							onSelect={(col) => { pendingKey.current = null; setPosition({row: r, cols: at.cols.map((c, i) => (i === r ? col : c))}); }}
+							onSelect={(col) => { pendingKey.current = null; setOnHa(false); setPosition({row: r, cols: at.cols.map((c, i) => (i === r ? col : c))}); }}
 							onActivate={(col) => { if (!moveRef.current) onActivate(items[start + col]); }}
 							edgeSpeed={edgeSpeedFactor(appearance.scrollSpeed)}
 							tileSize={tileSize}

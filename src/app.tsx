@@ -23,6 +23,10 @@ import {Recents} from './screens/Recents';
 import {lazyTab} from './lib/lazytab';
 import {SourceEditor} from './screens/SourceEditor';
 import {LinkForm} from './screens/LinkForm';
+import {HaForm} from './screens/HaForm';
+import {HaEntities} from './screens/HaEntities';
+import {HA_TILE, cameraUrl, clockLines, haName, haTile, haValue, readHa, shouldNotify, tileService, type HaList, type HaStates} from './lib/ha';
+import {haSession, type HaSession} from './lib/hanet';
 import {isLinkId, linkApp, linkLaunch, removeLink} from './lib/links';
 import {iconFromFile} from './lib/customicon';
 import {log, logLines, allLogLines} from './lib/log';
@@ -123,9 +127,9 @@ import {FRESH_MS, isFresh, readWeatherCache, usableCached, weatherView, writeWea
 import {CONNECT_APPS_NOTE} from './config/connectapps';
 import {flushKeys, noteRelaunch, noteReset, sinceKey} from './lib/hlstats';
 
-type Screen = 'home' | 'settings' | 'picker' | 'saverpicker' | 'cities' | 'source' | 'iconpicker' | 'homekey' | 'preload' | 'poweron' | 'extrakeys' | 'themes' | 'languages' | 'updates' | 'essedit' | 'links' | 'videopicker' | 'phoneupload';
+type Screen = 'home' | 'settings' | 'picker' | 'saverpicker' | 'cities' | 'source' | 'iconpicker' | 'homekey' | 'preload' | 'poweron' | 'extrakeys' | 'themes' | 'languages' | 'updates' | 'essedit' | 'links' | 'videopicker' | 'phoneupload' | 'haform' | 'haentities';
 
-const TAB = {apps: 'apps', sources: 'sources', links: 'links', appsSources: 'appsources', essentials: 'essentials', look: 'look', clock: 'clock', wallpaper: 'wallpaper', saver: 'saver', system: 'system', debug: 'debug', tests: 'tests'} as const;
+const TAB = {apps: 'apps', sources: 'sources', links: 'links', appsSources: 'appsources', essentials: 'essentials', look: 'look', clock: 'clock', wallpaper: 'wallpaper', saver: 'saver', ha: 'ha', system: 'system', debug: 'debug', tests: 'tests'} as const;
 const HOME_KEY_MS = 1000;               // p33e: a Home key seen this long before a relaunch makes it a Home press
 const DOUBLE_HOME_MIN_MS = 150;        // p33e: two relaunches between these two gaps = Home pressed twice (fallback)
 const DOUBLE_HOME_MS = 2000;           // p11 (user 2026-11-14): two Home presses up to 2 s apart leave Settings (was 800 ms)
@@ -169,7 +173,7 @@ export function App () {
 	const [applied] = useState(() => { const l = readLoadedTheme(); return {t: (l ? l.theme : null) as ThemeData | null}; });          // P82: the theme whose parts are in the settings now
 	const prevSel = useRef(config.themeSel);
 	const [themeRev, setThemeRev] = useState(0);          // P81: bumped when the theme's pictures change, so the tiles are drawn again
-	const [notice, setNotice] = useState<{title: string; text: string; buttons: NoticeButton[]; onBack?: () => void} | null>(null);       // a pop-up (warning or question)
+	const [notice, setNotice] = useState<{title: string; text: string; buttons: NoticeButton[]; onBack?: () => void; image?: string} | null>(null);       // a pop-up (warning or question)
 	const chooseWallpaperRef = useRef<(choice: WallpaperChoice) => void>(() => undefined);          // p59d
 	const [hidePractice, setHidePractice] = useState(false);     // R10: the person is trying the Hold OK way before the Settings tile is hidden
 	const [tileBack, setTileBack] = useState(false);               // R10: Down x5 showed the hidden Settings tile again, until the next start
@@ -958,6 +962,42 @@ export function App () {
 		return data ? weatherView(data, wx.unit, wx.showRange, wx.showCity ? wxCity.name : '') : null;
 	}, [weather, wxCity, wx.unit, wx.showRange, wx.showCity, config.language, langTick]);
 
+	// Home Assistant (lib/ha.ts): one websocket session while Hearth is in front and something is chosen, following only the
+	// chosen entities. A change of an entity in the pop-up list shows a pop-up (with the list's camera picture, if any) unless
+	// another pop-up is open; it closes by itself after 30 seconds.
+	const [ha, setHa] = useState(readHa);
+	const [haStates, setHaStates] = useState<HaStates>({});
+	const haStatesRef = useRef(haStates);
+	haStatesRef.current = haStates;
+	const [haList, setHaList] = useState<HaList>('clock');
+	const haSessionRef = useRef<HaSession | null>(null);
+	const haIds = ha ? ha.clock.concat(ha.row, ha.notify).filter((id, i, all) => all.indexOf(id) === i) : [];
+	const haKey = ha ? `${ha.url}|${ha.token}|${haIds.join(',')}` : '';
+	useEffect(() => {
+		if (!ha || !haIds.length || asleep) return undefined;
+		const setup = ha;
+		let toldRefused = false;
+		const session = haSession(setup.url, setup.token, haIds, (now, before) => {
+			setHaStates(now);
+			setup.notify.forEach((id) => {
+				const e = now[id];
+				if (!e || !shouldNotify(before[id], e)) return;
+				log(`Home Assistant: ${id} changed`);
+				const close = () => setNotice(null);
+				const note = {title: haName(e), text: haValue(e), image: cameraUrl(setup, now) || undefined, buttons: [{label: tt('ha.close'), tone: 'light' as const, run: close}], onBack: close};
+				setNotice((open) => open || note);
+				window.setTimeout(() => setNotice((open) => (open === note ? null : open)), 30000);
+			});
+		}, (status) => {
+			log(`Home Assistant: ${status}`);
+			if (status === 'auth' && !toldRefused) { toldRefused = true; showToast(tt('ha.refused'), 'error'); }
+		});
+		haSessionRef.current = session;
+		return () => { session.close(); haSessionRef.current = null; };
+	}, [haKey, asleep, showToast]);       // eslint-disable-line react-hooks/exhaustive-deps
+	const haLines = useMemo(() => (ha ? clockLines(ha.clock, haStates) : []), [ha, haStates, config.language, langTick]);
+	const haTiles = useMemo(() => (ha ? ha.row.map((id) => haTile(id, haStates)) : []), [ha, haStates, config.language, langTick]);
+
 	// Tell the user once if the safety switch-off fired.
 	useEffect(() => {
 		const onVisibility = () => {
@@ -1073,8 +1113,8 @@ export function App () {
 		[shownApps, shownInputs, config.tileOrder, config.sourceEdits, config.inputStatus, appEditsShown, config.orderByRecent, config.favourites, recentWake, themeRev]
 	);
 	const homeItems: TileModel[] = useMemo(
-		() => orderedTiles.concat(MISC_TILES.filter((t) => (t.key === MISC.lgHome ? config.showLgHome : t.key === MISC.system ? config.showSystem : !config.hideSettings || tileBack))),
-		[orderedTiles, config.showLgHome, config.showSystem, config.hideSettings, tileBack, config.language, langTick]
+		() => orderedTiles.concat(haTiles, MISC_TILES.filter((t) => (t.key === MISC.lgHome ? config.showLgHome : t.key === MISC.system ? config.showSystem : !config.hideSettings || tileBack))),
+		[orderedTiles, haTiles, config.showLgHome, config.showSystem, config.hideSettings, tileBack, config.language, langTick]
 	);
 
 	const timeFormat: TimeFormat = config.clockFormat === 'tv' ? tvFormat : config.clockFormat;
@@ -1189,10 +1229,11 @@ export function App () {
 		lazyTab({id: TAB.clock, label: tt('app.widget'), items: [], shown: [], preview: config.clock.show}, {options: () => groupsOf('clock')}),
 		lazyTab({id: TAB.wallpaper, label: tt('app.wallpaper'), items: [], shown: []}, {options: () => groupsOf('wallpaper')}),
 		...(noRoot ? [] : [lazyTab({id: TAB.saver, label: tt('app.screenSaver'), items: [], shown: []}, {options: () => groupsOf('saver', systemInfo)})]),
+		lazyTab({id: TAB.ha, label: tt('app.homeAssistant'), items: [], shown: []}, {options: () => groupsOf('ha')}),
 		lazyTab({id: TAB.system, label: tt('app.system'), items: [], shown: []}, {options: () => groupsOf('system', {...systemInfo, tvInput, powerOnNames})}),
 		...(config.showDebug ? [{id: TAB.debug, label: tt('app.debug'), items: [], shown: [], pages: debugPagesNow}] : []),
 		...(PROBE_ENABLED && config.showDebug ? [{id: TAB.tests, label: tt('app.tests'), items: [], shown: [], options: probeOptions(probe)}] : [])
-	], [apps, appsAll, inputs, shownApps, shownInputs, config, systemInfo, tvInput, probe, debugPagesNow, openGroups, noRoot, powerOnNames, themeRev, langTick, extraRev]);    // eslint-disable-line react-hooks/exhaustive-deps
+	], [apps, appsAll, inputs, shownApps, shownInputs, config, systemInfo, tvInput, probe, debugPagesNow, openGroups, noRoot, powerOnNames, themeRev, langTick, extraRev, ha]);    // eslint-disable-line react-hooks/exhaustive-deps
 
 	const editedSource = editKey ? inputs.filter((i) => i.appId === editKey)[0] : undefined;
 	const editedApp = editKey && !editedSource ? appsAll.filter((a) => a.id === editKey)[0] : undefined;
@@ -1208,6 +1249,15 @@ export function App () {
 
 	// ----- actions -----
 	const onActivate = useCallback((item: TileModel) => {
+		if (item.key.indexOf(HA_TILE) === 0) {          // a Home Assistant tile: switch it (the new state arrives through the session)
+			const id = item.key.slice(HA_TILE.length);
+			const e = haStatesRef.current[id];
+			const failed = () => showToast(tt('ha.callFailed', {label: item.label}), 'error');
+			if (!e || !haSessionRef.current) { failed(); return; }
+			const [domain, service] = tileService(e);
+			haSessionRef.current.call(domain, service, id).catch(failed);
+			return;
+		}
 		if (item.key === MISC.settings) { setHidePractice(false); setScreen('settings'); return; }
 		if (item.key === MISC.system) { launchSystemSettings().catch(() => showToast(tt('app.couldnTOpenThe'), 'error')); return; }
 		if (item.key === MISC.lgHome) {
@@ -1475,7 +1525,9 @@ export function App () {
 		if (optionId === 'videoWall' && press === 'ok') { setScreen('videopicker'); return; }       // p15/p54a: OK picks the video file (one row)
 		if (optionId === 'wallpaper' && press === 'ok') { setScreen('picker'); return; }       // OK: pick a picture or folder; ← → step the built-in backgrounds
 		if (pref.kind === 'action') {
-			if (optionId === 'weatherCity') setScreen('cities');
+			if (optionId === 'haServer') setScreen('haform');
+			else if (optionId === 'haClock' || optionId === 'haRow' || optionId === 'haNotify') { setHaList(optionId === 'haClock' ? 'clock' : optionId === 'haRow' ? 'row' : 'notify'); setScreen('haentities'); }
+			else if (optionId === 'weatherCity') setScreen('cities');
 			else if (optionId === 'restoreLook') {
 				const back = withBackedUpLook(config);
 				if (back) { setConfig(back); if (saveConfigVerified(back)) { dropPrefsBackup(); showToast(tt('app.yourEarlierSettingsAre')); } else showToast(tt('app.restoreNotSaved'), 'error'); }          // I2: the backup goes only after a save that read back
@@ -1856,7 +1908,7 @@ export function App () {
 
 	// Hold OK on an app or input: its Move / Hide (/ Uninstall) menu. LG Home and Settings have no menu.
 	const onLongPress = useCallback((item: TileModel) => {
-		if (item.key === MISC.lgHome || item.key === MISC.settings || item.key === MISC.system) return;
+		if (item.key === MISC.lgHome || item.key === MISC.settings || item.key === MISC.system || item.key.indexOf(HA_TILE) === 0) return;
 		const app = apps.find((a) => a.id === item.key) || null;
 		setMenu({key: item.key, title: item.label, app, link: !app && isLinkId(item.key)});     // p54i: a web shortcut is no TV app: its menu has Hide + Delete shortcut
 	}, [apps]);
@@ -2095,7 +2147,7 @@ export function App () {
 			<VideoWallpaper on={config.videoWall} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind) => showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded'), 'error')} />
 			{!photoShow && <Wallpaper config={config.wallpaper} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
 			{/* Home stays mounted under the other screens so it keeps its focus position. */}
-			<Home numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
+			<Home numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} ha={haLines} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
 			{recents && screen === 'home' && <Recents icons={recentIcons} known={recentKnown} edits={config.appEdits} inputs={allInputs} sourceEdits={config.sourceEdits} width={config.recentsW} height={config.recentsH} onClose={closeRecents} onOpen={noteOpened} onToast={showToast} />}
 			{/* Settings stays mounted under the picker so it keeps its tab. */}
 			{(screen !== 'home') && <Settings tabs={tabs} active={screen === 'settings' && !notice && !menu && !exporting && !locBusy && !saving && !restoring && !nextBusy} onToggle={onToggle} onRecent={onRecent} onOption={onOption} onRefresh={onRefresh} favourites={config.favourites} onFavourite={onFavourite} onUninstallPick={onUninstallPick} onEdit={(key) => { setEditKey(key); setScreen('source'); }} onLinks={(key) => { setLinkEdit(key); setScreen('links'); }} onAdjust={onAdjust} onTab={onTab} onCollapse={onCollapse} onClose={() => { onCollapse(); setScreen('home'); }} about={aboutText(versions, rootState(), lastFailure())} textSize={config.textSize || 'medium'} widgetPreview={appearance.clock.show ? () => <WidgetPreview now={previewNow} format={timeFormat} config={appearance.clock} weather={weatherLine} /> : undefined} homePreview={() => <HomePreview items={homeItems} favourites={config.favourites} appearance={appearance} timeFormat={timeFormat} weather={weatherLine} wallpaperUrl={videoStillUrl} blank={videoOn && !videoStillUrl} wallpaperRev={`${JSON.stringify(config.wallpaper)}|${config.background}|${config.wallpaperOpacity}|${config.fadeStrength}|${config.fadeHeight}`} />} />}
@@ -2188,7 +2240,9 @@ export function App () {
 			{screen === 'saverpicker' && <Picker forSaver onPhoneUpload={() => { setPhoneMode('saver'); setScreen('phoneupload'); }} onBuiltinVideo={onChooseSaverVideo} onChoose={onChooseSaver} onClose={() => setScreen('settings')} />}
 			{WEATHER_ENABLED && screen === 'cities' && <CityPicker allowShell={isWebOS()} onChoose={onChooseCity} onClose={() => setScreen('settings')} />}
 			{/* W2: last, so a pop-up is in front of every screen (all screens share one layer; the later one is on top) */}
-			{notice && <Notice title={notice.title} text={notice.text} buttons={notice.buttons} onBack={notice.onBack} />}
+			{screen === 'haform' && <HaForm onDone={(message) => { setHa(readHa()); setScreen('settings'); showToast(message); }} onClose={() => setScreen('settings')} />}
+			{screen === 'haentities' && <HaEntities list={haList} onClose={() => { setHa(readHa()); setScreen('settings'); }} />}
+			{notice && <Notice title={notice.title} text={notice.text} buttons={notice.buttons} onBack={notice.onBack} image={notice.image} />}
 			{(exporting || locBusy || saving || restoring || nextBusy) && <div class="busyblock" />}
 			{(exporting || locBusy || saving || restoring || nextBusy) && <div class="busyspin"><div class="busyspin__ring" /><div class="busyspin__text">{restoring ? tt('sysrestore.busy') : nextBusy ? tt('online.nextBusy') : saving ? tt('online.saving') : locBusy ? tt('themeexport.readingDrives') : tt('app.exportBusy')}</div></div>}
 			<Toast message={toast} />

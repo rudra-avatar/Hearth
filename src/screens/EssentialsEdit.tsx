@@ -25,7 +25,7 @@ const RESET_KEY = '@reset';
 
 const TABS: PrefTab[] = ['essentials', 'look', 'clock', 'wallpaper', 'saver', 'system'];
 const TAB_TEXT: Record<PrefTab, string> = {
-	essentials: 'app.essentials', look: 'app.look', clock: 'app.widget', wallpaper: 'app.wallpaper', saver: 'app.screenSaver', system: 'app.system'
+	essentials: 'app.essentials', look: 'app.look', clock: 'app.widget', wallpaper: 'app.wallpaper', saver: 'app.screenSaver', ha: 'app.homeAssistant', system: 'app.system'
 };
 
 interface Item {key: string; kind: 'header' | 'row' | 'reset'; id: string; grouped?: boolean; open?: boolean; count?: number}

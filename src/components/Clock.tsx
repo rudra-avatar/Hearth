@@ -9,7 +9,7 @@ import {varScope} from '../lib/cssvars';
 
 /** The clock: the time (with a small AM/PM beside it in 12-hour mode) and the date.
  *  Size, thickness, colour, position and what is shown all come from the settings. */
-export function Clock ({now, format, config, weather}: {now: Date; format: TimeFormat; config: ClockConfig; weather?: WeatherView | null}) {
+export function Clock ({now, format, config, weather, ha}: {now: Date; format: TimeFormat; config: ClockConfig; weather?: WeatherView | null; ha?: string[]}) {
 	const {time, period} = timeParts(now, format);
 	const ref = useRef<HTMLDivElement>(null);
 	// p9 whole-pixel text: the position is a whole pixel (from the parent's size) and the centring is a whole-pixel margin, not translateX(-50%), which can land the text on a half pixel
@@ -74,6 +74,9 @@ export function Clock ({now, format, config, weather}: {now: Date; format: TimeF
 					{weather.low && <span>{weather.low}</span>}
 				</div>
 			)}
+			{ha && ha.map((line) => (
+				<div key={line} class="clock__weather" style={sideStyle(config.weatherFont, config.weatherSize, weatherFontPx(size), config.weatherWeight, Math.round(size * 0.1))}>{line}</div>
+			))}
 		</div>
 	);
 }

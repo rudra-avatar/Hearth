@@ -35,8 +35,9 @@ import {LANGUAGES, PACK_ID, languageLabel, languageOf} from './languages';
 import {hasPack, packName} from '../i18n/pack';
 import {td} from '../i18n';
 import {HEARTH_VERSION} from '../config/version';
+import {readHa, type HaList} from './ha';
 
-export type PrefTab = 'essentials' | 'look' | 'clock' | 'wallpaper' | 'saver' | 'system';
+export type PrefTab = 'essentials' | 'look' | 'clock' | 'wallpaper' | 'saver' | 'ha' | 'system';
 
 /** Facts about the TV (not user settings) that some rows display. */
 export interface SystemInfo {
@@ -334,6 +335,16 @@ const WEATHER_PREFS: PrefDef[] = [
 	sideWeightChoice('weatherWeight', 'clock', (c) => sideFontOf(c.clock.weatherFont, c), (c) => c.clock.weatherWeight, (c, v) => ({...c, clock: {...c.clock, weatherWeight: v}}), (c) => c.weather.on)
 ];
 
+/** The Home Assistant tab: the connection, then the three lists (shown once a connection is saved). The values live in
+ *  their own saved key (lib/ha.ts), not in the settings: each row opens its own screen. */
+const haCount = (list: HaList): string => { const s = readHa(); const n = s ? s[list].length : 0; return n ? td('ha.count', {n}) : td('ha.none'); };
+const haSaved = (): boolean => readHa() !== null;
+const HA_PREFS: PrefDef[] = [
+	{id: 'haServer', tab: 'ha', kind: 'action', text: () => { const s = readHa(); return s ? s.url.replace(/^https?:\/\//, '') : td('pref.notSet'); }},
+	{id: 'haClock', tab: 'ha', kind: 'action', visible: haSaved, text: () => haCount('clock')},
+	{id: 'haRow', tab: 'ha', kind: 'action', visible: haSaved, text: () => haCount('row')},
+	{id: 'haNotify', tab: 'ha', kind: 'action', visible: haSaved, text: () => haCount('notify')}
+];
 
 // ----- merged rows (P35c): one row over two saved values; the saved values themselves are unchanged -----
 type Level = 'off' | 'light' | 'medium' | 'strong';
@@ -723,6 +734,7 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
 	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherSource', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
 	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
+	['ha', '', ['haServer', 'haClock', 'haRow', 'haNotify']],
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
 	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],
@@ -734,7 +746,7 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 const PLACE: Record<string, {tab: PrefTab; group: string; order: number}> = {};
 LAYOUT.forEach(([tab, group, ids], g) => ids.forEach((id, i) => { PLACE[id] = {tab, group, order: g * 100 + i}; }));
 
-const ALL_PREFS: PrefDef[] = WEATHER_ENABLED ? BASE_PREFS.concat(WEATHER_PREFS) : BASE_PREFS;
+const ALL_PREFS: PrefDef[] = (WEATHER_ENABLED ? BASE_PREFS.concat(WEATHER_PREFS) : BASE_PREFS).concat(HA_PREFS);
 export const PREFS: Pref[] = ALL_PREFS.map((p) => withTexts(((): PrefDef => {
 	if (!PLACE[p.id]) return p;
 	const placed = {...p, tab: PLACE[p.id].tab, group: PLACE[p.id].group};

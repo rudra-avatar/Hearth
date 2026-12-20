@@ -62,6 +62,7 @@ It is a normal webOS app (app ID `tld.my.customlauncher`). On a rooted TV it can
   - One or two rows, margins, app-name font and size
 - **Custom themes** (rooted). Load a zip with colours, fonts, icons, app order and names, cities and a wallpaper, or export your apps as a starting point. See *Custom themes* below.
 - **Wallpaper.** Plain black, one picture, a slideshow of a whole folder (USB drive or the TV's storage, subfolders too), the bundled photos, a looping video, or fresh photos from the internet (Wallhaven, Picsum or Bing; no root needed). Pictures and videos can be sent from your phone by QR code (rooted).
+- **Home Assistant** (experimental). Values from your Home Assistant under the clock, lights, switches and scenes as tiles on the home row, and a pop-up (with a camera picture) when the doorbell rings. See *Home Assistant* below.
 - **Network folder** (rooted, experimental). Use pictures, icons, themes, language files and screen saver pictures from a NAS or PC on your home network (SMB share, read only). See *Network folder* below.
 - **Quiet mode and OLED care.** After a pause the apps hide and the screen dims; OLED shift moves the picture a few pixels each minute.
 - **Screen saver** (rooted, experimental). Your pictures, GIFs, videos or a slideshow, or a built-in fireplace video, in place of the TV's saver; it can switch the TV off after a chosen time.
@@ -123,7 +124,7 @@ The Homebrew Channel lets Hearth run a few fixed commands on the TV. That powers
 <summary>Not rooted (only Developer Mode): the core, with the extras greyed out</summary>
 
 
-**Works:** the home screen, clock, date and weather (the web view's own connection), themes, sizes, fonts and colours, the built-in app list, bundled and online photos, languages, launching apps.
+**Works:** the home screen, clock, date and weather (the web view's own connection), themes, sizes, fonts and colours, the built-in app list, bundled and online photos, languages, launching apps, Home Assistant (on your home network).
 
 **Needs root, so it is greyed out with the reason:** Recent apps, reading USB and storage, the Home button and power-on app, the screen saver, remote buttons, theme and language files, phone uploads, uninstalling apps.
 
@@ -169,6 +170,7 @@ These are marked experimental in Settings too:
 
 - the screen saver on webOS 10 and newer
 - *Video Wallpaper*
+- *Home Assistant* (tried against a stand-in for its websocket API in a browser, not yet on a TV)
 
 </details>
 
@@ -277,7 +279,7 @@ To remove Hearth, use **Uninstall and Undo** option from Hearth system settings,
 <summary>Settings</summary>
 
 
-Tabs: Apps & Sources, Essentials, Look, Widget, Wallpaper, Screen saver, System (Debug and Tests appear with *Show the Debug tab*). A help text beside each row says what it does. Every feature is explained in plain words in the [guides](https://rudra-avatar.github.io/Hearth/customizing/).
+Tabs: Apps & Sources, Essentials, Look, Widget, Wallpaper, Screen saver, Home Assistant, System (Debug and Tests appear with *Show the Debug tab*). A help text beside each row says what it does. Every feature is explained in plain words in the [guides](https://rudra-avatar.github.io/Hearth/customizing/).
 
 | | |
 |---|---|
@@ -361,6 +363,29 @@ Set it up once: **Settings, Wallpaper, Wallpaper**, go to the last row, **Networ
 The TV forgets the connection at every restart; Hearth connects again when it needs the folder and does not slow down the start. **If the NAS cannot be reached, everything falls back to its default:** the wallpaper to the default background (your choice stays saved), the screen saver to the built-in video, and icon, theme and language keep what was set before. A restart tries the NAS again (the screen saver looks every 20 seconds for 2 minutes).
 
 Steps, the list of error messages and what each one means: [Network folder guide](https://rudra-avatar.github.io/Hearth/features/network-folder/).
+
+
+</details>
+
+<details>
+<summary>Home Assistant (experimental)</summary>
+
+
+*Settings, Home Assistant* connects Hearth to [Home Assistant](https://www.home-assistant.io) on your home network:
+
+1. In Home Assistant, open your profile, *Security*, *Long-lived access tokens*, *Create token*. A Home Assistant user made just for the TV is best.
+2. In Hearth, type the address (for example `192.168.1.20:8123`) and the token, then *Connect*. Hearth saves them only when Home Assistant accepts the token. The token stays on the TV and is never part of a settings export.
+3. Choose the entities for each place:
+   - **Under the clock**: sensors and other values, three to a line under the date and weather
+   - **On the home row**: lights, switches, fans, scenes, scripts, covers, media players and vacuums as tiles after your apps; OK switches, runs or toggles it. Locks and alarms are left out on purpose.
+   - **Pop-ups**: a pop-up when one of these changes while Hearth is on screen (on/off entities only when they turn on). A camera in this list adds its picture, refreshed every 2 seconds. The pop-up closes after 30 seconds.
+
+Hearth follows only the chosen entities, and only while it is in front; it connects again when it comes back. `http://` with the IP address works best at home: older TVs cannot check newer HTTPS certificates.
+
+| | |
+|---|---|
+| ![Home Assistant values and tiles](docs/screenshots/ha-home.jpg) | ![Doorbell pop-up with a camera picture](docs/screenshots/ha-doorbell.jpg) |
+| ![Settings, Home Assistant](docs/screenshots/ha-settings.jpg) | ![Choosing entities](docs/screenshots/ha-entities.jpg) |
 
 
 </details>

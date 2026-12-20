@@ -1,4 +1,4 @@
-import {useCallback, useRef, useState} from 'preact/hooks';
+import {useCallback, useEffect, useRef, useState} from 'preact/hooks';
 import {useKeys, clamp, type NavKey} from '../hooks/useKeys';
 import {useOkPress} from '../hooks/useOkPress';
 
@@ -17,11 +17,19 @@ interface Props {
 	buttons: NoticeButton[];
 	/** Back does this instead of pressing the last button */
 	onBack?: () => void;
+	/** a picture above the text (a Home Assistant camera), loaded again every 2 seconds while the pop-up shows */
+	image?: string;
 }
 
 /** A small pop-up with a message and buttons (a warning, or a yes/no question). */
-export function Notice ({title, text, buttons, onBack}: Props) {
+export function Notice ({title, text, buttons, onBack, image}: Props) {
 	const [index, setIndex] = useState(0);
+	const [frame, setFrame] = useState(0);
+	useEffect(() => {
+		if (!image) return undefined;
+		const timer = window.setInterval(() => setFrame((n) => n + 1), 2000);
+		return () => window.clearInterval(timer);
+	}, [image]);
 	const mouseMoved = useRef(false);
 
 	const handleKey = useCallback((key: NavKey): boolean => {
@@ -38,6 +46,7 @@ export function Notice ({title, text, buttons, onBack}: Props) {
 	return (
 		<div class="screen screen--dialog">
 			<div class="dialog">
+				{image && <img class="dialog__image" src={`${image}${image.indexOf('?') === -1 ? '?' : '&'}_=${frame}`} alt="" />}
 				<h1 class="dialog__title">{title}</h1>
 				<p class="dialog__text">{text}</p>
 				{buttons.map((b, i) => (

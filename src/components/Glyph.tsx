@@ -1,6 +1,15 @@
 // Inline SVG line icons used by the Misc row and the settings badge.
 
-export type GlyphName = 'house' | 'gear' | 'tv';
+export type GlyphName = 'house' | 'gear' | 'tv' | 'bulb' | 'power' | 'scene' | 'play' | 'blinds';
+
+/** Home Assistant tiles (lib/ha.ts): one line-art path per kind of entity. */
+const HA_GLYPHS: Partial<Record<GlyphName, string>> = {
+	bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+	power: 'M12 3.5v8M7.2 6.8a7 7 0 1 0 9.6 0',
+	scene: 'M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z',
+	play: 'M8 5.5v13l10.5-6.5z',
+	blinds: 'M3.5 4h17M5 4v10h14V4M5 7.5h14M5 11h14M12 14v3.5'
+};
 
 /** Small icons for the wallpaper picker. */
 export function PickerIcon ({kind}: {kind: 'folder' | 'picture' | 'drive' | 'slideshow' | 'default' | 'info' | 'search' | 'pin' | 'power' | 'app' | 'remote' | 'tick' | 'circle'}) {
@@ -26,7 +35,9 @@ export function PickerIcon ({kind}: {kind: 'folder' | 'picture' | 'drive' | 'sli
 export function Glyph ({name}: {name: GlyphName}) {
 	return (
 		<svg class="tile__glyph" viewBox="0 0 24 24" aria-hidden="true">
-			{name === 'house'
+			{HA_GLYPHS[name]
+				? <path d={HA_GLYPHS[name]} />
+				: name === 'house'
 				? <path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-6h4v6" />
 				: name === 'tv'
 				? <>

@@ -879,6 +879,7 @@ html, body {
 	text-overflow: ellipsis;
 }
 .dialog__text { margin: 0 0 22px; font-size: var(--font-option-description); color: var(--color-text-secondary); }
+.dialog__image { display: block; width: 100%; height: 540px; margin: 0 0 24px; border-radius: 16px; background: #000; object-fit: contain; }          /* Home Assistant camera picture in a pop-up (16:9 at the dialog's width) */
 .dialog .picker__row { margin-top: 8px; margin-bottom: 0; }
 .picker__row--disabled { opacity: 0.5; }
 

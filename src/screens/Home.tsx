@@ -95,6 +95,8 @@ interface Props {
 	focus?: {key: string; seq: number};
 	/** the weather line under the date, when it is on and known */
 	weather?: WeatherView | null;
+	/** Home Assistant values under the weather line (one string per line) */
+	ha?: string[];
 	/** 2.0.3 T2 move mode (on while set): `picked` is the key of the tile picked up, or null when none is */
 	moveMode?: {picked: string | null} | null;
 	/** keys of the apps and inputs in their saved order (the tiles that can be moved) */
@@ -120,7 +122,7 @@ function useShift (on: boolean): {x: number; y: number} | null {
 /** The home screen: a clock and the tiles along the bottom, in one row or two.
  *  Left/Right move along a row, Up/Down change row (two rows), OK opens, holding OK opens the app's menu.
  *  Back opens the Recent apps panel. */
-export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
+export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, ha, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
 	const now = useClock(paused);
 	const [position, setPosition] = useState<RowsPosition>(initialPosition);
 	// Favourites: with any chosen, the first row holds them alone; Down brings up a second row with everything else, Up hides it again.
@@ -443,7 +445,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 	return (
 		<div class={`screen${active ? '' : ' screen--away'}${shift ? ' screen--shift' : ''}${shiftVars.cls ? ' ' + shiftVars.cls : ''}`} style={shiftVars.css || undefined}>
 			{moveMode && <div class="movehint"><div class="movehint__main">{tt('move.hint')}</div><div class="movehint__sub">{tt('move.hintBack')}</div></div>}
-			{appearance.clock.show && !moveMode && <Clock now={now} format={timeFormat} config={appearance.clock} weather={weather} />}
+			{appearance.clock.show && !moveMode && <Clock now={now} format={timeFormat} config={appearance.clock} weather={weather} ha={ha} />}
 			<div ref={rowsRef} class={classes} style={rowStyle}>
 				{sizes.map((size, r) => {
 					const start = offsets[r];

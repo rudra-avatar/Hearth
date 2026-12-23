@@ -12,6 +12,10 @@ eq(c.alertVerdict('alert: {"returnValue":false,"errorText":"x"}\ntoast: {"return
 eq(c.alertVerdict('alert: \ntoast: ').ok, false, 'nothing accepted is not ok');
 eq(c.FACTS_COMMAND.indexOf('getAllInputStatus') !== -1 && c.FACTS_COMMAND.indexOf('/proc/uptime') !== -1, true, 'facts command reads inputs and uptime');
 eq(c.launchCommand('com.webos.app.hdmi1').indexOf('"id":"com.webos.app.hdmi1"') !== -1, true, 'launch command names the app');
+eq(c.launchCommand('com.webos.app.hdmi1').indexOf('luna-send luna-send-pub') !== -1 || /for t in luna-send luna-send-pub/.test(c.launchCommand('com.webos.app.hdmi1')), true, 'foreground read tries private luna-send, then luna-send-pub');
+eq(c.parseForeground('{"returnValue":true,"appId":"tld.my.customlauncher"}'), 'tld.my.customlauncher', 'a valid reply names the app');
+eq(c.parseForeground('{"returnValue":false,"errorText":"Unknown method \\"getForegroundAppInfo\\" for category \\"/\\""}'), 'unknown', 'unknown method is unknown, not nothing in front');
+eq(c.parseForeground(''), 'unknown', 'empty output is unknown');
 const d = c.deleteCommand('echo deleteDevice');
 eq(d.indexOf('deleteDevice') !== -1 && d.indexOf('before last') !== -1 && d.indexOf('after last') !== -1, true, 'delete command reads before, deletes, reads after');
 eq(c.outLines(' a \n\n b\n'), ['a', 'b'], 'outLines trims');

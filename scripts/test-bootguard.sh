@@ -137,5 +137,36 @@ reset; st 1 0 2 0
 g check >/dev/null
 check "trace: the revert is in it" "$(grep -c 'the Hearth input is gone' "$T/dir/boot-trace.log")" "1"
 
+# webOS 3.4: the public bus answers Unknown method. That is unknown, not "nothing in front".
+cat > "$T/send" <<'FAKE'
+#!/bin/sh
+D="$(dirname "$0")"; echo "$3" >> "$D/calls"
+case "$3" in
+  */getAllInputStatus) echo '{"returnValue":true,"devices":[{"appId":"tld.my.customlauncher"}]}' ;;
+  */getForegroundAppInfo) cat "$D/fgreply" 2>/dev/null ;;
+  */launch) echo "$4" > "$D/launched" ;;
+esac
+FAKE
+
+reset; st 1 0 0 0
+echo '{"returnValue":false,"errorText":"Unknown method \"getForegroundAppInfo\" for category \"/\""}' > "$T/fgreply"
+check "unknown method: retry still decided" "$(g check)" "retry"
+check "unknown method: Hearth is not relaunched" "$(there "$T/launched")" "no"
+check "unknown method: the log says the read failed" "$(grep -c 'could not read the app in front' "$T/log")" "1"
+check "unknown method: the trace says unknown, not none" "$(grep -c 'front=unknown' "$T/dir/boot-trace.log")" "3"
+check "unknown method: the trace does not say none" "$(grep -c 'front=none' "$T/dir/boot-trace.log")" "0"
+
+reset; st 1 0 0 0
+echo '{"returnValue":true,"appId":"tld.my.customlauncher"}' > "$T/fgreply"
+check "a valid reply: Hearth already in front" "$(g check)" "retry"
+check "a valid reply: not started twice" "$(there "$T/launched")" "no"
+check "a valid reply: the trace names Hearth" "$(grep -c 'front=tld.my.customlauncher' "$T/dir/boot-trace.log")" "2"
+
+reset; st 1 0 0 0
+: > "$T/fgreply"
+check "empty output: retry still decided" "$(g check)" "retry"
+check "empty output: Hearth is not relaunched" "$(there "$T/launched")" "no"
+check "empty output: the trace says unknown" "$(grep -c 'front=unknown' "$T/dir/boot-trace.log")" "3"
+
 rm -rf "$T"
 exit $fail

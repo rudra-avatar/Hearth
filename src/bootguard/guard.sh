@@ -26,7 +26,11 @@ PO_DIR="${PO_DIR:-/media/developer/launcher-poweron}"
 PO_LINK="${PO_LINK:-/var/lib/webosbrew/init.d/45-launcher-poweron}"
 OVERRIDE="${OVERRIDE:-/var/luna/preferences/bootd.json}"
 EIM="luna://com.webos.service.eim"
-if [ -z "$SEND" ]; then SEND=luna-send-pub; command -v luna-send-pub >/dev/null 2>&1 || SEND=luna-send; fi
+FRONT_URI="luna://com.webos.applicationManager/getForegroundAppInfo"
+# Tests set SEND to a fake. On the TV, EIM stays on the public bus when that tool exists.
+SEND_PRESET=0
+if [ -n "$SEND" ]; then SEND_PRESET=1
+else SEND=luna-send-pub; command -v luna-send-pub >/dev/null 2>&1 || SEND=luna-send; fi
 
 TRACE="${TRACE:-$DIR/boot-trace.log}"
 BOOTD_LOG="${BOOTD_LOG:-/var/log/bootd.log}"
@@ -50,14 +54,60 @@ listed () {
 
 wait_eim () { n=0; while [ "$n" -lt 60 ]; do [ "$(listed)" != unknown ] && return 0; n=$((n + 1)); $NAP 2; done; return 1; }
 
+# A foreground reply is usable only when the method succeeded. returnValue false, "Unknown method",
+# and empty output are unknown: they are not "nothing in front".
+fg_ok () {
+    case "$1" in
+        *'"returnValue":false'*|*'"returnValue": false'*|*'Unknown method'*) return 1 ;;
+        *'"returnValue":true'*|*'"returnValue": true'*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+fg_id () { printf '%s' "$1" | tr -d '\n' | sed -n 's/.*"appId" *: *"\([^"]*\)".*/\1/p'; }
+# One tool. Prints the reply. Succeeds only when fg_ok.
+fg_try () {
+    [ -n "$1" ] || return 1
+    case "$1" in
+        */*) ;;
+        *) command -v "$1" >/dev/null 2>&1 || return 1 ;;
+    esac
+    _r=$("$1" -n 1 "$FRONT_URI" '{}' 2>&1)
+    fg_ok "$_r" || return 1
+    printf '%s' "$_r"
+}
+# Private luna-send first (on webOS 3.4 the public bus has no getForegroundAppInfo), then luna-send-pub.
+# Tests that set SEND keep using that one fake.
+fg_read () {
+    if [ "$SEND_PRESET" = 1 ]; then
+        _r=$($SEND -n 1 "$FRONT_URI" '{}' 2>&1)
+        printf '%s' "$_r"
+        return 0
+    fi
+    fg_try luna-send && return 0
+    fg_try luna-send-pub && return 0
+    return 1
+}
+fg_front () { # app id, or "unknown"
+    _r=$(fg_read) || { echo unknown; return 0; }
+    if fg_ok "$_r"; then
+        _id=$(fg_id "$_r")
+        echo "${_id:-unknown}"
+    else
+        echo unknown
+    fi
+}
+
 retry () {
-    n=0
+    n=0; fg=""
     while [ "$n" -lt 45 ]; do
-        fg=$($SEND -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>&1)
-        case "$fg" in *'"returnValue":true'*|*'"returnValue": true'*) break ;; esac
+        fg=$(fg_read) && fg_ok "$fg" && break
         n=$((n + 1)); $NAP 2
     done
-    case "$fg" in *"$APP_ID"*) log "retry: Hearth is in front"; return 0 ;; esac
+    if ! fg_ok "$fg"; then
+        log "retry: could not read the app in front"
+        return 0
+    fi
+    case "$(fg_id "$fg")" in "$APP_ID") log "retry: Hearth is in front"; return 0 ;; esac
     $SEND -n 1 luna://com.webos.applicationManager/launch "{\"id\":\"$APP_ID\"}" >/dev/null 2>&1
     log "retry: started Hearth"
 }
@@ -96,8 +146,8 @@ trace () { # tries
     tr_line "---- boot, try $1 ----"
     n=0; front=0
     while [ "$n" -lt "$TRACE_ROUNDS" ]; do
-        fg=$($SEND -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>&1 | tr -d '\n' | sed -n 's/.*"appId" *: *"\([^"]*\)".*/\1/p')
-        tr_line "round $n: front=${fg:-none} input=$(listed)"
+        fg=$(fg_front)
+        tr_line "round $n: front=${fg:-unknown} input=$(listed)"
         if [ "$fg" = "$APP_ID" ]; then front=$((front + 1)); else front=0; fi
         [ "$front" -ge 2 ] && { tr_line "Hearth is in front: trace ends"; return 0; }
         [ "$n" = 6 ] && bootd_excerpt

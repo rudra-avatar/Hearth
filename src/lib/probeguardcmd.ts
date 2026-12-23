@@ -37,12 +37,21 @@ export const ALERT_COMMAND = [
 
 export const LAUNCH_IDS = ['com.webos.app.hdmi1', 'com.webos.app.livetv'];
 
-/** Starts another input's app, waits 3 s, prints the app in front. The user returns with the Home button. */
+/** A getForegroundAppInfo reply: the app id, or "unknown" when the method failed or the output is empty. */
+export function parseForeground (reply: string): string {
+	if (!reply || /"returnValue"\s*:\s*false/.test(reply) || /Unknown method/.test(reply)) return 'unknown';
+	if (!/"returnValue"\s*:\s*true/.test(reply)) return 'unknown';
+	const m = /"appId"\s*:\s*"([^"]*)"/.exec(reply);
+	return m && m[1] ? m[1] : 'unknown';
+}
+
+/** Starts another input's app, waits 3 s, prints the app in front. The user returns with the Home button.
+ *  Foreground: private luna-send first (webOS 3.4 public bus has no getForegroundAppInfo), then luna-send-pub. */
 export const launchCommand = (id: string): string => [
 	SEND,
 	`echo "launch ${id}: $($SEND -n 1 luna://com.webos.applicationManager/launch '{"id":"${id}"}' 2>&1 | ${CUT})"`,
 	'sleep 3',
-	`echo "in front: $($SEND -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>&1 | ${CUT})"`
+	`fg=""; for t in luna-send luna-send-pub; do command -v "$t" >/dev/null 2>&1 || continue; r=$("$t" -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>&1); case "$r" in *'"returnValue":false'*|*'"returnValue": false'*|*'Unknown method'*) continue ;; esac; case "$r" in *'"returnValue":true'*|*'"returnValue": true'*) fg="$r"; break ;; esac; done; echo "in front: $(echo "$fg" | ${CUT})"`,
 ].join('; ');
 
 /** Last-input facts before and after deleting the Hearth input (the delete call is the app's own, tvinput.ts). */

@@ -1427,6 +1427,7 @@
     "picker.locations": "Ubicaciones",
     "poweronpicker.whenYouSwitchItOn": "Al encenderlo tú, también desde el móvil o Home Assistant. HDMI-CEC sigue yendo adonde pide",
     "poweronpicker.onlyWhenYouSwitchIt": "Solo cuando lo enciendes tú mismo: la transmisión y HDMI-CEC siguen yendo adonde piden",
+    "poweronpicker.everyReason": "En este televisor la aplicación elegida se abre siempre que se enciende el televisor, también por HDMI-CEC y al despertar por la red",
     "preload.readTheTvSPreload": "leer la lista de precarga del TV",
     "preload.aboutMemorymbMbWhenLoaded": "unos {memoryMb} MB al cargarse",
     "preload.memoryUseNotKnown": "uso de memoria desconocido",

@@ -1427,6 +1427,7 @@
     "picker.locations": "ตำแหน่งที่จัดเก็บ",
     "poweronpicker.whenYouSwitchItOn": "เมื่อคุณเปิดทีวี รวมถึงเปิดจากโทรศัพท์หรือ Home Assistant ส่วนสัญญาณ HDMI-CEC จะยังคงไปยังอุปกรณ์ที่ร้องขอ",
     "poweronpicker.onlyWhenYouSwitchIt": "เฉพาะเมื่อคุณเปิดทีวีด้วยตัวเอง: การแคสต์และสัญญาณ HDMI-CEC จะยังคงไปยังอุปกรณ์ที่ร้องขอ",
+    "poweronpicker.everyReason": "บนทีวีเครื่องนี้ แอปที่เลือกจะเปิดทุกครั้งที่เปิดทีวี รวมถึง HDMI-CEC และการปลุกผ่านเครือข่าย",
     "preload.readTheTvSPreload": "อ่านรายการโหลดล่วงหน้าของทีวี",
     "preload.aboutMemorymbMbWhenLoaded": "ประมาณ {memoryMb} MB เมื่อโหลดแล้ว",
     "preload.memoryUseNotKnown": "ไม่ทราบการใช้หน่วยความจำ",

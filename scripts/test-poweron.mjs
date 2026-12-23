@@ -50,12 +50,40 @@ eq(rejected, 4, 'only a plain app id is ever written (no shell injection)');
 let unknown = 0;
 for (const other of ['{}', '{"common":{}}', '[1]', 'garbage']) { try { h.buildOverride(other, 'youtube.leanback.v4'); } catch { unknown++; } }
 eq(unknown, 4, 'a start-up file of another kind is never rewritten');
+eq(h.bootdSchema(stock), 'reason', 'a file with the reason table is the webOS 4+ schema, even when it also has firstAppInNormal');
+eq(h.bootdSchema(full), 'reason', 'a table-only file is the reason schema');
+
+// webOS 3.4 shape from a rooted 49UH664V-ZC: no firstAppByPowerOnReason; firstAppInNormal is {LAST_INPUT_APP}
+const stock3 = JSON.stringify({
+	common: {
+		firstApp: {firstAppInFirstUse: 'com.palm.app.firstuse', firstAppInNormal: '{LAST_INPUT_APP}', firstAppInEmulator: 'com.webos.app.emulwelcome'},
+		firstAppParams: [],
+		logger: {logType: ['file', 'pmlog'], logLevel: 'debug'}
+	},
+	hwTimer: {},
+	inputApps: {DTV: 'com.webos.app.livetv', HDMI_1: 'com.webos.app.hdmi1'}
+}, null, 4);
+eq(h.bootdSchema(stock3), 'firstApp', 'webOS 3.4: no reason table, firstAppInNormal present');
+eq(h.bootdSchema('{"common":{"firstApp":{}}}'), '', 'firstApp without firstAppInNormal is not a known schema');
+const built3 = JSON.parse(h.buildOverride(stock3, 'tld.my.customlauncher'));
+eq(built3.common.firstApp.firstAppInNormal, 'tld.my.customlauncher', 'webOS 3.4: only firstAppInNormal is set to the chosen app');
+eq(built3.common.firstApp.firstAppInFirstUse, 'com.palm.app.firstuse', 'first-use setup is left as LG has it');
+eq(built3.common.firstApp.firstAppInEmulator, 'com.webos.app.emulwelcome', 'the emulator first app is left as LG has it');
+eq(built3.common.firstAppByPowerOnReason === undefined, true, 'the reason table is not invented on this schema');
+eq(JSON.stringify({...built3, common: {...built3.common, firstApp: JSON.parse(stock3).common.firstApp}}), JSON.stringify(JSON.parse(stock3)), 'everything else is LG\'s file unchanged');
+eq(h.overrideApp(h.buildOverride(stock3, 'tld.my.customlauncher')), 'tld.my.customlauncher', 'the firstApp schema app can be read back');
+eq(h.overrideApp(stock3), '', 'LG\'s own firstAppInNormal ({LAST_INPUT_APP}) names no app');
+eq(h.overrideNetwork(h.buildOverride(stock3, 'tld.my.customlauncher', true)), false, 'the network flag is ignored on the firstApp schema');
+eq(h.buildOverride(stock3, 'tld.my.customlauncher', true), h.buildOverride(stock3, 'tld.my.customlauncher', false), 'asking for network wake-ups does not change the firstApp copy');
+let unknown3 = 0;
+try { h.buildOverride(stock3, "x'; reboot; '"); } catch { unknown3++; }
+eq(unknown3, 1, 'the firstApp schema still refuses a non-app id');
 
 // ---- the status ----
 const status = (fields, file = '') => h.parseStatus(Object.entries(fields).map(([k, v]) => `${k}=${v}`).join('\n') + '\n--- start-up file ---\n' + file);
 const mine = h.buildOverride(stock, 'youtube.leanback.v4');
-eq(JSON.stringify(status({support: 'yes', override: 'no', ours: 'no', loaded: ''})), JSON.stringify({supported: true, chosen: '', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false}), 'nothing in place: the TV default, nothing loaded');
-eq(JSON.stringify(status({support: 'yes', override: 'yes', ours: 'yes', loaded: ''}, mine)), JSON.stringify({supported: true, chosen: 'youtube.leanback.v4', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false}), 'just chosen: chosen, not loaded yet');
+eq(JSON.stringify(status({support: 'yes', override: 'no', ours: 'no', loaded: ''})), JSON.stringify({supported: true, chosen: '', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: false}), 'nothing in place: the TV default, nothing loaded');
+eq(JSON.stringify(status({support: 'yes', override: 'yes', ours: 'yes', loaded: ''}, mine)), JSON.stringify({supported: true, chosen: 'youtube.leanback.v4', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: false}), 'just chosen: chosen, not loaded yet');
 eq(h.needsRestart(status({support: 'yes', override: 'yes', ours: 'yes', loaded: ''}, mine)), true, 'so a restart is needed');
 eq(h.needsRestart(status({support: 'yes', override: 'yes', ours: 'yes', loaded: 'youtube.leanback.v4'}, mine)), false, 'after the restart it is not');
 eq(h.needsRestart(status({support: 'yes', override: 'no', ours: 'no', loaded: 'youtube.leanback.v4'})), true, 'switched off while loaded: a restart is needed to go back');
@@ -69,6 +97,11 @@ eq(status({support: 'yes', override: 'yes', ours: 'no', loaded: ''}, mine).forei
 eq(status({support: 'yes', override: 'yes', ours: 'no', loaded: ''}, mine).chosen, '', 'and its app is not taken for Hearth\'s');
 eq(h.needsRestart(status({support: 'yes', override: 'yes', ours: 'no', loaded: ''}, mine)), false, 'nor does it ask for a restart');
 eq(status({support: 'no', override: 'no', ours: 'no', loaded: ''}).supported, false, 'a TV without it says so');
+eq(JSON.stringify(status({support: 'yes', schema: 'firstApp', override: 'no', ours: 'no', loaded: '', networkkeys: 'yes'})), JSON.stringify({supported: true, chosen: '', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: true}), 'firstApp schema: supported, network choice not offered even if wakeOnWiFi appears');
+const mine3 = h.buildOverride(stock3, 'tld.my.customlauncher');
+eq(JSON.stringify(status({support: 'yes', schema: 'firstApp', override: 'yes', ours: 'yes', loaded: ''}, mine3)), JSON.stringify({supported: true, chosen: 'tld.my.customlauncher', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: true}), 'firstApp schema: chosen app read from firstAppInNormal');
+eq(h.needsRestart(status({support: 'yes', schema: 'firstApp', override: 'yes', ours: 'yes', loaded: ''}, mine3)), true, 'firstApp schema: a restart is needed until the start-up check notes it');
+eq(h.needsRestart(status({support: 'yes', schema: 'firstApp', override: 'yes', ours: 'yes', loaded: 'tld.my.customlauncher'}, mine3)), false, 'firstApp schema: not after the restart');
 eq(status({support: 'yes', override: 'no', ours: 'no', loaded: "x'; reboot"}).loaded, '', 'a loaded value that is not an app id is not used');
 eq(h.parseStatus(''), null, 'no output: null');
 eq(h.parseStatus('Permission denied'), null, 'other output: null');
@@ -105,7 +138,7 @@ eq(readFileSync(root + '/dir/override.md5', 'utf8').trim().split('\n').length, 1
 eq(readFileSync(root + '/prefs/bootd.json', 'utf8'), mine, 'then moved into place');
 eq(readFileSync(root + '/dir/guard.sh', 'utf8'), guardSh, 'with the start-up check written as it is');
 eq(lstatSync(root + '/init.d/45-launcher-poweron').isSymbolicLink() && readlinkSync(root + '/init.d/45-launcher-poweron'), root + '/dir/guard.sh', 'and linked from the startup folder');
-eq(JSON.stringify(read()), JSON.stringify({supported: true, chosen: 'youtube.leanback.v4', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false}), 'the status reads it back: chosen, not loaded until a restart');
+eq(JSON.stringify(read()), JSON.stringify({supported: true, chosen: 'youtube.leanback.v4', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: false}), 'the status reads it back: chosen, not loaded until a restart');
 writeFileSync(root + '/loaded', 'youtube.leanback.v4\n');
 eq(h.needsRestart(read()), false, 'once the start-up check has noted it loaded, no restart is needed');
 for (const step of h.writeSteps(guardSh, netFile, 'youtube.leanback.v4')) sh(step.command);
@@ -156,5 +189,24 @@ eq(sh(h.REMOVE_COMMAND).trim(), 'kept', 'and switching off never removes it');
 eq(readFileSync(root + '/prefs/bootd.json', 'utf8'), '{"someone":"else"}', 'it is left exactly as it was');
 writeFileSync(root + '/bootd', 'ELF without the copy');
 eq(read().supported, false, 'a boot daemon that does not read the copy: not supported');
+
+// fake TV with the webOS 3.4 start-up file
+writeFileSync(root + '/etc/bootd.json', stock3);
+writeFileSync(root + '/bootd', `ELF ... ${root}/prefs/bootd.json ...`);
+if (existsSync(root + '/loaded')) rmSync(root + '/loaded');
+eq(read().supported, true, 'webOS 3.4 fake TV: bootd reads the copy and the file has firstAppInNormal');
+eq(read().everyReason, true, 'and the status says every power-on reason uses that app');
+eq(read().networkKeys, false, 'the network choice is not offered');
+eq(sh(h.READ_STOCK_COMMAND), stock3, 'LG\'s webOS 3.4 file is read as it is');
+for (const step of h.writeSteps(guardSh, mine3, 'tld.my.customlauncher')) sh(step.command);
+eq(sh(h.READ_NEW_COMMAND), mine3, 'the firstApp copy is written under a temporary name and reads back the same');
+eq(sh(h.finishCommand('tld.my.customlauncher')).trim(), 'finished', 'finishing the firstApp copy reports itself done');
+eq(readFileSync(root + '/prefs/bootd.json', 'utf8'), mine3, 'then moved into place');
+eq(JSON.parse(readFileSync(root + '/prefs/bootd.json', 'utf8')).common.firstApp.firstAppInFirstUse, 'com.palm.app.firstuse', 'first-use is still LG\'s');
+eq(JSON.stringify(read()), JSON.stringify({supported: true, chosen: 'tld.my.customlauncher', network: false, loaded: '', loadedNetwork: false, foreign: false, networkKeys: false, everyReason: true}), 'the firstApp status reads the chosen app back');
+eq(readFileSync(root + '/dir/network', 'utf8').trim(), 'no', 'the start-up check is told network wake-ups are not a separate choice');
+eq(sh(h.REMOVE_COMMAND).trim(), 'removed', 'choosing the TV default removes the firstApp copy');
+eq(existsSync(root + '/prefs/bootd.json') || existsSync(root + '/dir') || existsSync(root + '/init.d/45-launcher-poweron'), false, 'and leaves nothing behind');
+
 rmSync(root, {recursive: true, force: true});
 process.exit(fail ? 1 : 0);

@@ -70,5 +70,45 @@ reset
 check "run from the startup folder, it prints nothing" "$(guard)" ""
 check "and still notes what was loaded" "$(cat "$T/loaded")" "youtube.leanback.v4"
 
+# webOS 3.x: no remoteKey; firstAppInNormal is the chosen app. firstAppInFirstUse stays LG's.
+reset3 () {
+    rm -rf "$T/dir" "$T/launcher" "$T/prefs" "$T/etc" "$T/init.d" "$T/loaded" "$T/log"
+    mkdir -p "$T/dir" "$T/launcher" "$T/prefs" "$T/etc" "$T/init.d"
+    echo '{"common":{"firstApp":{"firstAppInFirstUse":"com.palm.app.firstuse","firstAppInNormal":"{LAST_INPUT_APP}","firstAppInEmulator":"com.webos.app.emulwelcome"}}}' > "$T/etc/bootd.json"
+    echo '{"common":{"firstApp":{"firstAppInFirstUse":"com.palm.app.firstuse","firstAppInNormal":"tld.my.customlauncher","firstAppInEmulator":"com.webos.app.emulwelcome"}}}' > "$T/prefs/bootd.json"
+    sum "$T/prefs/bootd.json" > "$T/dir/override.md5"; sum "$T/etc/bootd.json" > "$T/dir/stock.md5"
+    echo tld.my.customlauncher > "$T/dir/app"
+    : > "$T/init.d/45-launcher-poweron"; echo '{}' > "$T/launcher/appinfo.json"
+}
+
+reset3
+check "webOS 3.x all in place: nothing to do" "$(guard check)" "in place: tld.my.customlauncher"
+check "it notes firstAppInNormal as what the TV loaded" "$(cat "$T/loaded")" "tld.my.customlauncher"
+check "the copy stays" "$(there "$T/prefs/bootd.json")" "yes"
+check "and the check stays for the next start" "$(there "$T/init.d/45-launcher-poweron")" "yes"
+
+reset3; rm -rf "$T/launcher"
+check "webOS 3.x Hearth uninstalled: the copy is removed" "$(guard check)" "removed: no launcher"
+check "the copy is gone" "$(there "$T/prefs/bootd.json")" "no"
+check "the check removes its link" "$(there "$T/init.d/45-launcher-poweron")" "no"
+
+reset3; echo '{"common":{"firstApp":{"firstAppInFirstUse":"com.palm.app.firstuse","firstAppInNormal":"{LAST_INPUT_APP}","new":"x"}}}' > "$T/etc/bootd.json"
+check "webOS 3.x LG's file changed (software update): the old copy is removed" "$(guard check)" "removed: stock changed"
+check "the copy is gone" "$(there "$T/prefs/bootd.json")" "no"
+
+reset3; echo '{"someone":"else"}' > "$T/prefs/bootd.json"
+check "webOS 3.x copy changed by someone else: left alone" "$(guard check)" "not ours"
+check "it is still there, as they left it" "$(cat "$T/prefs/bootd.json")" '{"someone":"else"}'
+
+reset3; echo '{"common":{"firstApp":{"firstAppInFirstUse":"com.palm.app.firstuse","firstAppInNormal":"x'\'' reboot"}}}' > "$T/prefs/bootd.json"; sum "$T/prefs/bootd.json" > "$T/dir/override.md5"
+guard check >/dev/null
+check "webOS 3.x an app in firstAppInNormal that is not an app id is not used" "$(cat "$T/loaded")" "stock"
+
+# a reason-table copy still uses remoteKey, not firstAppInNormal ({LAST_INPUT_APP} on those files)
+reset
+echo '{"common":{"firstApp":{"firstAppInNormal":"{LAST_INPUT_APP}"},"firstAppByPowerOnReason":{"remoteKey":"youtube.leanback.v4"}}}' > "$T/prefs/bootd.json"
+sum "$T/prefs/bootd.json" > "$T/dir/override.md5"
+check "reason-table copy still reads remoteKey, not firstAppInNormal" "$(guard check)" "in place: youtube.leanback.v4"
+
 rm -rf "$T"
 exit $fail

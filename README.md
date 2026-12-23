@@ -538,7 +538,7 @@ A small background helper watches which app the TV reports as being in front. Wh
 <summary>Start the TV on Hearth</summary>
 
 
-*System, TV start, When the TV turns on, open...* makes the TV open Hearth when you switch it on (remote, the TV's own button, a cold start; optionally also a network wake-up).
+*System, TV start, When the TV turns on, open...* makes the TV open Hearth when you switch it on (remote, the TV's own button, a cold start; optionally also a network wake-up). On some webOS 3 TVs the start-up file has one app for every power-on, so Hearth then also opens after HDMI-CEC and a network wake-up.
 
 - It needs one full restart of the TV to start working.
 - It is undone by choosing *TV default* (or `rm /var/luna/preferences/bootd.json` over SSH).

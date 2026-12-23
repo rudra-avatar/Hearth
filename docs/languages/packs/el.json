@@ -1427,6 +1427,7 @@
     "picker.locations": "Τοποθεσίες",
     "poweronpicker.whenYouSwitchItOn": "Όταν την ανοίγετε, και από κινητό ή Home Assistant. Το HDMI-CEC πηγαίνει ακόμα εκεί που ζητά",
     "poweronpicker.onlyWhenYouSwitchIt": "Μόνο όταν την ανοίγετε εσείς: η μετάδοση και το HDMI-CEC πηγαίνουν ακόμα εκεί που ζητούν",
+    "poweronpicker.everyReason": "Σε αυτή την τηλεόραση η επιλεγμένη εφαρμογή ανοίγει κάθε φορά που ανάβει η τηλεόραση, συμπεριλαμβανομένων HDMI-CEC και αφύπνισης μέσω δικτύου",
     "preload.readTheTvSPreload": "ανάγνωση της λίστας προφόρτωσης της τηλεόρασης",
     "preload.aboutMemorymbMbWhenLoaded": "περίπου {memoryMb} MB όταν φορτωθεί",
     "preload.memoryUseNotKnown": "άγνωστη χρήση μνήμης",

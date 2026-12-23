@@ -1427,6 +1427,7 @@
     "picker.locations": "Posizioni",
     "poweronpicker.whenYouSwitchItOn": "Quando la accendi, anche da telefono o da Home Assistant. HDMI-CEC apre comunque ciò che richiede",
     "poweronpicker.onlyWhenYouSwitchIt": "Solo quando la accendi tu: trasmissione e HDMI-CEC aprono comunque ciò che richiedono",
+    "poweronpicker.everyReason": "Su questa TV l'app scelta si apre ogni volta che la TV viene accesa, anche tramite HDMI-CEC e risveglio dalla rete",
     "preload.readTheTvSPreload": "leggere l'elenco di precaricamento della TV",
     "preload.aboutMemorymbMbWhenLoaded": "circa {memoryMb} MB quando caricata",
     "preload.memoryUseNotKnown": "uso della memoria non noto",

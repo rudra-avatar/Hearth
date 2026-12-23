@@ -18,7 +18,7 @@ Switch these on, in this order. All of them are in **Settings, System**.
 
 1. **Replace LG Home with SAM** (experimental, in *TV start*). Hearth takes LG Home's place inside the TV itself, so LG Home never shows at all. It was tested on webOS 7. If it does not work on your TV, use **Replace LG Home (helper)** instead (see below).
 2. **Map home button** (in *Remote control*). The Home button opens Hearth at once, with no flash.
-3. **When the TV turns on, open...** (in *TV start*). Choose Hearth, so the TV starts in Hearth.
+3. **When the TV turns on, open...** (in *TV start*). Choose Hearth, so the TV starts in Hearth. On some webOS 3 TVs that also applies when the TV is woken by HDMI-CEC or the network.
 4. **Keep Hearth ready** (experimental, in *Memory*). Hearth stays in the TV's memory, so it appears immediately.
 5. **LG preloaded apps** (optional, in *Memory*). LG keeps many apps half-awake in the background, which can slow down older TVs. Switching some of them off gives a smoother TV.
 

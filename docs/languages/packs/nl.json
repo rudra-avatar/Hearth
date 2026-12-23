@@ -1427,6 +1427,7 @@
     "picker.locations": "Locaties",
     "poweronpicker.whenYouSwitchItOn": "Als je hem aanzet, ook vanaf een telefoon of Home Assistant. HDMI-CEC gaat nog steeds naar waar het om vraagt",
     "poweronpicker.onlyWhenYouSwitchIt": "Alleen als je hem zelf aanzet: casten en HDMI-CEC gaan nog steeds naar waar ze om vragen",
+    "poweronpicker.everyReason": "Op deze tv opent de gekozen app telkens als de tv wordt aangezet, ook via HDMI-CEC en bij ontwaken via het netwerk",
     "preload.readTheTvSPreload": "de preload-lijst van de tv lezen",
     "preload.aboutMemorymbMbWhenLoaded": "ongeveer {memoryMb} MB als geladen",
     "preload.memoryUseNotKnown": "geheugengebruik onbekend",

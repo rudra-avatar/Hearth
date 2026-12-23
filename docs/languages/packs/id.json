@@ -1427,6 +1427,7 @@
     "picker.locations": "Lokasi",
     "poweronpicker.whenYouSwitchItOn": "Saat Anda menyalakannya, juga dari ponsel atau Home Assistant. HDMI-CEC tetap menuju ke tujuan yang diminta",
     "poweronpicker.onlyWhenYouSwitchIt": "Hanya saat Anda menyalakannya sendiri: casting dan HDMI-CEC tetap menuju ke tujuan yang diminta",
+    "poweronpicker.everyReason": "Di TV ini aplikasi yang dipilih terbuka setiap kali TV dinyalakan, termasuk HDMI-CEC dan bangun lewat jaringan",
     "preload.readTheTvSPreload": "membaca daftar muat-awal TV",
     "preload.aboutMemorymbMbWhenLoaded": "sekitar {memoryMb} MB saat dimuat",
     "preload.memoryUseNotKnown": "pemakaian memori tidak diketahui",

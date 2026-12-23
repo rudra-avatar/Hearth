@@ -1432,6 +1432,7 @@ export const en = {
 	'picker.locations': 'Locations',
 	'poweronpicker.whenYouSwitchItOn': 'When you switch it on, also from a phone or Home Assistant. HDMI-CEC still goes where it asks',
 	'poweronpicker.onlyWhenYouSwitchIt': 'Only when you switch it on yourself: casting and HDMI-CEC still go where they ask',
+	'poweronpicker.everyReason': 'On this TV the chosen app opens whenever the TV is switched on, including HDMI-CEC and a network wake-up',
 	'preload.readTheTvSPreload': 'read the TV\'s preload list',
 	'preload.aboutMemorymbMbWhenLoaded': 'about {memoryMb} MB when loaded',
 	'preload.memoryUseNotKnown': 'memory use not known',

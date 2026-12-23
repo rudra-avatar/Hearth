@@ -1427,6 +1427,7 @@
     "picker.locations": "Orte",
     "poweronpicker.whenYouSwitchItOn": "Wenn du ihn einschaltest, auch vom Handy oder von Home Assistant. HDMI-CEC geht weiterhin dorthin, wohin es verlangt",
     "poweronpicker.onlyWhenYouSwitchIt": "Nur wenn du ihn selbst einschaltest: Streaming und HDMI-CEC gehen weiterhin dorthin, wohin sie verlangen",
+    "poweronpicker.everyReason": "Auf diesem Fernseher öffnet sich die gewählte App bei jedem Einschalten, auch über HDMI-CEC und beim Aufwachen über das Netzwerk",
     "preload.readTheTvSPreload": "die Vorlade-Liste des TVs lesen",
     "preload.aboutMemorymbMbWhenLoaded": "etwa {memoryMb} MB, wenn geladen",
     "preload.memoryUseNotKnown": "Speicherverbrauch unbekannt",

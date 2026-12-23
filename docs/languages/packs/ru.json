@@ -1427,6 +1427,7 @@
     "picker.locations": "Расположения",
     "poweronpicker.whenYouSwitchItOn": "Когда вы включаете его, в том числе с телефона или из Home Assistant. HDMI-CEC всё равно идёт туда, куда просит",
     "poweronpicker.onlyWhenYouSwitchIt": "Только когда вы включаете его сами: трансляция и HDMI-CEC всё равно идут туда, куда просят",
+    "poweronpicker.everyReason": "На этом телевизоре выбранное приложение открывается при каждом включении, в том числе по HDMI-CEC и при пробуждении по сети",
     "preload.readTheTvSPreload": "прочитать список предзагрузки ТВ",
     "preload.aboutMemorymbMbWhenLoaded": "около {memoryMb} МБ в загруженном виде",
     "preload.memoryUseNotKnown": "использование памяти неизвестно",

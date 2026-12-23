@@ -1427,6 +1427,7 @@
     "picker.locations": "Lokalizacje",
     "poweronpicker.whenYouSwitchItOn": "Przy włączaniu pilotem, telefonem lub przez Home Assistant. HDMI-CEC nadal otwiera żądane źródło",
     "poweronpicker.onlyWhenYouSwitchIt": "Tylko przy samodzielnym włączaniu TV: przesyłanie treści i HDMI-CEC nadal otwierają żądane źródło",
+    "poweronpicker.everyReason": "Na tym telewizorze wybrana aplikacja otwiera się przy każdym włączeniu TV, także przez HDMI-CEC i wybudzenie przez sieć",
     "preload.readTheTvSPreload": "odczytać listę wstępnie wczytywanych aplikacji TV",
     "preload.aboutMemorymbMbWhenLoaded": "około {memoryMb} MB po wczytaniu",
     "preload.memoryUseNotKnown": "zużycie pamięci nieznane",

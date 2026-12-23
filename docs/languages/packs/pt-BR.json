@@ -1427,6 +1427,7 @@
     "picker.locations": "Locais",
     "poweronpicker.whenYouSwitchItOn": "Quando você liga, também por telefone ou Home Assistant. HDMI-CEC ainda vai para onde pede",
     "poweronpicker.onlyWhenYouSwitchIt": "Apenas quando você liga você mesmo: casting e HDMI-CEC ainda vão para onde pedem",
+    "poweronpicker.everyReason": "Nesta TV o aplicativo escolhido abre sempre que a TV é ligada, inclusive por HDMI-CEC e ao acordar pela rede",
     "preload.readTheTvSPreload": "ler a lista de pré-carregamento da TV",
     "preload.aboutMemorymbMbWhenLoaded": "cerca de {memoryMb} MB quando carregado",
     "preload.memoryUseNotKnown": "uso de memória desconhecido",

@@ -18,6 +18,8 @@ interface Props {
 	network: boolean;
 	/** LG's table on this TV has the network keys (else the choice is not shown) */
 	networkKeys: boolean;
+	/** this TV opens one app for every power-on reason (webOS 3.x firstAppInNormal) */
+	everyReason?: boolean;
 	/** the TV still needs a restart before it does what was chosen */
 	restartNeeded: boolean;
 	/** what the TV does until then, in words */
@@ -43,7 +45,7 @@ const VISIBLE_ROWS = 8;
 
 /** Settings → Options → "When the TV turns on, open…": the TV's default, Hearth, then every app. OK chooses. While a
  *  restart is still needed, the first row offers it. */
-export function PowerOnPicker ({choices, chosen, network, networkKeys, restartNeeded, untilRestart, busy, onChoose, onNetwork, onRestart, onClose}: Props) {
+export function PowerOnPicker ({choices, chosen, network, networkKeys, everyReason, restartNeeded, untilRestart, busy, onChoose, onNetwork, onRestart, onClose}: Props) {
 	// focus is kept by row, not by position: the restart row comes and goes at the top, and the focus must stay on the
 	// same app when it does. It starts on the current choice.
 	const [focusKey, setFocusKey] = useState('c:' + chosen);
@@ -55,7 +57,7 @@ export function PowerOnPicker ({choices, chosen, network, networkKeys, restartNe
 			? {key: 'restart', kind: 'restart', label: tt('poweronpicker.pressOkAgainTo'), detail: tt('poweronpicker.theScreenGoesDark')}
 			: {key: 'restart', kind: 'restart', label: tt('poweronpicker.restartTheTvNow'), detail: tt('poweronpicker.theTvReadsThis', {untilRestart})});
 	}
-	if (chosen && networkKeys) {
+	if (chosen && networkKeys && !everyReason) {
 		rows.push({key: 'network', kind: 'network', label: tt('poweronpicker.network', {state: network ? tt('common.on') : tt('common.off')}),
 			detail: tt('poweronpicker.howPhoneAppsAnd')});
 	}
@@ -92,7 +94,7 @@ export function PowerOnPicker ({choices, chosen, network, networkKeys, restartNe
 			default: break;
 		}
 		return true;
-	}, [rows.length, index, focusKey, confirm, busy, chosen, network, networkKeys, choices, restartNeeded]);   // eslint-disable-line react-hooks/exhaustive-deps
+	}, [rows.length, index, focusKey, confirm, busy, chosen, network, networkKeys, everyReason, choices, restartNeeded]);   // eslint-disable-line react-hooks/exhaustive-deps
 
 	useKeys(handleKey, true);
 
@@ -104,7 +106,9 @@ export function PowerOnPicker ({choices, chosen, network, networkKeys, restartNe
 			<div class="settings">
 				<h1 class="settings__title">{tt('poweronpicker.whenTheTvTurns')}</h1>
 				<p class="settings__hint">{tt('poweronpicker.okChoosesJumpA')}</p>
-				<div class="picker__path">{chosen && network && networkKeys
+				<div class="picker__path">{everyReason
+					? tt('poweronpicker.everyReason')
+					: chosen && network && networkKeys
 					? tt('poweronpicker.whenYouSwitchItOn')
 					: tt('poweronpicker.onlyWhenYouSwitchIt')}</div>
 				<div class="picker">

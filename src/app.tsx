@@ -1157,8 +1157,8 @@ export function App () {
 
 	const powerOnNetwork = systemInfo.powerOn ? systemInfo.powerOn.network : config.powerOnNetwork;
 	const onPowerOnChoose = useCallback((id: string) => {
-		applyPowerOn(id, !!id && powerOnNetwork, tt('app.doneTheTvOpensV1', {v1: powerOnName(id, powerOnTitle(id))}));
-	}, [applyPowerOn, powerOnNetwork, powerOnTitle]);
+		applyPowerOn(id, !!id && powerOnNetwork && !(systemInfo.powerOn && systemInfo.powerOn.everyReason), tt('app.doneTheTvOpensV1', {v1: powerOnName(id, powerOnTitle(id))}));
+	}, [applyPowerOn, powerOnNetwork, powerOnTitle, systemInfo.powerOn]);
 	const onPowerOnNetwork = useCallback(() => {
 		const app = systemInfo.powerOn ? systemInfo.powerOn.chosen : config.powerOnApp;
 		if (app) applyPowerOn(app, !powerOnNetwork, powerOnNetwork ? tt('app.doneNetworkWakeUpsGo') : tt('app.doneNetworkWakeUpsOpen'));
@@ -2173,7 +2173,8 @@ export function App () {
 					choices={powerOnChoices}
 					chosen={systemInfo.powerOn ? systemInfo.powerOn.chosen : config.powerOnApp}
 					network={powerOnNetwork}
-					networkKeys
+					networkKeys={!(systemInfo.powerOn && systemInfo.powerOn.everyReason)}
+					everyReason={!!(systemInfo.powerOn && systemInfo.powerOn.everyReason)}
 					restartNeeded={needsRestart(systemInfo.powerOn)}
 					untilRestart={systemInfo.powerOn ? powerOnName(systemInfo.powerOn.loaded, powerOnNames.loaded) : powerOnName('')}
 					busy={powerOnBusy}

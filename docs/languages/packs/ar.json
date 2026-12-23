@@ -1427,6 +1427,7 @@
     "picker.locations": "المواقع",
     "poweronpicker.whenYouSwitchItOn": "عند تشغيله، وكذلك من الهاتف أو Home Assistant. يبقى HDMI-CEC يذهب حيث يطلب",
     "poweronpicker.onlyWhenYouSwitchIt": "فقط عندما تشغّله بنفسك: البث وHDMI-CEC يبقيان يذهبان حيث يطلبان",
+    "poweronpicker.everyReason": "على هذا التلفاز يفتح التطبيق المختار كلما شُغّل التلفاز، بما في ذلك HDMI-CEC والاستيقاظ عبر الشبكة",
     "preload.readTheTvSPreload": "قراءة قائمة التحميل المسبق في التلفزيون",
     "preload.aboutMemorymbMbWhenLoaded": "نحو {memoryMb} MB عند التحميل",
     "preload.memoryUseNotKnown": "استخدام الذاكرة غير معروف",

@@ -290,7 +290,7 @@ eq(p.resetLook({...c0, clock: {...c0.clock, color: 'black', opacity: 30}}).clock
 // "When the TV turns on, open..." (P55b, PR #25 by Obednal97; row in System -> TV start)
 {
 	const po = (info, c = c0) => p.optionsFor('system', c, {homeHook: null, ...info}).find((o) => o.id === 'powerOnApp').valueText;
-	const st = (chosen, loaded, extra = {}) => ({supported: true, chosen, network: false, loaded, loadedNetwork: false, foreign: false, networkKeys: false, ...extra});
+	const st = (chosen, loaded, extra = {}) => ({supported: true, chosen, network: false, loaded, loadedNetwork: false, foreign: false, networkKeys: false, everyReason: false, ...extra});
 	eq(po({}), 'TV default', 'power-on row: TV default until the TV has been asked');
 	eq(po({powerOn: st('youtube.leanback.v4', 'youtube.leanback.v4'), powerOnNames: {chosen: 'YouTube'}}), 'YouTube', 'an app chosen and loaded: its name');
 	eq(po({powerOn: st('youtube.leanback.v4', ''), powerOnNames: {chosen: 'YouTube'}}), 'YouTube (after a restart)', 'chosen but not loaded yet: after a restart');

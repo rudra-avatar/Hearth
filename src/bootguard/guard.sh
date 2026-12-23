@@ -4,9 +4,13 @@
 # open..." is on. State is plain key=value lines in $STATE (input, powerOn, tries, reverted), the same text as
 # src/lib/bootguardcmd.ts. At each start:
 #   1. nothing in $STATE or both rows off: stop at once;
-#   2. tries = tries + 1 (Hearth sets it back to 0 when it reaches its screen: action "reached");
-#   3. tries <= RETRY_BOOTS: wait for the TV's app manager, start Hearth if it is not in front;
-#   4. more: revert. Delete the Hearth input (proved by reading the input list, deleteDevice gives no answer), then remove
+#   2. poll the app in front until Hearth is there, or until WAIT_UNTIL seconds of uptime (default 120). On webOS 3.4
+#      WAM starts around 45 s and Hearth is fullscreen around 59 s, so an earlier check is too soon;
+#   3. Hearth in front: do not count the boot, and do not log a failed boot;
+#   4. deadline passed and the foreground is unknown: do not count, do not relaunch;
+#   5. deadline passed and another app is in front: tries = tries + 1 (Hearth sets it back to 0 when it reaches its
+#      screen: action "reached"). tries <= RETRY_BOOTS: start Hearth if it is not in front; more: revert.
+#      Delete the Hearth input (proved by reading the input list, deleteDevice gives no answer), then remove
 #      the power-on app copy (only Hearth's own). A step counts as done only when the read proves it; `reverted=1` says so.
 # While a row is on, a boot trace goes to $TRACE (on /media/developer, so it survives a hang and a restart): per start a
 # header, then one line each ROUND_SECS (uptime, app in front, Hearth input listed?), the guard's own log lines, and the
@@ -21,6 +25,7 @@ LINK="${LINK:-/var/lib/webosbrew/init.d/44-launcher-bootguard}"
 LOG="${LOG:-/tmp/launcher-bootguard.log}"
 APP_ID="${APP_ID:-tld.my.customlauncher}"
 RETRY_BOOTS="${RETRY_BOOTS:-2}"
+WAIT_UNTIL="${WAIT_UNTIL:-120}"
 NAP="${NAP:-sleep}"
 PO_DIR="${PO_DIR:-/media/developer/launcher-poweron}"
 PO_LINK="${PO_LINK:-/var/lib/webosbrew/init.d/45-launcher-poweron}"
@@ -96,6 +101,33 @@ fg_front () { # app id, or "unknown"
         echo unknown
     fi
 }
+# Integer seconds of uptime. Tests may set UPTIME. BusyBox /proc/uptime is "seconds.fraction".
+up_secs () {
+    if [ -n "$UPTIME" ]; then echo "${UPTIME%%.*}"; return 0; fi
+    _u=$(cut -d ' ' -f 1 /proc/uptime 2>/dev/null)
+    _u=${_u%%.*}
+    case "$_u" in ''|*[!0-9]*) echo 0 ;; *) echo "$_u" ;; esac
+}
+# 0: Hearth is in front. 1: deadline passed and another app is in front. 2: deadline passed, foreground unknown.
+wait_hearth () {
+    log "waiting until ${WAIT_UNTIL}s uptime for Hearth"
+    while :; do
+        front=$(fg_front)
+        if [ "$front" = "$APP_ID" ]; then
+            log "Hearth is in front at $(up_secs)s: boot not counted"
+            return 0
+        fi
+        up=$(up_secs)
+        if [ "$up" -ge "$WAIT_UNTIL" ]; then
+            if [ "$front" = unknown ]; then
+                log "foreground unknown at ${up}s: boot not counted"
+                return 2
+            fi
+            return 1
+        fi
+        $NAP 2
+    done
+}
 
 retry () {
     n=0; fg=""
@@ -141,7 +173,7 @@ bootd_excerpt () {
     grep -i -E 'lastinput|firstapp|mvpd|coverui|customlauncher|webappmanager|powerstatus|snapshot' "$BOOTD_LOG" 2>/dev/null | tail -n 30 | cut -c1-200 | while IFS= read -r l; do tr_line "bootd: $l"; done
 }
 
-trace () { # tries
+trace () { # tries, or "wait" while Hearth is still being given its chance
     [ -f "$TRACE" ] && [ "$(wc -c < "$TRACE" 2>/dev/null)" -gt 60000 ] && mv -f "$TRACE" "$TRACE.old"
     tr_line "---- boot, try $1 ----"
     n=0; front=0
@@ -169,14 +201,25 @@ main () { # mode: start | check
     in=$(val input); po=$(val powerOn); tries=$(val tries); rv=$(val reverted)
     in=${in:-0}; po=${po:-0}; tries=${tries:-0}; rv=${rv:-0}
     if [ "$in" = 0 ] && [ "$po" = 0 ]; then [ "$1" = check ] && echo none; return 0; fi
+    TRACING=1
+    if [ "$1" = check ]; then ( trace wait ) & else ( trace wait ) >/dev/null 2>&1 & fi
+    wait_hearth
+    w=$?
+    if [ "$w" = 0 ]; then
+        [ "$1" = check ] && { wait; echo ok; }
+        return 0
+    fi
+    if [ "$w" = 2 ]; then
+        [ "$1" = check ] && { wait; echo unknown; }
+        return 0
+    fi
     tries=$((tries + 1))
     put "$in" "$po" "$tries" "$rv"
-    TRACING=1
     if [ "$tries" -le "$RETRY_BOOTS" ]; then d=retry; else d=revert; fi
     log "boot $tries without Hearth reaching its screen: $d"
     [ "$1" = check ] && echo "$d"
-    if [ "$1" = check ]; then ( trace "$tries" ) & work "$d" "$in" "$po"; wait
-    else ( trace "$tries" ) >/dev/null 2>&1 & ( work "$d" "$in" "$po" ) >/dev/null 2>&1 & fi
+    if [ "$1" = check ]; then work "$d" "$in" "$po"; wait
+    else ( work "$d" "$in" "$po" ) >/dev/null 2>&1 & fi
 }
 
 case "${1:-start}" in

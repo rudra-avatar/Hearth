@@ -18,9 +18,9 @@ FAKE
 reset () {
     rm -rf "$T/bootd.log" "$T/dir" "$T/po" "$T/init.d" "$T/log" "$T/calls" "$T/listed" "$T/stubborn" "$T/down" "$T/launched" "$T/fg" "$T/bootd.json"
     mkdir -p "$T/dir" "$T/po" "$T/init.d"; echo '{"appId":"x"}' > "$T/dir/input.json"
-    : > "$T/init.d/44-launcher-bootguard"; : > "$T/listed"
+    : > "$T/init.d/44-launcher-bootguard"; : > "$T/listed"; echo other > "$T/fg"
 }
-g () { TRACE_ROUNDS="${TR:-3}" ROUND_SECS=0 BOOTD_LOG="$T/bootd.log" DIR="$T/dir" LINK="$T/init.d/44-launcher-bootguard" LOG="$T/log" SEND="sh $T/send" NAP=true PO_DIR="$T/po" PO_LINK="$T/init.d/45-launcher-poweron" OVERRIDE="$T/bootd.json" sh "$S/guard.sh" "$@"; }
+g () { WAIT_UNTIL="${WAIT_UNTIL:-0}" UPTIME="${UPTIME:-0}" TRACE_ROUNDS="${TR:-3}" ROUND_SECS=0 BOOTD_LOG="$T/bootd.log" DIR="$T/dir" LINK="$T/init.d/44-launcher-bootguard" LOG="$T/log" SEND="sh $T/send" NAP=true PO_DIR="$T/po" PO_LINK="$T/init.d/45-launcher-poweron" OVERRIDE="$T/bootd.json" sh "$S/guard.sh" "$@"; }
 st () { printf 'input=%s\npowerOn=%s\ntries=%s\nreverted=%s\n' "$1" "$2" "$3" "$4" > "$T/dir/state"; }
 now () { tr '\n' ' ' < "$T/dir/state"; }
 there () { [ -e "$1" ] && echo yes || echo no; }
@@ -39,8 +39,9 @@ check "the input was not touched" "$(grep -c deleteDevice "$T/calls")" "0"
 check "the log says retry" "$(grep -c 'retry' "$T/log")" "2"
 
 reset; st 1 0 1 0; echo tld.my.customlauncher > "$T/fg"
-check "boot 2: retry again" "$(g check)" "retry"
+check "Hearth already in front: boot not counted" "$(g check)" "ok"
 check "Hearth already in front: not started twice" "$(there "$T/launched")" "no"
+check "Hearth already in front: the count stays" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
 
 reset; st 1 0 2 0
 check "boot 3: revert" "$(g check)" "revert"
@@ -93,12 +94,12 @@ check "and keeps the reverted note" "$(now)" "input=1 powerOn=0 tries=0 reverted
 reset; st 1 0 0 0
 check "start prints nothing" "$(g)" ""
 sleep 1
-check "start counted the boot" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
+check "start counted the boot after the deadline" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
 
 # boot trace (S3d)
 reset; st 1 0 0 0; echo other > "$T/fg"
 g check >/dev/null
-check "trace: a header for the boot" "$(grep -c 'boot, try 1' "$T/dir/boot-trace.log")" "1"
+check "trace: a header for the boot" "$(grep -c 'boot, try wait' "$T/dir/boot-trace.log")" "1"
 check "trace: one line per round (3)" "$(grep -c ' round ' "$T/dir/boot-trace.log")" "3"
 check "trace: names the app in front" "$(grep -c 'front=other' "$T/dir/boot-trace.log")" "3"
 check "trace: names whether the input is listed" "$(grep -c 'input=yes' "$T/dir/boot-trace.log")" "3"
@@ -131,7 +132,7 @@ check "trace: reached writes no trace" "$(there "$T/dir/boot-trace.log")" "no"
 
 reset; st 1 0 0 0; head -c 61000 /dev/zero | tr '\0' 'x' > "$T/dir/boot-trace.log"
 g check >/dev/null
-check "trace: a big file becomes .old and a new one starts" "$(there "$T/dir/boot-trace.log.old")$(grep -c 'boot, try 1' "$T/dir/boot-trace.log")" "yes1"
+check "trace: a big file becomes .old and a new one starts" "$(there "$T/dir/boot-trace.log.old")$(grep -c 'boot, try wait' "$T/dir/boot-trace.log")" "yes1"
 
 reset; st 1 0 2 0
 g check >/dev/null
@@ -150,23 +151,48 @@ FAKE
 
 reset; st 1 0 0 0
 echo '{"returnValue":false,"errorText":"Unknown method \"getForegroundAppInfo\" for category \"/\""}' > "$T/fgreply"
-check "unknown method: retry still decided" "$(g check)" "retry"
+check "unknown method: not counted" "$(g check)" "unknown"
 check "unknown method: Hearth is not relaunched" "$(there "$T/launched")" "no"
-check "unknown method: the log says the read failed" "$(grep -c 'could not read the app in front' "$T/log")" "1"
+check "unknown method: the count stays 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
+check "unknown method: the log says the boot was not counted" "$(grep -c 'foreground unknown at' "$T/log")" "1"
 check "unknown method: the trace says unknown, not none" "$(grep -c 'front=unknown' "$T/dir/boot-trace.log")" "3"
 check "unknown method: the trace does not say none" "$(grep -c 'front=none' "$T/dir/boot-trace.log")" "0"
+check "unknown method: no failed-boot line" "$(grep -c 'without Hearth reaching its screen' "$T/log")" "0"
 
 reset; st 1 0 0 0
 echo '{"returnValue":true,"appId":"tld.my.customlauncher"}' > "$T/fgreply"
-check "a valid reply: Hearth already in front" "$(g check)" "retry"
+check "a valid reply: Hearth already in front" "$(g check)" "ok"
 check "a valid reply: not started twice" "$(there "$T/launched")" "no"
+check "a valid reply: the count stays 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
 check "a valid reply: the trace names Hearth" "$(grep -c 'front=tld.my.customlauncher' "$T/dir/boot-trace.log")" "2"
 
 reset; st 1 0 0 0
 : > "$T/fgreply"
-check "empty output: retry still decided" "$(g check)" "retry"
+check "empty output: not counted" "$(g check)" "unknown"
 check "empty output: Hearth is not relaunched" "$(there "$T/launched")" "no"
+check "empty output: the count stays 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
 check "empty output: the trace says unknown" "$(grep -c 'front=unknown' "$T/dir/boot-trace.log")" "3"
+
+# Timing: Hearth may appear only after WAM is up. Do not count until WAIT_UNTIL.
+reset; st 1 0 0 0
+echo '{"returnValue":true,"appId":"tld.my.customlauncher"}' > "$T/fgreply"
+check "Hearth in front at 59s: not counted" "$(WAIT_UNTIL=120 UPTIME=59 g check)" "ok"
+check "Hearth in front at 59s: tries stay 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
+check "Hearth in front at 59s: no failed-boot line" "$(grep -c 'without Hearth reaching its screen' "$T/log")" "0"
+check "Hearth in front at 59s: the log says so" "$(grep -c 'Hearth is in front at 59s: boot not counted' "$T/log")" "1"
+
+reset; st 1 0 0 0
+echo '{"returnValue":true,"appId":"com.webos.app.hdmi1"}' > "$T/fgreply"
+check "never in front by 120s: failure counted" "$(WAIT_UNTIL=120 UPTIME=120 g check)" "retry"
+check "never in front by 120s: tries is 1" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
+check "never in front by 120s: the failed-boot line is written" "$(grep -c 'boot 1 without Hearth reaching its screen: retry' "$T/log")" "1"
+
+reset; st 1 0 0 0
+echo '{"returnValue":false,"errorText":"Unknown method \"getForegroundAppInfo\" for category \"/\""}' > "$T/fgreply"
+check "unknown until 120s: not counted" "$(WAIT_UNTIL=120 UPTIME=120 g check)" "unknown"
+check "unknown until 120s: tries stay 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
+check "unknown until 120s: no relaunch" "$(there "$T/launched")" "no"
+check "unknown until 120s: no failed-boot line" "$(grep -c 'without Hearth reaching its screen' "$T/log")" "0"
 
 rm -rf "$T"
 exit $fail

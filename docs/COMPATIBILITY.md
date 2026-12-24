@@ -9,6 +9,7 @@ Every report sent with the [compatibility form](https://github.com/rudra-avatar/
 <!-- verified-table:start -->
 | TV model | webOS | Firmware | Setup | Result | Hearth | Remote | How it opens | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lg 55UH750V | 3.4 | 05.70.45 | Rooted | Works | 2.0.1 | Magic Remote | The remote's Home button | [#43](https://github.com/rudra-avatar/Hearth/issues/43) |
 | 55UT8000AUA.BUSCLKR | 10.3.0 | 33.31.23 | Rooted | Works | None | Magic Remote | None | [#44](https://github.com/rudra-avatar/Hearth/issues/44) |
 | OLED77CXPUA | 5.6.2 | 04.64.00 | Rooted | Works | None | Magic Remote | None | [#45](https://github.com/rudra-avatar/Hearth/issues/45) |
 | OLED55C9 | webOS 5.x | 05.50 | Rooted | Works | None | None | None | [#48](https://github.com/rudra-avatar/Hearth/issues/48) |

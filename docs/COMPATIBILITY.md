@@ -16,6 +16,7 @@ Every report sent with the [compatibility form](https://github.com/rudra-avatar/
 | OLED55G56LS.DEUQLJP | 10.3.13006 | 33.31.68 | Rooted | Works | ? | Magic Remote | The remote's Home button | [#60](https://github.com/rudra-avatar/Hearth/issues/60) |
 | 55UN70006LA | 5.6.2 | 04.64.00 | Rooted | Works | ? | Magic Remote | The remote's Home button | [#73](https://github.com/rudra-avatar/Hearth/issues/73) |
 | 55NANO75VPA | 6.6.0-2001 | 04.60.90 | Not rooted | Works | ? | Magic Remote | I open it from the app list myself | [#74](https://github.com/rudra-avatar/Hearth/issues/74) |
+| 55SK8100PLA | webOS 4.x | 05.70.50 | Rooted | Works | ? | Magic Remote | None | [#78](https://github.com/rudra-avatar/Hearth/issues/78) |
 | LG55SK8100PLA | webOS 4.x | 05.70.50 | Rooted | Works | None | None | None | [#84](https://github.com/rudra-avatar/Hearth/issues/84) |
 <!-- verified-table:end -->
 

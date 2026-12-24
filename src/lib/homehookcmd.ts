@@ -7,7 +7,7 @@
 // (always added; the watcher is also started whenever the launcher opens).
 
 /** Bump when the scripts change: the launcher then rewrites the installed copy and restarts the watcher. */
-export const HOOK_VERSION = '18';
+export const HOOK_VERSION = '19';
 export const HOOK_DIR = '/media/developer/launcher-homehook';
 export const HOOK_LINK = '/var/lib/webosbrew/init.d/48-launcher-homehook';
 export const APP_QML = '/usr/palm/applications/com.webos.app.home/qml';
@@ -103,6 +103,12 @@ export function installSteps (files: HookFiles): InstallStep[] {
 
 // if/else, not `a && b || c`: the apply script exits non-zero when it refuses, and that must not also print the fallback
 export const APPLY_COMMAND = withStatus(`if [ -f '${HOOK_DIR}/apply.sh' ]; then sh '${HOOK_DIR}/apply.sh'; else echo files-missing; fi`);
+/** 2.3.2 p5e (webOS 3): the flag watch.sh reads for *Back from the last app*; a change restarts the watcher. Nothing happens without the helper. */
+export const backReopenCommand = (on: boolean): string => {
+	const flag = `'${HOOK_DIR}/back-reopen'`;
+	const change = on ? `[ ! -f ${flag} ] && touch ${flag}` : `[ -f ${flag} ] && rm -f ${flag}`;
+	return `if [ -f '${HOOK_DIR}/apply.sh' ] && ${change}; then ${STOP_WATCHER}; sh '${HOOK_DIR}/apply.sh'; fi; true`;
+};
 /** LG's own Home is wanted: the watcher stands down until it is left again. */
 export const STOCK_COMMAND = `[ -f '${HOOK_DIR}/stock.sh' ] && sh '${HOOK_DIR}/stock.sh'; echo stock`;
 /** Stops the watcher and deletes everything the setting added (and any stand-in an earlier version mounted). */

@@ -446,5 +446,9 @@
   {
     "file": "lib/onlinesave.ts",
     "text": "no root"
+  },
+  {
+    "file": "components/Wallpaper.tsx",
+    "text": "interval while in front"
   }
 ]

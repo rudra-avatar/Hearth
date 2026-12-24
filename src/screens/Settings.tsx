@@ -124,6 +124,14 @@ export function Settings ({tabs, active, onToggle, onRecent, onOption, onRefresh
 
 	const tabCount = tabs.length;
 	const current: SettingsTab | undefined = tabs[tabIndex];
+	// 2.3.2 p5a: a tab can leave or return while Settings is open (Show the Essentials tab): stay on the tab that was showing
+	const shownId = useRef('');
+	const tabIds = tabs.map((t) => t.id).join();
+	useLayoutEffect(() => {
+		const at = tabs.map((t) => t.id).indexOf(shownId.current);
+		if (at !== -1 && at !== tabIndex) setTabIndex(at);
+	}, [tabIds]);          // eslint-disable-line react-hooks/exhaustive-deps
+	useLayoutEffect(() => { if (current) shownId.current = current.id; }, [tabIndex]);          // eslint-disable-line react-hooks/exhaustive-deps
 	const options: OptionItem[] = (current && current.options) || [];
 	const onOptions = !!(current && current.options);
 	const pages = (current && current.pages) || [];

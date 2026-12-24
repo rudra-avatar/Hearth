@@ -70,6 +70,11 @@ EPL_MARK="${EPL_MARK:-$DIR/epl-lifted}"                      # journal: the app 
 EPL_NO="${EPL_NO:-$DIR/epl-unsupported}"                     # exists when the TV has no setEplAppInfo: never called again
 EPL_WAIT="${EPL_WAIT:-8}"                                    # seconds to look for the saver after the second request
 
+EPL_PID="${EPL_PID:-$DIR/eplwatch.pid}"                       # p4: the listener for the TV's refused saver requests
+EPL_RETRY="${EPL_RETRY:-1800}"                               # an app that refuses even without the hold is asked again after this
+MEDIA_REPORT="${MEDIA_REPORT:-/media/developer/hearth-media-probe.txt}"
+MEDIA_DELAY="${MEDIA_DELAY:-40}"                             # Tests tab probe: seconds to go back to the video
+
 log () { echo "$(date '+%H:%M:%S') $*" >> "$LOG" 2>/dev/null; }
 # >>> fdclean (the same lines in every helper; checked by scripts/test-fdclean.sh) >>>
 # #54: a helper started through the Homebrew service inherits its sockets (fds 3 and up) and a stuck registration can follow.
@@ -183,7 +188,7 @@ build_qml () {
     # Q6 test only: 1 draws the probe overlay (Tests tab 49-53); never set in normal use
     overlay=$(num "$(setting overlay)" 0); [ "$overlay" -gt 1 ] && overlay=1
     # the settings first (one sed), then the photo list in place of its marker line (no program started per line)
-    sed -e "s/__INTERVAL__/$interval/" -e "s/__SHUFFLE__/$shuffle/" -e "s/__DIM__/$dim/" -e "s/__CARE__/$care/" -e "s/__FILL__/$fill/" -e "s/__DIMLEVEL__/$dimlevel/" -e "s/__DRIFTMS__/$driftms/" -e "s/__OVERLAY__/$overlay/" "$TEMPLATE" > "$QML.tmp" || return 1
+    sed -e "s/__INTERVAL__/$interval/" -e "s/__SHUFFLE__/$shuffle/" -e "s/__DIM__/$dim/" -e "s/__CARE__/$care/" -e "s/__FILL__/$fill/" -e "s/__DIMLEVEL__/$dimlevel/" -e "s/__DRIFTMS__/$driftms/" -e "s/__OVERLAY__/$overlay/" -e "s/__LAUNCHERID__/$LAUNCHER_ID/" "$TEMPLATE" > "$QML.tmp" || return 1
     : > "$QML.new"
     while IFS= read -r line; do
         case "$line" in
@@ -288,6 +293,35 @@ unmount_all () {
     done
 }
 
+# --- p5: is an app's video on screen? -------------------------------------------------------------------------------------
+ask () { "$LUNA" -n 1 "luna://$1" '{}' 2>/dev/null | tr -d '\n'; }
+
+# none: no app holds the video decoder. paused: one does and a media service says paused. playing: says playing, or
+# says nothing (user decision: an unreported player counts as playing). Home and Hearth's own video are not an app's.
+video_state () {
+    held=$(ask com.webos.service.videooutput/getStatus | awk '{ n = split($0, a, "\"sink\""); for (i = 2; i <= n; i++) print a[i] }' |
+        grep '"connectedSource" *: *"VDEC' | grep '"connected" *: *true' | grep 'MAIN' |
+        grep -v -e '"com\.webos\.app\.home"' -e "\"$LAUNCHER_ID\"" -e '"dtv"')
+    [ -n "$held" ] || { echo none; return; }
+    m="$(ask com.webos.service.acb/getForegroundAppInfo) $(ask com.webos.media/getForegroundAppInfo)"
+    case "$m" in
+        *'"playState":"playing"'*|*'"playState": "playing"'*|*'"playStateNow":"playing"'*|*'"playStateNow": "playing"'*) echo playing ;;
+        *'"playState":"paused"'*|*'"playState": "paused"'*|*'"playStateNow":"paused"'*|*'"playStateNow": "paused"'*) echo paused ;;
+        *) echo playing ;;
+    esac
+}
+
+# webOS 10 and later end a screen saver when they see full-screen video, ours included, unless told "manual" (Glasshouse)
+saver_mode () {   # saver_mode manual|auto
+    out=$("$LUNA" -n 1 luna://com.webos.service.screenmanager/setScreenSaverMode "{\"appId\":\"$SAM_ID\",\"mode\":\"$1\"}" 2>&1 | tr -d '\n' | cut -c1-160)
+    log "saver mode $1: $out"
+}
+
+video_mode () {   # only for the staged app (webOS 10+)
+    [ -d "$STAGE/qml" ] || return 0
+    if grep -q -i -E 'file://[^"]*\.(mp4|m4v|mov|mkv|webm)"' "$QML" 2>/dev/null; then saver_mode manual; else saver_mode auto; fi
+}
+
 # the work: check, build the QML from the settings, mount it
 take () {
     [ -f "$LAUNCHER/appinfo.json" ] || { echo launcher-missing; return 2; }
@@ -308,7 +342,9 @@ take () {
     if [ -n "$staged" ]; then
         [ "$staged" = staged ] && staged="not QML"
         take_staged "$staged"
-        return $?
+        rc=$?
+        [ "$rc" = 0 ] && video_mode
+        return $rc
     fi
     # mounted already (an older copy of the QML, maybe): take it off and put the new one on
     unmount_all
@@ -375,8 +411,6 @@ watch_loop () {
             if [ "$secs" -gt 0 ] && [ "$fired" -eq 0 ] && [ $((t - since)) -ge "$secs" ]; then fired=1; power_off_now "$secs"; fi
         else
             since=0; fired=0
-            # p58d: on a TV with panel care the app in front is allowed to start the saver, checked about every 30 s (log lines "epl:")
-            if [ $((loops % 6)) -eq 0 ] && epl_wanted; then epl_lift >/dev/null; fi
         fi
         if in_saver "$st"; then was=1; elif [ "$was" = 1 ]; then was=0; epl_restore; fi
         loops=$((loops + 1))
@@ -389,16 +423,38 @@ watch_loop () {
 watch_pid () { [ -f "$WATCH_PID" ] && { read -r p _ < "$WATCH_PID"; echo "$p"; }; return 0; }
 watch_secs () { [ -f "$WATCH_PID" ] && { read -r _ s < "$WATCH_PID"; echo "$s"; }; return 0; }
 
-stop_watcher () {
+stop_power_watcher () {
     pid=$(watch_pid)
     if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null; then kill "$pid" 2>/dev/null; log "power-off watcher stopped"; fi
     rm -f "$WATCH_PID"
 }
 
-start_watcher () {
+stop_epl () {
+    pid=$(cat "$EPL_PID" 2>/dev/null)
+    if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null; then
+        pkill -9 -P "$pid" 2>/dev/null
+        kill -9 "$pid" 2>/dev/null
+        log "epl: listener stopped"
+    fi
+    rm -f "$EPL_PID"
+}
+
+# only on a TV with panel care: one subscription that waits for a refused saver request
+start_epl () {
+    epl_wanted || return 0
+    [ -n "$DRY_RUN" ] && return 0
+    pid=$(cat "$EPL_PID" 2>/dev/null)
+    [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null && return 0
+    ( { fdclean; exec nohup sh "$0" eplwatch; } >/dev/null 2>&1 </dev/null & )
+}
+
+stop_watcher () { stop_power_watcher; stop_epl; }
+start_watcher () { start_epl; start_power_watcher; }
+
+start_power_watcher () {
     secs=$(num "$(setting poweroff)" 0)
     # the same watcher is already running with the same time: leave it (a restart would reset a count in progress)
-    need=0; [ "$secs" -gt 0 ] && need=1; epl_wanted && need=1
+    need=0; [ "$secs" -gt 0 ] && need=1
     if [ -z "$DRY_RUN" ] && [ "$need" = 1 ]; then
         pid=$(watch_pid)
         if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null && [ "$(watch_secs)" = "$secs" ]; then
@@ -406,14 +462,14 @@ start_watcher () {
             return 0
         fi
     fi
-    stop_watcher
+    stop_power_watcher
     [ "$need" = 1 ] || return 0
     if [ -n "$DRY_RUN" ]; then watch_loop "$secs"; else ( { fdclean; exec nohup sh "$0" watchjob; } >/dev/null 2>&1 </dev/null & ); fi
 }
 
 cmd_watchjob () {
     secs=$(num "$(setting poweroff)" 0)
-    [ "$secs" -gt 0 ] || epl_wanted || exit 0
+    [ "$secs" -gt 0 ] || exit 0
     echo "$$ $secs" > "$WATCH_PID"
     watch_loop "$secs"
 }
@@ -445,6 +501,7 @@ cmd_off () {
     rm -f "$FLAG" "$LINK" "$NETFAIL"
     stop_watcher
     epl_restore
+    [ -d "$STAGE/qml" ] && saver_mode auto
     unmount_all
     restore_sam
     rm -rf "$STAGE"
@@ -630,6 +687,75 @@ cmd_epltest () {
     echo "answer=$(printf '%s\n' "$run" | grep 'epl: lift' | tail -n 1 | sed 's/.*answer=//' | cut -c1-120)"
 }
 
+# --- p4: the TV refused its own saver request (panel care), Glasshouse's way (idlesaver.js) ------------------------------
+# The power subscription shows "Request Screen Saver" and, when refused, "Screen On" right after. Only then is the hold
+# lifted for the app in front and the saver asked for again; the policy goes back when the saver closes. Not over video.
+epl_req=; epl_own=; epl_bad=; epl_bad_at=0
+epl_report () {
+    case "$1" in
+        *'"processing":"Request Screen Saver"'*|*'"processing": "Request Screen Saver"'*) epl_req=$(now) ;;
+        *'"processing":"Screen On"'*|*'"processing": "Screen On"'*)
+            [ -n "$epl_req" ] || return 0
+            t=$(now); d=$((t - epl_req)); epl_req=
+            [ "$d" -le 2 ] && epl_refused "$t" ;;
+    esac
+    return 0
+}
+
+epl_refused () {   # epl_refused <now>
+    [ -n "$epl_own" ] && [ $(($1 - epl_own)) -lt 5 ] && return 0
+    app=$(foreground_app)
+    [ "$app" = "$epl_bad" ] && [ $(($1 - epl_bad_at)) -lt "$EPL_RETRY" ] && return 0
+    v=$(video_state)
+    [ "$v" = playing ] && { log "epl: refused while a video plays: left alone"; return 0; }
+    log "epl: the TV refused its saver request (app '$app', video $v)"
+    epl_lift
+    case $? in 0|2) ;; *) return 0 ;; esac
+    epl_own=$(now)
+    "$LUNA" -n 1 luna://com.webos.service.tvpower/power/turnOnScreenSaver '{}' >>"$LOG" 2>&1
+    n=0
+    while :; do
+        st=$(power_state)
+        if in_saver "$st"; then log "epl: RESULT the saver started after the lift"; epl_restore_later; return 0; fi
+        [ "$n" -ge "$EPL_WAIT" ] && break
+        n=$((n + 1)); $NAP 1
+    done
+    log "epl: RESULT the saver did NOT start after the lift"
+    epl_bad="$app"; epl_bad_at=$1
+    epl_restore
+}
+
+cmd_eplwatch () {
+    echo "$$" > "$EPL_PID"
+    log "epl: listening for refused saver requests (pid $$)"
+    while [ -f "$FLAG" ] && [ ! -f "$EPL_NO" ]; do
+        started=$(now)
+        "$LUNA" -i luna://com.webos.service.tvpower/power/getPowerState '{"subscribe":true}' 2>/dev/null |
+            while IFS= read -r report; do epl_report "$report"; done
+        [ -n "$DRY_RUN" ] && break
+        if [ $(($(now) - started)) -lt 5 ]; then sleep 60; else sleep 2; fi
+    done
+    rm -f "$EPL_PID"
+}
+
+# --- p5: Tests tab probe: what the TV says while a video plays or is paused -----------------------------------------------
+media_report () {
+    $NAP "$MEDIA_DELAY"
+    {
+        echo "== media probe $(date '+%Y-%m-%d %H:%M:%S')"
+        echo "verdict: $(video_state)"
+        for u in com.webos.service.videooutput/getStatus com.webos.service.acb/getForegroundAppInfo com.webos.media/getForegroundAppInfo \
+            com.webos.media/getActivePipelines com.webos.applicationManager/getForegroundAppInfo com.webos.service.tvpower/power/getPowerState; do
+            echo "== $u"; ask "$u" | cut -c1-1500; echo
+        done
+    } >> "$MEDIA_REPORT" 2>&1
+}
+
+cmd_mediaprobe () {
+    if [ -n "$DRY_RUN" ]; then media_report; else ( { fdclean; exec nohup sh "$0" mediajob; } >/dev/null 2>&1 </dev/null & ); fi
+    echo started
+}
+
 cmd_status () {
     [ -f "$FLAG" ] && echo enabled
     is_mounted "$(cat "$TARGET_FILE" 2>/dev/null)" && echo mounted
@@ -664,6 +790,9 @@ case "${1:-boot}" in
     bootjob) boot_job ;;
     watchjob) cmd_watchjob ;;
     restorejob) epl_restore_job ;;
+    eplwatch) cmd_eplwatch ;;
+    mediaprobe) cmd_mediaprobe ;;
+    mediajob) media_report ;;
     epltest) cmd_epltest ;;
     *) echo "usage: $0 on|apply|off|show|status|diagnose|boot|epltest" >&2; exit 1 ;;
 esac

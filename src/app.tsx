@@ -49,6 +49,7 @@ import type {TimeFormat} from './lib/clock';
 import {cacheInputs, cachedInputs, describeInputs, listInputs, MOCK_INPUTS, readCecDevices, sameInputs, withDeviceNames, type CecDevice, type InputSource} from './lib/inputs';
 import {launchApp, launchLgHome, launchSystemSettings} from './lib/launch';
 import {lgHomeLearnRequested, openLgHomeByKey} from './lib/lghome';
+import {openRequest} from './lib/keyactcmd';
 import {customFilesOf, exportThemeBase} from './lib/themeexport';
 import {isWebOS} from './lib/luna';
 import {listenOwner, listening, resumeListening} from './lib/keydetect';
@@ -73,7 +74,7 @@ import {hidePointerOnForeground, startPointerGuard} from './lib/pointer';
 import {startLogFile, writeReport, previousRunLines} from './lib/logfile';
 import {readStats, type SystemStats, getLogo, setLogo, closeLgHome} from './lib/system';
 import {readAnyHookMapping, readInputHookInUse} from './lib/hookguard';
-import {getHookStatus, hookMessage, installHomeHook, launchParams, logLine, markAliveSoon, reapplyHomeHook, removeHomeHook, stockHome} from './lib/homehook';
+import {getHookStatus, hookMessage, installHomeHook, launchParams, logLine, markAliveSoon, reapplyHomeHook, removeHomeHook, setBackReopen, stockHome} from './lib/homehook';
 import {SAVER_PHOTOS, SAVER_VIDEO} from './lib/saverconfig';
 import {installSaver, reapplySaver, removeSaver, saverMessage, saverSettings, showSaver} from './lib/screensaver';
 import {cleanupMessage, removeTakeover} from './lib/takeover';
@@ -129,6 +130,10 @@ const TAB = {apps: 'apps', sources: 'sources', links: 'links', appsSources: 'app
 const HOME_KEY_MS = 1000;               // p33e: a Home key seen this long before a relaunch makes it a Home press
 const DOUBLE_HOME_MIN_MS = 150;        // p33e: two relaunches between these two gaps = Home pressed twice (fallback)
 const DOUBLE_HOME_MS = 2000;           // p11 (user 2026-11-14): two Home presses up to 2 s apart leave Settings (was 800 ms)
+/** The raw launch parameters of the page ('' when none). */
+const launchParamsRaw = (): string => {
+	try { return String((window as unknown as {PalmSystem?: {launchParams?: string}}).PalmSystem?.launchParams || ''); } catch (e) { return ''; }
+};
 const HIDDEN_GRACE_MS = 3000;           // p24: hidden for less than this does not close Settings or the other screens
 const MISC = {lgHome: 'lg-home', settings: 'settings', system: 'system-settings'} as const;
 
@@ -349,7 +354,9 @@ export function App () {
 		el.toggle('mono-light', config.iconLight && hasLightTile(iconStyle));          // P59b: light tile, dark shape
 	}, [iconStyle, config.iconLight]);
 
-	useEffect(() => { log(`Hearth ${HEARTH_VERSION} started${NOROOT_MOCK ? ' (MOCK NON-ROOT TEST BUILD: root calls are disabled)' : ''}`); return startLogFile(TIMING.backgroundWorkMs + 1000); }, []);
+	useEffect(() => { log(`Hearth ${HEARTH_VERSION} started${NOROOT_MOCK ? ' (MOCK NON-ROOT TEST BUILD: root calls are disabled)' : ''}`); }, []);
+	// 2.3.2 p2: with the Debug tab on the report file is written at once and kept across restarts
+	useEffect(() => startLogFile(TIMING.backgroundWorkMs + 1000, config.showDebug), [config.showDebug]);
 
 	const showToast = useCallback((text: string, kind: ToastMessage['kind'] = 'info') => {
 		window.clearTimeout(toastTimer.current);
@@ -369,6 +376,13 @@ export function App () {
 			.then(() => { lgLearning.current = false; }, () => { lgLearning.current = false; });
 	};
 	useEffect(() => { if (lgHomeLearnRequested(undefined, true)) lgLearnRef.current(); }, []);
+	// 2.3.2 p5a: a mapped button asks for Hearth Settings (keyact.sh launches Hearth with a parameter); at page start here, when running in onRelaunch
+	const settingsAskedAt = useRef(0);
+	const showAsked = (want: 'settings' | 'recents') => {
+		settingsAskedAt.current = Date.now();
+		setMenu(null); setRecents(want === 'recents'); setScreen(want === 'settings' ? 'settings' : 'home');
+	};
+	useEffect(() => { const want = openRequest(launchParamsRaw()); if (want) showAsked(want); }, []);          // eslint-disable-line react-hooks/exhaustive-deps
 
 	// I2: a save that fails even after freeing caches tells the user once per start; the Debug report gets the store sizes (Debug tab on only, after the 30 s tier)
 	useEffect(() => { setSaveFailHandler(() => showToast(tt('app.settingsNotSaved'), 'error')); return () => setSaveFailHandler(null); }, [showToast]);
@@ -523,6 +537,13 @@ export function App () {
 	tvAppsRef.current = config.tvApps;
 	const seenWakes = useRef(0);
 	const [reloads, setReloads] = useState(0);        // the "Refresh list" button in Settings → Apps
+	// f1: root works, so a saved "app list without root" is switched off (the pairing is kept)
+	useEffect(() => {
+		if (!config.tvApps || rootState() !== 'yes') return;
+		tvAppsRef.current = false;
+		setConfig((c) => { const next = {...c, tvApps: false}; saveConfig(next); return next; });
+		setReloads((n) => n + 1);
+	});
 	const manualLoad = useRef(false);
 	useEffect(() => {
 		const woke = wakes !== seenWakes.current;
@@ -604,6 +625,7 @@ export function App () {
 	useEffect(() => {
 		let hiddenTimer = 0;
 		const leaveScreens = (why: string) => {
+			if (Date.now() - settingsAskedAt.current < HIDDEN_GRACE_MS) return;          // p5a: the button that just opened Settings from the background
 			if (screenRef.current !== 'home') log(`screen: ${screenRef.current} closed, ${why}`);
 			setScreen(keepKeyMapper); setMenu(null); setRecents(false);
 		};
@@ -647,6 +669,14 @@ export function App () {
 		window.addEventListener('keydown', onHomeKey, true);
 		const onRelaunch = (ev?: Event) => {
 			if (lgHomeLearnRequested(ev && (ev as CustomEvent).detail)) lgLearnRef.current();    // the LG Home button job found no key device (lghome.ts)
+			const detail = ev && (ev as CustomEvent).detail;
+			const want = openRequest(detail || launchParamsRaw());
+			if (want) {
+				log(`screen: ${want} asked by a remote button`);
+				showAsked(want);
+				if (replaceRef.current) markAliveSoon(`launcher: ${want} asked while running`);
+				return;
+			}
 			if (askedRecently()) { log('keep: relaunch event from the keepAlive request ignored'); return; }
 			const inFront = !document.hidden && !wasHidden.current;
 			// p24: a relaunch while Hearth is in front and a screen (Settings, a picker) is open does not close it: the TV, the helper or an update send
@@ -831,14 +861,14 @@ export function App () {
 							if (attempt < 4) retryTimer = window.setTimeout(() => { if (!document.hidden) tryHelper(attempt + 1); }, [10000, 30000, 90000, 240000][attempt]);
 							return;
 						}
-						if (!fatal) return;
+						if (!fatal) { if (LEGACY && config.backReopen) setBackReopen(true); return; }
 						setConfig((c) => { const next = {...c, replaceHome: false}; saveConfig(next); return next; });
 						removeHomeHook();
 						showToast(hookMessage(result, detail), 'error');
 					});
 					tryHelper(0);
 				}
-				if (config.samHome) {
+				if (config.samHome && !LEGACY) {       // 2.3.2 p1: on webOS 3 the takeover is never re-applied
 					// 2.0.3 (R3): the SAM stand-in is kept in place the same way (files from an older Hearth are rewritten, nothing is switched)
 					const trySam = (attempt: number) => reapplySamHome().then(({result, detail, fatal, unreachable}) => {
 						if (unreachable) {
@@ -1157,8 +1187,8 @@ export function App () {
 
 	const powerOnNetwork = systemInfo.powerOn ? systemInfo.powerOn.network : config.powerOnNetwork;
 	const onPowerOnChoose = useCallback((id: string) => {
-		applyPowerOn(id, !!id && powerOnNetwork, tt('app.doneTheTvOpensV1', {v1: powerOnName(id, powerOnTitle(id))}));
-	}, [applyPowerOn, powerOnNetwork, powerOnTitle]);
+		applyPowerOn(id, !!id && powerOnNetwork && !(systemInfo.powerOn && systemInfo.powerOn.everyReason), tt('app.doneTheTvOpensV1', {v1: powerOnName(id, powerOnTitle(id))}));
+	}, [applyPowerOn, powerOnNetwork, powerOnTitle, systemInfo.powerOn]);
 	const onPowerOnNetwork = useCallback(() => {
 		const app = systemInfo.powerOn ? systemInfo.powerOn.chosen : config.powerOnApp;
 		if (app) applyPowerOn(app, !powerOnNetwork, powerOnNetwork ? tt('app.doneNetworkWakeUpsGo') : tt('app.doneNetworkWakeUpsOpen'));
@@ -1184,7 +1214,7 @@ export function App () {
 				shown: () => shownApps.filter((a) => isLinkId(a.id)).map((a) => appTile(a, appEditsShown))
 			})
 		]},
-		lazyTab({id: TAB.essentials, label: tt('app.essentials'), items: [], shown: []}, {options: () => groupsOf('essentials', systemInfo)}),
+		...(config.hideEssentials ? [] : [lazyTab({id: TAB.essentials, label: tt('app.essentials'), items: [], shown: []}, {options: () => groupsOf('essentials', systemInfo)})]),
 		lazyTab({id: TAB.look, label: tt('app.look'), items: [], shown: []}, {options: () => groupsOf('look', systemInfo)}),
 		lazyTab({id: TAB.clock, label: tt('app.widget'), items: [], shown: [], preview: config.clock.show}, {options: () => groupsOf('clock')}),
 		lazyTab({id: TAB.wallpaper, label: tt('app.wallpaper'), items: [], shown: []}, {options: () => groupsOf('wallpaper')}),
@@ -1288,7 +1318,7 @@ export function App () {
 		if (m.samHome === false && await liveSam()) await tried(tt('sysrestore.samHome'), async () => { const freed = await removeSamHome(); patchConfig({samHome: false}); return freed; });
 		if (m.homeApp === true && (await liveHomeApp()) !== true) await tried(tt('sysrestore.homeApp'), async () => { const r = await setHearthAsHome(); if (r.result === 'applied') { patchConfig({homeApp: true, homeAppPrevious: r.detail}); return true; } return false; });
 		if (m.replaceHome === true && !(await liveHelper())) await tried(tt('sysrestore.replaceHome'), async () => { const r = await installHomeHook(); if (r.result !== 'applied') return false; patchConfig({replaceHome: true}); return true; });
-		if (m.samHome === true && !(await liveSam())) await tried(tt('sysrestore.samHome'), async () => {
+		if (!LEGACY && m.samHome === true && !(await liveSam())) await tried(tt('sysrestore.samHome'), async () => {
 			patchConfig({samHome: true});          // saved first: SAM may restart under this page before the answer comes
 			const r = await installSamHome();
 			if (r.result !== 'applied' && r.result !== 'busy') patchConfig({samHome: false});
@@ -1647,6 +1677,12 @@ export function App () {
 					});
 				}
 			}
+			else if (optionId === 'backReopen') {
+				if (press !== 'ok') return;
+				const on = !config.backReopen;
+				patchConfig({backReopen: on});
+				setBackReopen(on);
+			}
 			else if (optionId === 'replaceHome') {
 				const refresh = () => getHookStatus().then((homeHook) => setSystemInfo((previous) => ({...previous, homeHook})));
 				const running = !!(systemInfo.homeHook && systemInfo.homeHook.running);
@@ -1665,6 +1701,7 @@ export function App () {
 						installHomeHook().then(({result, detail}) => {
 							if (result !== 'applied') { refresh(); showToast(hookMessage(result, detail), 'error'); return; }
 							patchConfig({replaceHome: true});
+							if (LEGACY && config.backReopen) setBackReopen(true);
 							refresh();
 							showToast(tt('app.lgHomeIsReplaced'));
 						});
@@ -2091,9 +2128,9 @@ export function App () {
 	);
 	return (
 		<>
-			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} shuffle={config.wallpaper.shuffle} paused={asleep} online={onlineShow ? onlineSourceKey(config.onlineProvider, config.onlineCategory) : ''} />}
+			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} inFront={config.wallpaperInFront} shuffle={config.wallpaper.shuffle} paused={asleep} online={onlineShow ? onlineSourceKey(config.onlineProvider, config.onlineCategory) : ''} />}
 			<VideoWallpaper on={config.videoWall} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind) => showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded'), 'error')} />
-			{!photoShow && <Wallpaper config={config.wallpaper} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
+			{!photoShow && <Wallpaper config={config.wallpaper} inFront={config.wallpaperInFront && !(config.videoWall && config.videoWallPath)} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
 			{/* Home stays mounted under the other screens so it keeps its focus position. */}
 			<Home numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
 			{recents && screen === 'home' && <Recents icons={recentIcons} known={recentKnown} edits={config.appEdits} inputs={allInputs} sourceEdits={config.sourceEdits} width={config.recentsW} height={config.recentsH} onClose={closeRecents} onOpen={noteOpened} onToast={showToast} />}
@@ -2173,7 +2210,8 @@ export function App () {
 					choices={powerOnChoices}
 					chosen={systemInfo.powerOn ? systemInfo.powerOn.chosen : config.powerOnApp}
 					network={powerOnNetwork}
-					networkKeys
+					networkKeys={!(systemInfo.powerOn && systemInfo.powerOn.everyReason)}
+					everyReason={!!(systemInfo.powerOn && systemInfo.powerOn.everyReason)}
 					restartNeeded={needsRestart(systemInfo.powerOn)}
 					untilRestart={systemInfo.powerOn ? powerOnName(systemInfo.powerOn.loaded, powerOnNames.loaded) : powerOnName('')}
 					busy={powerOnBusy}

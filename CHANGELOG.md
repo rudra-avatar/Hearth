@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.3.2
+
+A release about the screen saver and video, safer LG Home replacement, webOS 3 and more jobs for remote buttons.
+
+### Changes
+
+- **Remote buttons.** *Map additional keys* has two more jobs: **Hearth Settings** (experimental) and **Recent apps**.
+- **Wallpaper.** New switch *Wallpaper: change while Hearth is open* (off by default): the slideshow also changes at its interval while Hearth stays on screen (issue #84).
+- **webOS 3 (experimental): *When the TV turns on, open…* on more TVs.** TVs whose start-up file has no list of power-on reasons can use it now. On these the chosen app also opens after HDMI-CEC and a network wake-up. From pull request #85 by nhsqr, who tried it on a 49UH664V (webOS 3.4.3). On some webOS 3 TVs starting on Hearth can hang the start-up; the row warns you first.
+- **webOS 3 safety check.** It now expects the app you chose for switching on, not only Hearth.
+- **Essentials tab** can be hidden (System, *Show the Essentials tab*).
+- **Magic Remote.** Holding the pointer button on a Home row tile opens its menu.
+- **Home Chooser.** The guide *Replace LG Home* explains how to use Hearth with it (not tried on a TV yet).
+- **webOS 3 (experimental, not tried on such a TV).** New switch *Back from the last app opens Hearth*. The screen is also scaled up when the window is larger than 1920x1080.
+- **webOS 3.** The *TV input* and *SAM takeover* rows are no longer shown (issue #81).
+- **SAM takeover.** At most one automatic restart per start of the TV, none while you watch an HDMI input, the HDMI input service is restarted afterwards, and another launcher's takeover is left alone.
+- **Debug report.** With the Debug tab on, the report is written at once to `/tmp` and `/media/developer` (two real files, the second survives restarts) and includes the end of the helper and SAM logs.
+- **Without-root rows** (*Load app list*, *Open Hearth without root: guide*) show only when the TV refuses root access.
+
+### Fixes
+
+- **Wallpaper slideshow.** It could stop changing until a restart if you left Hearth while a picture was loading (issue #84).
+- **Screen saver and video.** The saver closes itself over a video that is playing in another app.
+- **Screen saver on OLED TVs.** The panel-care hold is lifted only when the TV has just refused the saver.
+- **Screen saver on webOS 10 and newer.** A video saver is no longer meant to be ended by the TV itself.
+
 ## 2.3.1
 
 A release about wallpapers from the internet and from your phone, a tree editor for Essentials, a new update notice and a second weather source.

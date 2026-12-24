@@ -65,6 +65,7 @@ case "$*" in
       [ -f "$T/client_after_vo" ] && printf '{"returnValue":true,"video":[{"sink":"MAIN","connected":false}],"clients":[{"appId":"com.webos.app.hdmi1"}]}' > "$T/vstatus" ;;
   *"restart umediaserver.service"*) echo "restart umediaserver" >> "$T/restarts"
       [ -f "$T/fix_ums" ] && printf '{"returnValue": true, "main": {"vssForegroundAppID": "tld.my.customlauncher"}}' > "$T/scaler" ;;
+  *"restart --no-block extinput-integration.service"*) echo "resubscribe hdmi" >> "$T/restarts" ;;
   *is-failed*) exit 1 ;;
 esac
 exit 0
@@ -76,7 +77,7 @@ run () {
     T="$T" DIR="$D" APP_DIR="$APP" LAUNCHER="$L" LINK="$T/init.d/47-launcher-takeover" LOG="$T/log" LOCK="$T/lock" \
     GUARD_PID="$T/guard.pid" PROC="$T/proc" MOUNTS="$T/mounts" LUNA_SEND="${LUNA_OVERRIDE:-$T/luna}" MOUNT_CMD="$T/mount" UMOUNT_CMD="$T/umount" \
     WATCH_PID="$T/watch.pid" VERIFY_PID="$T/verify.pid" FAKE_NOW="$FAKE_NOW" ALIVE_FILE="$T/alive" MARK_FILE="$T/mark" KEEP_LOG="$T/keep.log" \
-    COUNTRY_DIR="$T/country" SAM_BIN="$T/sambin" KILL_CMD="$T/kill" KILL_LOG="$T/kills" BLOCK_SCHEMA="$T/schema" SYSTEMCTL="$T/systemctl" KILLALL="$T/killall" UPTIME_FILE="$T/uptime" RESTART_MARK="$T/restart-mark" REPAIR_DONE="$T/repaired" REPAIR_PID="$T/repair.pid" REPAIR_SETTLE=0 NAP=true WAIT_SAM=3 DRY_RUN=1 sh "$D/takeover.sh" "$@"
+    COUNTRY_DIR="$T/country" SAM_BIN="$T/sambin" KILL_CMD="$T/kill" KILL_LOG="$T/kills" BLOCK_SCHEMA="$T/schema" SYSTEMCTL="$T/systemctl" KILLALL="$T/killall" UPTIME_FILE="$T/uptime" RESTART_MARK="$T/restart-mark" HDMI_PROC="$T/hdmi" RTK_PROC="$T/rtk" CONFIG_WAIT=2 REPAIR_DONE="$T/repaired" REPAIR_PID="$T/repair.pid" REPAIR_SETTLE=0 NAP=true WAIT_SAM=3 DRY_RUN=1 sh "$D/takeover.sh" "$@"
 }
 echo 5000 > "$T/uptime"
 reset () { [ -f "$T/watch.pid" ] && kill -9 "$(cat "$T/watch.pid")" 2>/dev/null; rm -f "$T/watch.pid" "$T/verify.pid" "$T/fg_once" "$T/alive" "$T/mark" "$T/keep.log"; FAKE_NOW=; unset LUNA_OVERRIDE; : > "$T/mounts"; echo native > "$T/samtype"; echo 5000 > "$T/uptime"; rm -f "$T/restarts" "$T/schema" "$D/allow-restart" "$D/method" "$D/boot-attempt" "$T/kills" "$T/luna.log" "$T/log" "$D/enabled" "$T/init.d/47-launcher-takeover" "$T/lock" "$T/obey_nudge" "$T/obey_block" "$T/obey_scan" "$T/no_list" "$T/front" "$T/restart-mark" "$T/repaired" "$T/repair.pid" "$D/repair-off" "$D/repair-try" "$D/repair.log" "$T/scaler" "$T/scaler_seq" "$T/vstatus" "$T/power" "$T/fix_vo" "$T/fix_ums" "$T/client_after_vo"; }
@@ -241,12 +242,12 @@ cp "$T/systemctl.good" "$T/systemctl"; chmod +x "$T/systemctl"
 
 # ---- boot, where a restart is needed ----
 reset; touch "$T/no_list"; : > "$D/allow-restart"; : > "$D/enabled"; echo restart > "$D/method"
-printf '%s\n' '{"returnValue": true, "appId": "com.webos.app.hdmi1"}' > "$T/front"
+printf '%s\n' '{"returnValue": true, "appId": "netflix"}' > "$T/front"
 run boot >/dev/null
 check "boot (restart needed): Hearth takes the place" "$(mounted)" "yes"
 check "boot (restart needed): the start-up mark is set while sam restarts" "$(grep -c 'boot-attempt present: yes' "$T/restarts")" "1"
 check "boot (restart needed): and taken off once it is done" "$([ -e "$D/boot-attempt" ] && echo pending || echo done)" "done"
-check "boot (restart needed): the app in front at the start is opened again" "$(grep -c 'launch .*com.webos.app.hdmi1' "$T/luna.log")" "1"
+check "boot (restart needed): the app in front at the start is opened again" "$(grep -c 'launch .*netflix' "$T/luna.log")" "1"
 # a start-up that never finished (power-cycled) is not repeated
 reset; touch "$T/no_list"; : > "$D/enabled"; echo restart > "$D/method"; : > "$D/boot-attempt"; ln -sf "$D/takeover.sh" "$T/init.d/47-launcher-takeover"
 run boot >/dev/null
@@ -492,6 +493,45 @@ check "restart: the read before our sam restart is kept" "$(sed -n 's/^pre=//p' 
 check "restart: the check after it ran and found nothing to repair" "$(rlogs | grep -c 'no repair needed: scaler app')" "1"
 check "restart: no video unit was touched" "$(grep -c '^restart v\|^restart u' "$T/restarts" 2>/dev/null)" "0"
 reset
+
+# ---- 2.3.2 p3 ----
+# one automatic restart per boot; by hand is not limited
+reset; touch "$T/no_list"; : > "$D/allow-restart"; : > "$D/enabled"; : > "$T/restart-mark"
+run apply >/dev/null
+check "p3: already restarted in this boot: opening Hearth does not restart sam" "$([ -f "$T/restarts" ] && echo restarted || echo no)" "no"
+check "p3: and switching on by hand still does" "$(run on | tail -n 1; grep -c '^sam restarted' "$T/restarts")" "applied
+1"
+check "p3: the HDMI input service is restarted after a sam restart" "$(grep -c '^resubscribe hdmi' "$T/restarts")" "1"
+# the guard is set before a first restart at boot too (no method file yet)
+reset; touch "$T/no_list"; : > "$D/allow-restart"; : > "$D/enabled"
+run boot >/dev/null
+check "p3: first restart at boot is guarded" "$(grep -c 'boot-attempt present: yes' "$T/restarts")" "1"
+# a saved HDMI input without a signal is not opened again
+reset; touch "$T/no_list"; : > "$D/allow-restart"; mkdir -p "$T/hdmi/port3"; echo 'PHY Lock[0]' > "$T/hdmi/port3/status"
+printf '%s\n' '{"returnValue": true, "appId": "com.webos.app.hdmi1"}' > "$T/front"
+run on >/dev/null
+check "p3: no signal: the input is not opened" "$(cat "$T/luna.log" 2>/dev/null | grep -c 'launch .*com.webos.app.hdmi1')" "0"
+check "p3: no signal: and the log says why" "$(cat "$T/log" "$D"/*.log /tmp/launcher-takeover*.log 2>/dev/null | grep -c 'has no signal, not opened again' | awk '{print ($1>=1)?"yes":"no"}')" "yes"
+rm -rf "$T/hdmi"
+# another launcher's stand-in over LG Home is left alone
+reset; cp "$APP/appinfo.json" "$T/lg.json"; echo '{"id":"com.webos.app.home","type": "web","vendor": "other"}' > "$APP/appinfo.json"
+echo "other $APP none rw 0 0" > "$T/mounts"
+check "p3: foreign mount: refused" "$(run on | tail -n 1)" "sam-refused"
+run off >/dev/null
+check "p3: foreign mount: still there" "$(mounted)" "yes"
+cp "$T/lg.json" "$APP/appinfo.json"
+
+# ---- 2.3.2 p3a: no restart by itself while an HDMI input is watched ----
+reset; touch "$T/no_list"; : > "$D/allow-restart"; : > "$D/enabled"
+printf '%s\n' '{"returnValue": true, "appId": "com.webos.app.hdmi1"}' > "$T/front"
+run boot >/dev/null
+check "p3a: boot on HDMI: sam is not restarted" "$([ -f "$T/restarts" ] && echo restarted || echo no)" "no"
+check "p3a: boot on HDMI: LG Home's folder is left free" "$(mounted)" "no"
+check "p3a: boot on HDMI: still switched on" "$([ -f "$D/enabled" ] && echo on || echo off)" "on"
+check "p3a: boot on HDMI: put off once, not retried" "$(grep -c 'boot, try' "$T/log")" "1"
+printf '%s\n' '{"returnValue": true, "appId": "tld.my.customlauncher"}' > "$T/front"
+check "p3a: Hearth opened later: done then" "$(run apply | tail -n 1; grep -c '^sam restarted' "$T/restarts")" "applied
+1"
 
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "takeover.sh: all passed" || { echo "takeover.sh: FAILURES"; exit 1; }

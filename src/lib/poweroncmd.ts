@@ -3,14 +3,20 @@
 // src/poweron/guard.sh for the start-up check, and src/poweron/README.md for how to undo it over SSH.
 //
 // How it works: at power-on the TV's boot daemon (bootd) picks the first app. Its configuration, /etc/palm/bootd.json,
-// has a table "firstAppByPowerOnReason" that maps why the TV was switched on to an app: LG uses it for the Netflix and
-// Prime Video buttons (switching the TV on with the Netflix button opens Netflix). For the power button ("remoteKey"),
-// the TV's own button ("localKey") and a cold start ("micomPower") there is no app, so the TV opens the last input:
-// Live TV on most sets. bootd reads /var/luna/preferences/bootd.json instead of its own file when that exists (a
-// writable copy LG left for debugging). This method writes that copy: LG's own file with those three reasons pointed
-// at the chosen app. Every other reason (a phone casting, HDMI-CEC, Wake-on-LAN, timers) is left as LG has it, so the
-// TV still goes where those ask. The app opens behind LG's start-up cover, so nothing else is drawn first. If the app
-// cannot be opened (uninstalled), the TV falls back to its last input as usual.
+// has one of two shapes:
+//   - webOS 4 and newer: a table "firstAppByPowerOnReason" that maps why the TV was switched on to an app: LG uses it
+//     for the Netflix and Prime Video buttons (switching the TV on with the Netflix button opens Netflix). For the
+//     power button ("remoteKey"), the TV's own button ("localKey") and a cold start ("micomPower") there is no app, so
+//     the TV opens the last input: Live TV on most sets. This method writes LG's own file with those three reasons
+//     pointed at the chosen app. Every other reason (a phone casting, HDMI-CEC, Wake-on-LAN, timers) is left as LG
+//     has it, so the TV still goes where those ask.
+//   - webOS 3.x (and any TV whose file has no such table): "common.firstApp.firstAppInNormal" is the one app bootd
+//     opens in normal use. Setting that key sends every power-on reason to the chosen app, including HDMI-CEC and a
+//     network wake-up. firstAppInFirstUse and the other firstApp keys are left as LG has them, so first-use setup
+//     still runs. The network-wake option of the reason table does not apply here.
+// bootd reads /var/luna/preferences/bootd.json instead of its own file when that exists (a writable copy LG left for
+// debugging). The app opens behind LG's start-up cover, so nothing else is drawn first. If the app cannot be opened
+// (uninstalled), the TV falls back to its last input as usual.
 //
 // bootd reads the file only when it starts, which is a full restart of the TV (not waking it from standby), so a
 // change starts working after the TV has restarted once. A small start-up check notes what bootd loaded (so Hearth can
@@ -34,6 +40,8 @@ export const POWER_ON_REASONS = ['remoteKey', 'localKey', 'micomPower'] as const
 export const NETWORK_REASONS = ['wakeOnWiFi', 'wakeOnLan'] as const;
 /** What LG's file has for a reason it does not send to an app (resume Netflix if it was open, else the last input). */
 export const LAST_APP = '{LAST_APP}';
+/** What webOS 3.x LG files have in firstAppInNormal: open the last input. */
+export const LAST_INPUT_APP = '{LAST_INPUT_APP}';
 
 const APP_ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 
@@ -44,39 +52,77 @@ export function isAppId (value: unknown): value is string {
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** LG's start-up file with the power-on reasons sent to `appId` (and the network wake-ups too when `network`), as the
- *  text to write. Throws when the file is not the kind this method knows (no "common.firstAppByPowerOnReason" table), so
- *  nothing is written on such a TV. */
-export function buildOverride (stockText: string, appId: string, network = false): string {
-	if (!isAppId(appId)) throw new Error('Invalid app id');
-	const stock = JSON.parse(stockText) as unknown;
-	if (!isObject(stock) || !isObject(stock.common) || !isObject(stock.common.firstAppByPowerOnReason)) throw new Error('unknown start-up file');
-	const common = stock.common as Json;
-	const table: Json = {...(common.firstAppByPowerOnReason as Json)};
-	// as the PR wrote it (user, P57a: other TVs may honour keys this one's table lacks, so all of them are set; a key bootd does
-	// not know is presumably ignored: untested on webOS 7.6 for micomPower and the network keys)
-	POWER_ON_REASONS.forEach((reason) => { table[reason] = appId; });
-	if (network) NETWORK_REASONS.forEach((reason) => { table[reason] = appId; });
-	return JSON.stringify({...stock, common: {...common, firstAppByPowerOnReason: table}}, null, 4) + '\n';
-}
+/** Which start-up file this is: the reason table (webOS 4+), the single firstAppInNormal key (webOS 3.x), or neither. */
+export type BootdSchema = 'reason' | 'firstApp' | '';
 
-function reasonTable (text: string): Json | null {
+function parseStock (text: string): Json | null {
 	try {
 		const data = JSON.parse(text) as unknown;
-		return isObject(data) && isObject(data.common) && isObject(data.common.firstAppByPowerOnReason) ? data.common.firstAppByPowerOnReason : null;
+		return isObject(data) ? data : null;
 	} catch {
 		return null;
 	}
 }
 
+function firstAppOf (stock: Json): Json | null {
+	return isObject(stock.common) && isObject(stock.common.firstApp) ? stock.common.firstApp : null;
+}
+
+/** Prefer the reason table when it is present: some newer files also carry firstAppInNormal, and those TVs keep the
+ *  webOS 4+ method. */
+export function bootdSchema (text: string): BootdSchema {
+	const stock = parseStock(text);
+	if (!stock || !isObject(stock.common)) return '';
+	if (isObject(stock.common.firstAppByPowerOnReason)) return 'reason';
+	const first = firstAppOf(stock);
+	return first && typeof first.firstAppInNormal === 'string' ? 'firstApp' : '';
+}
+
+/** LG's start-up file with the chosen app set, as the text to write. On the reason-table schema that is the power-on
+ *  reasons (and the network wake-ups too when `network`). On the firstApp schema only firstAppInNormal is changed.
+ *  Throws when the file is not a kind this method knows, so nothing is written on such a TV. */
+export function buildOverride (stockText: string, appId: string, network = false): string {
+	if (!isAppId(appId)) throw new Error('Invalid app id');
+	const stock = JSON.parse(stockText) as unknown;
+	if (!isObject(stock) || !isObject(stock.common)) throw new Error('unknown start-up file');
+	const common = stock.common as Json;
+	if (isObject(common.firstAppByPowerOnReason)) {
+		const table: Json = {...(common.firstAppByPowerOnReason as Json)};
+		// as the PR wrote it (user, P57a: other TVs may honour keys this one's table lacks, so all of them are set; a key bootd does
+		// not know is presumably ignored: untested on webOS 7.6 for micomPower and the network keys)
+		POWER_ON_REASONS.forEach((reason) => { table[reason] = appId; });
+		if (network) NETWORK_REASONS.forEach((reason) => { table[reason] = appId; });
+		return JSON.stringify({...stock, common: {...common, firstAppByPowerOnReason: table}}, null, 4) + '\n';
+	}
+	const first = firstAppOf(stock);
+	if (!first || typeof first.firstAppInNormal !== 'string') throw new Error('unknown start-up file');
+	return JSON.stringify({...stock, common: {...common, firstApp: {...first, firstAppInNormal: appId}}}, null, 4) + '\n';
+}
+
+function reasonTable (text: string): Json | null {
+	const data = parseStock(text);
+	return data && isObject(data.common) && isObject(data.common.firstAppByPowerOnReason) ? data.common.firstAppByPowerOnReason : null;
+}
+
+function firstAppNormal (text: string): unknown {
+	const data = parseStock(text);
+	if (!data || bootdSchema(text) !== 'firstApp') return undefined;
+	const first = firstAppOf(data);
+	return first ? first.firstAppInNormal : undefined;
+}
+
 /** The app a start-up file sends the power button to: an app id, or '' when it does what LG's file does. */
 export function overrideApp (text: string): string {
 	const table = reasonTable(text);
-	const app = table ? table.remoteKey : undefined;
+	if (table) {
+		const app = table.remoteKey;
+		return isAppId(app) ? app : '';
+	}
+	const app = firstAppNormal(text);
 	return isAppId(app) ? app : '';
 }
 
-/** The start-up file also sends network wake-ups to that app. */
+/** The start-up file also sends network wake-ups to that app. The firstApp schema has no separate network keys. */
 export function overrideNetwork (text: string): boolean {
 	const table = reasonTable(text);
 	const app = overrideApp(text);
@@ -99,6 +145,8 @@ export interface PowerOnStatus {
 	foreign: boolean;
 	/** LG's table has the network wake-up keys (not on webOS 7.6: then the network choice is not offered) */
 	networkKeys: boolean;
+	/** this TV uses firstAppInNormal: the chosen app opens for every power-on reason, and the network choice does not apply */
+	everyReason: boolean;
 }
 
 const SEPARATOR = '--- start-up file ---';
@@ -110,11 +158,11 @@ const OURS = `{ [ -f '${OVERRIDE_FILE}' ] && { [ ! -s '${OVERRIDE_FILE}' ] || gr
 
 /** One command for everything Settings shows. Lines of key=value, then the copy itself after SEPARATOR. */
 export const STATUS_COMMAND = [
-	`if grep -q '${OVERRIDE_FILE}' '${BOOTD_BIN}' 2>/dev/null && grep -q firstAppByPowerOnReason '${BOOTD_FILE}' 2>/dev/null; then echo support=yes; else echo support=no; fi`,
+	`if grep -q '${OVERRIDE_FILE}' '${BOOTD_BIN}' 2>/dev/null && grep -q firstAppByPowerOnReason '${BOOTD_FILE}' 2>/dev/null; then echo support=yes; echo schema=reason; elif grep -q '${OVERRIDE_FILE}' '${BOOTD_BIN}' 2>/dev/null && grep -q firstAppInNormal '${BOOTD_FILE}' 2>/dev/null; then echo support=yes; echo schema=firstApp; else echo support=no; echo schema=; fi`,
 	`if [ -f '${OVERRIDE_FILE}' ]; then echo override=yes; else echo override=no; fi`,
 	`if ${OURS}; then echo ours=yes; else echo ours=no; fi`,
 	`echo "loaded=$(cat '${LOADED_FILE}' 2>/dev/null)"`,
-	`if grep -q wakeOnWiFi '${BOOTD_FILE}' 2>/dev/null; then echo networkkeys=yes; else echo networkkeys=no; fi`,
+	`if grep -q firstAppByPowerOnReason '${BOOTD_FILE}' 2>/dev/null && grep -q wakeOnWiFi '${BOOTD_FILE}' 2>/dev/null; then echo networkkeys=yes; else echo networkkeys=no; fi`,
 	`echo '${SEPARATOR}'`,
 	`cat '${OVERRIDE_FILE}' 2>/dev/null; true`
 ].join('; ');
@@ -136,6 +184,7 @@ export function parseStatus (output: string): PowerOnStatus | null {
 	const loaded = isAppId(loadedApp) && loadedApp !== 'stock' ? loadedApp : '';
 	const file = output.slice(at + SEPARATOR.length);
 	const chosen = ours ? overrideApp(file) : '';
+	const everyReason = fields.schema === 'firstApp';
 	return {
 		supported: fields.support === 'yes',
 		chosen,
@@ -143,7 +192,8 @@ export function parseStatus (output: string): PowerOnStatus | null {
 		loaded,
 		loadedNetwork: !!loaded && loadedExtra === 'network',
 		foreign: override && !ours,
-		networkKeys: fields.networkkeys === 'yes'
+		networkKeys: !everyReason && fields.networkkeys === 'yes',
+		everyReason
 	};
 }
 

@@ -27,6 +27,7 @@ import {INPUTS_TESTS} from './probeinputs';
 import {NOTICE_TESTS} from './probenotice';
 import {ONLINE_TESTS} from './probeonline';
 import {EPL_TESTS} from './probeepl';
+import {MEDIA_TESTS} from './probemedia';
 import {NRSIM_TESTS} from './probenrsim';
 
 export interface ProbeResult {
@@ -168,7 +169,7 @@ function testOrder (t: ProbeTest): [number, string] {
 	return m ? [parseInt(m[1], 10), m[2]] : [9999, ''];
 }
 
-export const PROBE_TESTS: ProbeTest[] = BASE_TESTS.concat(KEY_TESTS, PERF_TESTS, MORE_TESTS, STORAGE_TESTS, INSTALL_TESTS, MAPPER_TESTS, SAVER_PROBE_TESTS, BOOT_TESTS, VIDEO_TESTS, UP_TESTS, TIMELINE_TESTS, VIDEOPATH_TESTS, WALL_TESTS, INPUTS_TESTS, NOTICE_TESTS, ONLINE_TESTS, EPL_TESTS, NRSIM_TESTS)
+export const PROBE_TESTS: ProbeTest[] = BASE_TESTS.concat(KEY_TESTS, PERF_TESTS, MORE_TESTS, STORAGE_TESTS, INSTALL_TESTS, MAPPER_TESTS, SAVER_PROBE_TESTS, BOOT_TESTS, VIDEO_TESTS, UP_TESTS, TIMELINE_TESTS, VIDEOPATH_TESTS, WALL_TESTS, INPUTS_TESTS, NOTICE_TESTS, ONLINE_TESTS, EPL_TESTS, MEDIA_TESTS, NRSIM_TESTS)
 	.map((t, i) => ({t, i, k: testOrder(t)}))
 	.sort((a, b) => a.k[0] - b.k[0] || (a.k[1] < b.k[1] ? -1 : a.k[1] > b.k[1] ? 1 : 0) || a.i - b.i)
 	.map((x) => x.t);

@@ -33,6 +33,8 @@ const RIGHT_WIDTH = 50;    // page 2, right column (events); P94b: was 60
 export const DENSE_ROWS = 22;   // event rows in the right column (28 ran off the bottom of the TV's screen)
 const APP_STORAGE = '/mnt/lg/appstore';
 export const REPORT_FILE = '/tmp/hearth-debug.txt';
+/** 2.3.2 p2: with the Debug tab on the report is also copied here (kept across restarts). */
+export const REPORT_KEEP_FILE = '/media/developer/hearth-debug.txt';
 
 const clip = (s: string, width: number = WIDTH): string => (s.length > width ? s.slice(0, width - 1) + '…' : s);
 const gb = (mb: number): string => (mb < 0 ? '?' : mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB');

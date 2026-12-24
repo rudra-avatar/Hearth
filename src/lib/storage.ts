@@ -199,6 +199,8 @@ export interface UserConfig {
 	homeAlign: FavAlign;
 	/** a watcher opens this launcher whenever LG Home comes to the front (kept running whenever the launcher opens) */
 	replaceHome: boolean;
+	/** 2.3.2 p5e (webOS 3, with the helper): Back from the last app opens Hearth */
+	backReopen: boolean;
 	/** "Set Hearth as the TV's Home app" (experimental, webOS 4.x; PR #18): Hearth's id is in the TV's Home app setting; see src/homeapp */
 	homeApp: boolean;
 	/** the app that setting named before Hearth, put back when it is switched off ('' when not known) */
@@ -306,6 +308,10 @@ export interface UserConfig {
 	showSystem: boolean;
 	/** R10: the Hearth Settings tile is hidden (hold OK on an app opens Settings; Down x5 on Home shows the tile until the next start) */
 	hideSettings: boolean;
+	/** 2.3.2 p5a: the Essentials tab is left out of Settings (the chosen rows stay saved) */
+	hideEssentials: boolean;
+	/** w1: also change the wallpaper slideshow while Hearth is in front (off: only after being away and at a restart) */
+	wallpaperInFront: boolean;
 	/** the home row shows the most opened tiles first (Settings -> Apps / Sources, "Most used"; before 2.1.6 "Order by last opened", same saved key); the manual order stays saved */
 	orderByRecent: boolean;
 	/** "Reassign remote buttons" (P61, from PR #19 by Obednal97): what the remote's app buttons do instead; see remapcmd.ts */
@@ -402,6 +408,7 @@ export const DEFAULT_CONFIG: UserConfig = {
 	favAlign: 'center',
 	homeAlign: 'center',
 	replaceHome: false,
+	backReopen: false,
 	homeApp: false,
 	homeAppPrevious: '',
 	preloadOff: 0,
@@ -457,6 +464,8 @@ export const DEFAULT_CONFIG: UserConfig = {
 	inputStatus: true,
 	showSystem: false,                // P41c: same
 	hideSettings: false,              // R10: additive, off
+	hideEssentials: false,            // 2.3.2 p5a: additive, off (the tab shows)
+	wallpaperInFront: false,          // 2.3.2 w1: additive, off (no change while in front)
 	orderByRecent: false,
 	remap: DEFAULT_REMAP,
 	remapKept: false,
@@ -493,11 +502,11 @@ function ranged (value: unknown, name: RangeName): number {
 
 /** p27: switches and values that describe what is installed or set up on THIS TV (helper, Home key, power-on app, saver, keep-ready, remote, video wallpaper): an import never copies them, and the P41f reset leaves them alone. */
 export const TV_STATE_KEYS: readonly (keyof UserConfig)[] = [
-	'replaceHome', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'passiveHome', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle',
+	'replaceHome', 'backReopen', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'passiveHome', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle',
 	'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive', 'powerOnApp', 'powerOnNetwork', 'remoteModel', 'remap', 'remapKept', 'videoWall', 'videoWallPath', 'defaultsV'];
 
 /** Fields left alone by the P41f reset: the user's own apps, order, names and favourites, and everything installed on the TV (TV_STATE_KEYS). p28 (W-J): `favAlign` is a Look row, so the reset now resets it too; `textSize` (System) stays. */
-const KEPT_ON_RESET: readonly (keyof UserConfig)[] = (['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'links', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings'] as (keyof UserConfig)[])
+const KEPT_ON_RESET: readonly (keyof UserConfig)[] = (['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'links', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings', 'hideEssentials'] as (keyof UserConfig)[])
 	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize']);
 
 /** P41f: the saved settings with every look, widget, wallpaper, home-row and quiet-mode value at its default. */
@@ -611,6 +620,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		homeAlign: parsed.homeAlign && (FAV_ALIGN_VALUES as readonly string[]).includes(parsed.homeAlign) ? (parsed.homeAlign as FavAlign) : 'center',
 		showDebug: parsed.showDebug === true,
 		replaceHome: parsed.replaceHome === true,
+		backReopen: parsed.backReopen === true,
 		homeApp: parsed.homeApp === true,
 		homeAppPrevious: typeof parsed.homeAppPrevious === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.homeAppPrevious) ? parsed.homeAppPrevious : '',
 		powerOnApp: typeof parsed.powerOnApp === 'string' && /^[A-Za-z0-9._-]+$/.test(parsed.powerOnApp) ? parsed.powerOnApp : '',
@@ -666,6 +676,8 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		inputStatus: parsed.inputStatus !== false,   // P41c: a saved setting without the field (updaters) reads as On; an explicit Off stays
 		showSystem: parsed.showSystem !== false,
 		hideSettings: parsed.hideSettings === true,
+		hideEssentials: parsed.hideEssentials === true,
+		wallpaperInFront: parsed.wallpaperInFront === true,
 		orderByRecent: parsed.orderByRecent === true,
 		remap: cleanRemap(parsed.remap),
 		remapKept: parsed.remapKept === true,

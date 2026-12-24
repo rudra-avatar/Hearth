@@ -3,7 +3,7 @@
 # only); nothing to copy by hand. See README.md in this folder.
 #
 # That setting writes /var/luna/preferences/bootd.json, a copy of the TV's /etc/palm/bootd.json that sends the power
-# button to the chosen app. The TV's boot daemon reads it when it starts. At each start this script:
+# button (or, on webOS 3.x, firstAppInNormal) to the chosen app. The TV's boot daemon reads it when it starts. At each start this script:
 #   1. notes in $LOADED which app bootd has just loaded ("<app>", "<app>+network", "stock" for none), so Hearth can say
 #      when a restart is needed;
 #   2. if Hearth is uninstalled, removes the copy (the TV is back to its own behaviour from the next start);
@@ -37,8 +37,13 @@ check () {
         echo "removed: empty"; return 0
     fi
     # what bootd read a moment ago, taken from the copy itself: the power button's app, and whether network wake-ups go
-    # to it too (Hearth writes one key per line)
-    app=$(sed -n 's/.*"remoteKey": *"\([^"]*\)".*/\1/p' "$OVERRIDE" 2>/dev/null | head -n 1)
+    # to it too (Hearth writes one key per line). webOS 3.x copies have no remoteKey: then firstAppInNormal is the app.
+    # A reason-table copy always has remoteKey, so firstAppInNormal on those files ({LAST_INPUT_APP}) is not used.
+    if grep -q '"remoteKey"' "$OVERRIDE" 2>/dev/null; then
+        app=$(sed -n 's/.*"remoteKey": *"\([^"]*\)".*/\1/p' "$OVERRIDE" 2>/dev/null | head -n 1)
+    else
+        app=$(sed -n 's/.*"firstAppInNormal": *"\([^"]*\)".*/\1/p' "$OVERRIDE" 2>/dev/null | head -n 1)
+    fi
     case "$app" in ""|*[!A-Za-z0-9._-]*) app="" ;; esac
     net=$(sed -n 's/.*"wakeOnWiFi": *"\([^"]*\)".*/\1/p' "$OVERRIDE" 2>/dev/null | head -n 1)
     extra=""; [ -n "$app" ] && [ "$net" = "$app" ] && extra="+network"

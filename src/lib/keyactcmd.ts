@@ -6,7 +6,7 @@
 
 export const KEYACT_DIR = '/media/developer/launcher-homekey';
 export const KEYACT_SCRIPT = `${KEYACT_DIR}/keyact.sh`;
-export const KEYACT_MARK = 'keyact-v2';
+export const KEYACT_MARK = 'keyact-v4';
 export const KEYACT_LOG = '/tmp/hearth-keyact.log';
 
 export interface KeyAction {
@@ -17,6 +17,8 @@ export interface KeyAction {
 
 /** The actions, in the order the screen lists them. "System settings" is no script (a plain launch), see maptargets.ts. */
 export const KEY_ACTIONS: KeyAction[] = [
+	{id: 'hearthsettings', tested: false},
+	{id: 'recentapps', tested: false},
 	{id: 'screenoff', tested: true},
 	{id: 'standby', tested: false},
 	{id: 'saver', tested: false},
@@ -30,6 +32,20 @@ export const KEY_ACTIONS: KeyAction[] = [
 ];
 
 const IDS = KEY_ACTIONS.map((a) => a.id);
+
+/** 2.3.2 p5a: the launch parameter that asks Hearth to show its Settings (`{"hearthOpen":"settings"}`). */
+export const OPEN_PARAM = 'hearthOpen';
+
+/** What launch parameters (object or JSON text) ask Hearth to show: 'settings', 'recents' (p5c) or ''. */
+export function openRequest (raw: unknown): 'settings' | 'recents' | '' {
+	try {
+		const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+		const want = v && typeof v === 'object' ? (v as Record<string, unknown>)[OPEN_PARAM] : '';
+		return want === 'settings' || want === 'recents' ? want : '';
+	} catch (e) {
+		return '';
+	}
+}
 
 /** The command the key hook runs for an action. */
 export const keyActionCommand = (id: string): string => `sh ${KEYACT_SCRIPT} ${id}`;
@@ -78,6 +94,8 @@ export const KEYACT_SCRIPT_TEXT = [
 	'step () { cur=$(get "$1"); case "$cur" in \'\'|*[!0-9]*) say "$1" "no number ($cur)"; return ;; esac; n=$((cur + $2)); [ "$n" -lt 0 ] && n=0; [ "$n" -gt 100 ] && n=100; put "$1" "$n"; }',
 	'call () { r=$("$LUNA" -n 1 -w 5000 "$1" "$2" 2>&1 </dev/null | tr -d "\\n" | cut -c1-70); say "$3" "$r"; }',
 	'case "$1" in',
+	'  hearthsettings) call luna://com.webos.service.applicationmanager/launch \'{"id":"tld.my.customlauncher","params":{"hearthOpen":"settings"}}\' hearthsettings ;;',
+	'  recentapps) call luna://com.webos.service.applicationmanager/launch \'{"id":"tld.my.customlauncher","params":{"hearthOpen":"recents"}}\' recentapps ;;',
 	'  screenoff) call $P/turnOffScreen \'{}\' screenoff ;;',
 	'  standby) call $P/powerOff \'{"reason":"remoteKey"}\' standby ;;',
 	'  saver) call $P/turnOnScreenSaver \'{}\' saver ;;',

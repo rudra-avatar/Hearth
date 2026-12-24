@@ -1,4 +1,6 @@
 import {Component} from 'preact';
+import {TIMING} from '../config/constants';
+import {log} from '../lib/log';
 import {CheckMark, Glyph, SourceGlyph, type GlyphName} from './Glyph';
 import {iconPath} from '../lib/sourceicons';
 import {monoFor, monoIconsOn, monoVersion} from '../lib/monoicon';
@@ -38,6 +40,8 @@ interface Props {
 	dimmed?: boolean;
 	onHover?: (e: MouseEvent) => void;
 	onActivate?: () => void;
+	/** 2.3.2 p5b: the Magic Remote pointer held on the tile (home row only) */
+	onHold?: () => void;
 }
 
 function sameArrows (a?: {left: boolean; right: boolean}, b?: {left: boolean; right: boolean}): boolean {
@@ -59,7 +63,31 @@ export class Tile extends Component<Props> {
 	}
 
 	private hover = (e: MouseEvent) => { if (this.props.onHover) this.props.onHover(e); };
-	private activate = () => { if (this.props.onActivate) this.props.onActivate(); };
+	// 2.3.2 p5b: pointer hold. Only a TV that reports the press when OK goes down gets it; one that sends press and release together behaves as before.
+	// The two log lines show which it is.
+	private holdTimer = 0;
+	private downAt = 0;
+	private held = false;
+	private cancelHold = () => { window.clearTimeout(this.holdTimer); this.holdTimer = 0; };
+	private down = (e: MouseEvent) => {
+		this.cancelHold();
+		this.held = false;
+		if (!this.props.onHold || e.button) return;
+		this.downAt = Date.now();
+		this.holdTimer = window.setTimeout(() => {
+			this.held = true;
+			log('pointer: hold on a tile');
+			if (this.props.onHold) this.props.onHold();
+		}, TIMING.pointerHoldMs);
+	};
+	private activate = () => {
+		this.cancelHold();
+		if (this.held) { this.held = false; return; }          // the release after a hold does not open the app
+		if (this.props.onHold) log(`pointer: click, ${this.downAt ? Date.now() - this.downAt + ' ms after the press' : 'no press seen'}`);
+		this.downAt = 0;
+		if (this.props.onActivate) this.props.onActivate();
+	};
+	componentWillUnmount () { this.cancelHold(); }
 
 	render () {
 		const {model, focused, lifted, checked, dimmed, arrows} = this.props;
@@ -67,7 +95,7 @@ export class Tile extends Component<Props> {
 		const mono = monoIconsOn() && model.imageUrl ? monoFor(model.imageUrl, this.again) : null;
 		const classes = ['tile', focused && 'tile--focused', lifted && 'tile--lifted', arrows && 'tile--moving', (dimmed || model.disconnected) && 'tile--dimmed', model.note && 'tile--noted'].filter(Boolean).join(' ');
 		return (
-			<div class={classes} onMouseEnter={this.hover} onClick={this.activate}>
+			<div class={classes} onMouseEnter={this.hover} onMouseDown={this.down} onMouseUp={this.cancelHold} onMouseLeave={this.cancelHold} onClick={this.activate}>
 				<div class="tile__frame">
 				<div class="tile__box" style={model.color && !model.imageUrl ? {background: model.color} : undefined}>
 					{model.imageUrl

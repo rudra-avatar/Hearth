@@ -455,6 +455,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 							selected={at.cols[r]}
 							onSelect={(col) => { pendingKey.current = null; setPosition({row: r, cols: at.cols.map((c, i) => (i === r ? col : c))}); }}
 							onActivate={(col) => { if (!moveRef.current) onActivate(items[start + col]); }}
+							onHold={onLongPress ? (col) => { if (!moveRef.current && !quietRef.current) onLongPress(items[start + col]); } : undefined}
 							edgeSpeed={edgeSpeedFactor(appearance.scrollSpeed)}
 							tileSize={tileSize}
 							tileGap={tileGap}

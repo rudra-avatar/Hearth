@@ -75,6 +75,13 @@ The MIT licence text of that project:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+Added in 2.3.2:
+
+| Project | Licence | Used for |
+|---|---|---|
+| [Glasshouse](https://github.com/rorygallagher2024/glasshouse) | MIT, © 2026 Rory Gallagher | Ideas followed for the screen saver (lifting the panel-care hold only after the TV refuses the saver, not taking the video decoder from another app, the manual screen saver mode on webOS 10 and newer) and for *Replace LG Home with SAM* (checking the HDMI signal and restarting the input service after a SAM restart). |
+| [Lightkeeper](https://github.com/chiotas/lightkeeper) | MIT, © 2026 Francesco Gola | The ideas for webOS 3: opening the launcher when Back leaves no app in front, and scaling the page up as well as down. Hearth's code is its own. |
+
 ## Bundled screen saver video
 
 `saver/builtin.mp4` (source `public/saver/builtin.mp4`): a short night fireplace clip from Vecteezy, supplied by the maintainer as free to use with attribution. The audio track was removed; the picture is unchanged. Attribution, as the site asks: <a href="https://www.vecteezy.com/free-videos/night">Night Stock Videos by Vecteezy</a>. It plays only when the user chooses *Built-in video screen saver*.

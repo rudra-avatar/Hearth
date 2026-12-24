@@ -8,7 +8,7 @@ import {log} from './log';
 import {isWebOS} from './luna';
 import type {InstallStep} from './homehookcmd';
 import {
-	ABANDON_COMMAND, READ_NEW_COMMAND, READ_STOCK_COMMAND, REMOVE_COMMAND, RESTART_COMMAND, STATUS_COMMAND, buildOverride,
+	ABANDON_COMMAND, READ_NEW_COMMAND, READ_STOCK_COMMAND, REMOVE_COMMAND, RESTART_COMMAND, STATUS_COMMAND, bootdSchema, buildOverride,
 	finishCommand, parseStatus, powerOnMessage, writeSteps, type PowerOnResult, type PowerOnStatus
 } from './poweroncmd';
 import {t as tt} from '../i18n';
@@ -48,32 +48,42 @@ export function setPowerOnApp (appId: string, network = false): Promise<PowerOnO
 		if (!status.supported) return {result: 'unsupported', detail: '', status};
 		if (status.foreign) return {result: 'foreign', detail: '', status};
 		return exec(READ_STOCK_COMMAND, 6000).then((stock) => {
+			const schema = bootdSchema(stock);
+			if (!schema) throw new Error("the TV's start-up file is not the kind Hearth knows");
+			// firstAppInNormal already covers every power-on reason; the network flag of the reason table does not apply
+			const useNetwork = schema === 'reason' && network;
 			let override: string;
-			try { override = buildOverride(stock, appId, network); }
+			try { override = buildOverride(stock, appId, useNetwork); }
 			catch { throw new Error("the TV's start-up file is not the kind Hearth knows"); }
 			return run(writeSteps(lf(guardSh), override, appId))
 				.then(() => exec(READ_NEW_COMMAND, 6000))
 				.then((written) => {
 					if (written.trim() !== override.trim()) throw new Error('the file did not read back the same');
-					return exec(finishCommand(appId, network), 10000);
+					return exec(finishCommand(appId, useNetwork), 10000);
 				})
 				.then((out) => {
 					if (!/finished/.test(out)) throw new Error('the last step did not finish');
 					return readPowerOn();
 				})
 				.then((now): PowerOnOutcome => {
-					if (!now || now.chosen !== appId || now.network !== network) return {result: 'failed', detail: tt('poweron.theTvDidNotKeep'), status: now};
-					log(`Power-on app: ${appId}${network ? ' (network wake-ups too)' : ''} (from the next start)`);
+					if (!now || now.chosen !== appId || now.network !== useNetwork) return {result: 'failed', detail: tt('poweron.theTvDidNotKeep'), status: now};
+					log(`Power-on app: ${appId}${useNetwork ? ' (network wake-ups too)' : ''} (from the next start)`);
 					return {result: 'applied', detail: '', status: now};
+				})
+				.catch((error: Error): Promise<PowerOnOutcome> => {
+					log(`Power-on app: not set: ${why(error)}`);
+					return exec(ABANDON_COMMAND, 6000).catch(() => '')
+						.then(() => readPowerOn())
+						// a slow last step can time out here and still finish on the TV: what the TV has now decides
+						.then((now): PowerOnOutcome => (now && now.chosen === appId && now.network === useNetwork
+							? {result: 'applied', detail: '', status: now}
+							: {result: 'failed', detail: why(error), status: now}));
 				});
 		}).catch((error: Error): Promise<PowerOnOutcome> => {
 			log(`Power-on app: not set: ${why(error)}`);
 			return exec(ABANDON_COMMAND, 6000).catch(() => '')
 				.then(() => readPowerOn())
-				// a slow last step can time out here and still finish on the TV: what the TV has now decides
-				.then((now): PowerOnOutcome => (now && now.chosen === appId && now.network === network
-					? {result: 'applied', detail: '', status: now}
-					: {result: 'failed', detail: why(error), status: now}));
+				.then((now): PowerOnOutcome => ({result: 'failed', detail: why(error), status: now}));
 		});
 	});
 }

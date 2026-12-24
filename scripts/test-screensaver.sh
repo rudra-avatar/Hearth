@@ -16,6 +16,10 @@ cat > "$T/luna" <<'EOF'
 #!/bin/sh
 printf "%s\n" "$*" >> "$T_LUNA"
 case "$*" in
+    *"-i luna://com.webos.service.tvpower"*) cat "$T_STATE/reports" 2>/dev/null ;;
+    *videooutput/getStatus*) cat "$T_STATE/vstatus" 2>/dev/null ;;
+    *com.webos.media/getForegroundAppInfo*) cat "$T_STATE/media" 2>/dev/null ;;
+    *applicationmanager/getForegroundAppInfo*) echo '{"returnValue": true, "appId": "some.app"}' ;;
     *releaseBlockSystemApp*) touch "$T_STATE/released"; echo '{"returnValue": true}' ;;
     *blockSystemApp*) if [ -n "$FAIL_BLOCK" ]; then echo '{"returnValue": false, "errorText": "refused"}'; else echo '{"returnValue": true}'; fi ;;
     *turnOnScreenSaver*) if [ -n "$FAIL_SHOW" ]; then echo '{"returnValue": false, "errorText": "busy"}'; exit 1; fi; echo '{"returnValue": true}' ;;
@@ -165,6 +169,19 @@ DRY_RUN=1 sh "$T/dir/screensaver.sh" boot >/dev/null 2>&1
 check "boot without Hearth removes its own folder" "$([ -d "$T/dir" ] && echo left || echo gone)" gone
 check "boot without Hearth removes the link" "$([ -e "$T/init/49" ] && echo left || echo gone)" gone
 check "boot without Hearth takes the mount off" "$(wc -l < "$T/mounts" | tr -d ' ')" 0
+
+# ---- 2.3.2 p4/p5: a refused saver request is asked again, but not over a playing video ----
+mkdir -p "$T/dir"; cp "$S/screensaver.sh" "$T/dir/"; : > "$T/dir/enabled"; echo '{}' > "$T/launcher/appinfo.json"
+printf '%s\n' '{"returnValue":true,"state":"Active","processing":"Request Screen Saver"}' '{"returnValue":true,"state":"Active","processing":"Screen On"}' > "$T/state/reports"
+echo Active > "$T/state/power"; echo "Screen Saver" > "$T/state/power_seq"; : > "$T/lunalog"
+DRY_RUN=1 sh "$T/dir/screensaver.sh" eplwatch >/dev/null 2>&1
+check "p4: refused: lifted, asked again" "$(grep -c 'turnOnScreenSaver' "$T/lunalog")" 1
+echo '{"video":[{"sink":"MAIN","connected":true,"connectedSource":"VDEC","appId":"netflix"}]}' > "$T/state/vstatus"; : > "$T/lunalog"
+DRY_RUN=1 sh "$T/dir/screensaver.sh" eplwatch >/dev/null 2>&1
+check "p5: unreported player counts as playing: not asked again" "$(grep -c 'turnOnScreenSaver' "$T/lunalog")" 0
+echo '{"foregroundAppInfo":[{"playState":"paused"}]}' > "$T/state/media"; echo "Screen Saver" > "$T/state/power_seq"; : > "$T/lunalog"
+DRY_RUN=1 sh "$T/dir/screensaver.sh" eplwatch >/dev/null 2>&1
+check "p5: paused: asked again" "$(grep -c 'turnOnScreenSaver' "$T/lunalog")" 1
 
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "screensaver script: all ok"

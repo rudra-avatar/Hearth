@@ -6,7 +6,7 @@
 import guardSh from '../bootguard/guard.sh?raw';
 import {LEGACY} from '../config/features';
 import {exec} from './apps';
-import {guardAllowed, type GuardChange} from './bootguardcmd';
+import {guardActive, guardAllowed, type GuardChange} from './bootguardcmd';
 import {planChange, planStart, traceLines} from './bootguardflow';
 import {installSteps, READ_MARKER_COMMAND, READ_TRACE_COMMAND, REACHED_COMMAND, REMOVE_GUARD_COMMAND, writeMarkerCommands} from './bootguardsh';
 import {parseExit, withStatus} from './homehookcmd';
@@ -29,8 +29,11 @@ export function noteGuardChange (change: GuardChange): Promise<boolean> {
 	return exec(READ_MARKER_COMMAND, 6000).then((text) => {
 		const plan = planChange(text, change);
 		if (plan.action === 'remove') return run([REMOVE_GUARD_COMMAND]);
-		if (plan.action === 'marker') return run(writeMarkerCommands(plan.state));
-		return run(installSteps(lf(guardSh), plan.state).map((step) => step.command)).then((ok) => (ok ? true : run([REMOVE_GUARD_COMMAND]).then(() => false)));
+		// a guard that is already on gets the current script too (an older one would not know the mark or a chosen app)
+		return run(installSteps(lf(guardSh), plan.state).map((step) => step.command)).then((ok) => {
+			if (ok || plan.action === 'marker') return ok;          // never take away a guard that was already there
+			return run([REMOVE_GUARD_COMMAND]).then(() => false);
+		});
 	}).catch(() => false);
 }
 
@@ -45,6 +48,8 @@ export function guardAtStart (): Promise<GuardStart> {
 		const plan = planStart(text);
 		if (plan.action === 'reached') return run([REACHED_COMMAND]).then((): GuardStart => 'ok');
 		if (plan.action === 'reverted') return run(plan.clear === 'remove' ? [REMOVE_GUARD_COMMAND] : writeMarkerCommands(plan.state)).then((): GuardStart => 'reverted');
+		// every start leaves the script's "Hearth was here" mark, also before the boot is counted (the script reads it at the next count)
+		if (guardActive(plan.state)) return run([REACHED_COMMAND]).then((): GuardStart => 'ok');
 		return Promise.resolve('ok');
 	}, (): GuardStart => 'unreachable');
 }

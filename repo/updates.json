@@ -2,6 +2,18 @@
   "format": 1,
   "versions": [
     {
+      "version": "2.3.2",
+      "date": "2026-12-24",
+      "summary": [
+        "A screen saver that steps aside for videos in other apps, and a safer Replace LG Home with SAM.",
+        "New remote button jobs (Hearth Settings, Recent apps), hold the pointer on a tile for its menu, hide the Essentials tab.",
+        "A wallpaper slideshow fix; on webOS 3 the power-on app works on more TVs (experimental); a guide for Home Chooser."
+      ],
+      "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.2/tld.my.customlauncher_2.3.2_all.ipk",
+      "sha256": "129f5e7fb602a041900e2b614b0430873f1bc26860bbe55ce96946acbde16e3a",
+      "size": 20744626
+    },
+    {
       "version": "2.3.1",
       "date": "2026-12-10",
       "summary": [

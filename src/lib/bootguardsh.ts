@@ -42,7 +42,7 @@ export function installSteps (guardSh: string, state: GuardState): InstallStep[]
 }
 
 /** Both rows are off: the link, the script and the marker go; the boot trace stays (so the cause of a hang can still be read). */
-export const REMOVE_GUARD_COMMAND = `rm -f '${GUARD_LINK}' '${GUARD_SCRIPT}' '${GUARD_SCRIPT}${NEW}' '${INPUT_PARAMS_FILE}' '${GUARD_FILE}' '${GUARD_FILE}${NEW}' '${GUARD_FILE}.tmp'; sync; if [ -e '${GUARD_SCRIPT}' ] || [ -e '${GUARD_FILE}' ]; then echo kept; else echo removed; fi`;
+export const REMOVE_GUARD_COMMAND = `rm -f '${GUARD_LINK}' '${GUARD_SCRIPT}' '${GUARD_SCRIPT}${NEW}' '${INPUT_PARAMS_FILE}' '${GUARD_FILE}' '${GUARD_FILE}${NEW}' '${GUARD_FILE}.tmp' '${GUARD_DIR}/seen'; sync; if [ -e '${GUARD_SCRIPT}' ] || [ -e '${GUARD_FILE}' ]; then echo kept; else echo removed; fi`;
 
 /** The trace, newest boot last, for the Debug report and for sending to the developer. */
 export const READ_TRACE_COMMAND = `cat '${BOOT_TRACE}.old' '${BOOT_TRACE}' 2>/dev/null; true`;

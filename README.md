@@ -1,646 +1,56 @@
 <p align="center"><img src="public/largeIcon.png" alt="Hearth icon" width="120"></p>
 
-# Hearth for WebOS: a fast, calm home screen for webOS TVs
+# Hearth for WebOS
 
-**Hearth for WebOS** is made only for TVs that run webOS.
-
-It works from **webOS 3 up to the newest versions (webOS 25/26)** and it is **designed for speed**: it starts almost instantly, scrolls smoothly and everything is adjustable from the remote.
-
-It replaces the busy home screen with something quiet:
-
-- a **clock with the date and the weather**
-- **your apps and TV inputs in one row** along the bottom
-- a background that is plain **OLED black**, a **picture**, or a **slideshow** (your own photos or the 25 bundled photos)
-
-It is a normal webOS app (app ID `tld.my.customlauncher`). On a rooted TV it can also become the screen the TV starts into and the one the Home button opens.
-
-**Old and new web views:** one install file runs on **Chromium 38** (webOS 3) and on **Chromium 53 and newer** (webOS 4 up to the newest). A small loader picks the right build when the app starts.
-
-> **Reference device:** an LG TV on firmware **04.60.90 (webOS 7.6.0)**, rooted with the Homebrew Channel. That is where everything is tested. Other TVs are covered by user reports (see *What works on which TV*). Parts that were not tested on a TV are marked **experimental** below.
-
-**New to all this?** The [guides](https://rudra-avatar.github.io/Hearth/) start from a plain TV and explain every word, step by step: [Beginners guide](https://rudra-avatar.github.io/Hearth/BEGINNERS-GUIDE/), [every feature](https://rudra-avatar.github.io/Hearth/customizing/), [Troubleshooting](https://rudra-avatar.github.io/Hearth/troubleshooting/).
+A fast, calm home screen for LG webOS TVs (webOS 3 to 26): a clock, the weather and your apps and inputs in one row, on black, a picture or a slideshow.
 
 ![Hearth home screen with a favourites row](docs/screenshots/home-favourites.jpg)
 
-<details>
-<summary>More screenshots</summary>
+**[Guide](https://rudra-avatar.github.io/Hearth/)** · [Beginners guide](https://rudra-avatar.github.io/Hearth/BEGINNERS-GUIDE/) · [Tested TVs](https://rudra-avatar.github.io/Hearth/COMPATIBILITY/) · [Troubleshooting](https://rudra-avatar.github.io/Hearth/troubleshooting/) · [Releases](../../releases)
 
-| | |
-|---|---|
-| ![Dark mono icons](docs/screenshots/home-dark-mono.jpg) | ![Clouds wallpaper](docs/screenshots/home-clouds.jpg) |
-| ![Fish photo, the starting wallpaper](docs/screenshots/home-fish.jpg) | ![Warm graphite theme](docs/screenshots/home-warm.jpg) |
-| ![Teal theme](docs/screenshots/home-teal.jpg) | ![Lava wallpaper](docs/screenshots/home-lava.jpg) |
-| ![Ocean wallpaper](docs/screenshots/home-ocean.jpg) | ![Misty mountains wallpaper](docs/screenshots/home-mist.jpg) |
-| ![Hold OK on an app for its menu](docs/screenshots/app-menu.jpg) | ![Home with the weather line](docs/screenshots/home-weather.jpg) |
-| ![Quiet mode: only the clock stays](docs/screenshots/quiet-mode.jpg) | ![Back opens the Recent apps panel](docs/screenshots/recents.jpg) |
+## Install
 
-</details>
+1. On the TV, open the **Homebrew Channel**, then **Settings**, then **Add repository**.
+2. Enter this address:
 
-<details>
-<summary><b>What it does</b></summary>
-
-
-- **Clock, date and weather.**
-  - 27 typefaces; adjustable size, thickness, shadow, colour, opacity, position and alignment
-  - 12-hour, 24-hour or "same as the TV"
-  - The weather line (temperature, conditions, today's high and low) comes from [Open-Meteo](https://open-meteo.com), needs no account, and can be switched off
-  - Pick a city from a list grouped by country (up to 50 each), search for any place over the internet, or add your own cities with a custom theme
-  - A live preview sits beside the Widget settings
-- **Your apps and inputs in one row.**
-  - Choose what is shown, or hold OK on an app for *Reorder home row*, *Add to favourites*, *Hide* and *Uninstall*
-  - **Reorder home row** moves apps right on the Home screen: OK picks an app up, the arrow keys move it, OK puts it down
-  - **Favourites** make a short row of your most used apps (Down shows all the others)
-  - **Most used** puts the apps you open most first
-  - Back on the home row opens the **Recent apps** panel (rooted TVs)
-  - Inputs with nothing plugged in are greyed out and a connected device's name shows under its input (rooted TVs)
-- **Essentials tab.** The settings most people change on one tab (theme, wallpaper, widget, screen saver, quiet mode, icon size). *Edit Essentials* adds, removes and reorders its rows.
-- **Help and previews in Settings.** A short help text sits beside the focused row, and rows that change the look show a live preview of the home screen.
-- **Your own names and icons.** Hold OK on an app or input in Settings to rename it and pick a different icon, or use your own picture from a USB drive or the TV's storage (rooted TVs).
-- **Looks.**
-  - Six dark themes: OLED black, Calm blue-grey, Midnight blue, Deep forest, Deep teal, Warm graphite
-  - Eight icon styles (including *Glyph*, shapes without a tile) with dark or light tiles, icon colour and opacity (see *Icon styles* below)
-  - One or two rows, margins, app-name font and size
-- **Custom themes** (rooted). Load a zip with colours, fonts, icons, app order and names, cities and a wallpaper, or export your apps as a starting point. See *Custom themes* below.
-- **Wallpaper.** Plain black, one picture, a slideshow of a whole folder (USB drive or the TV's storage, subfolders too), the bundled photos, a looping video, or fresh photos from the internet (Wallhaven, Picsum or Bing; no root needed). Pictures and videos can be sent from your phone by QR code (rooted).
-- **Network folder** (rooted, experimental). Use pictures, icons, themes, language files and screen saver pictures from a NAS or PC on your home network (SMB share, read only). See *Network folder* below.
-- **Quiet mode and OLED care.** After a pause the apps hide and the screen dims; OLED shift moves the picture a few pixels each minute.
-- **Screen saver** (rooted, experimental). Your pictures, GIFs, videos or a slideshow, or a built-in fireplace video, in place of the TV's saver; it can switch the TV off after a chosen time.
-- **Start the TV straight into Hearth** (rooted). *System, TV start, When the TV turns on, open...* opens Hearth at power-on.
-- **The Home button opens Hearth** (rooted). Hearth bundles the Input Hook key hook and starts it itself, so you need no other app; a helper script covers leaving apps with Back.
-- **Remote buttons** (rooted, experimental). Give the colour buttons and other dedicated buttons of your remote a new job.
-- **Languages.** Hearth's menus can be switched to French, Polish and Brazilian Portuguese (checked by native speakers), to Italian, Thai, Greek and Dutch (by contributors), to Indonesian, Spanish, German, Arabic or Russian (machine translated, waiting for native speakers) or to your own language file. See [Language files](https://rudra-avatar.github.io/Hearth/language_packs/).
-- **Updates.** *Settings, System, Check for updates* lists the newer versions with a short summary of each. On a rooted TV you choose a version and Hearth downloads, checks and installs it, with a progress bar (the Homebrew Channel remains the other way). It looks only when you press OK. An optional *update notice* (off by default) shows one pop-up when a new version is out.
-- **Made to be fast.** The home screen is drawn from saved data first; everything else (app list, weather, helper checks) happens a few seconds later in the background. While another app is in front, Hearth stops its clock and its timers.
-- **Clear messages.** When something cannot work on your TV, Hearth says what and why instead of failing silently, and greys out the options that need a rooted TV.
-
-
-</details>
-
-<details>
-<summary><b>What works on which TV</b></summary>
-
-
-<details>
-<summary>Tested versions</summary>
-
-
-| | |
-|---|---|
-| Reference device (everything tested) | Firmware **04.60.90**, **webOS 7.6.0**, rooted, Homebrew Channel 0.7.3 |
-| Not rooted | Tested on an LG TV with **webOS 11.2.0, firmware 43.21.44**: the home screen, Settings and the full app list work; options that need root are greyed out with the reason. Other firmware is untested |
-| webOS 3.x (Chromium 38) | **Works**, reported by users with two different TVs (details below) |
-| Also reported by users | webOS 4.x, 6.x, 8, 9, 10 and 11 (26): see the [Tested TVs table](https://rudra-avatar.github.io/Hearth/COMPATIBILITY/), which lists reports a maintainer has checked |
-| Newest versions (webOS 25/26) | **Works.** Reported on webOS 26 (11.2) rooted and not rooted. Hearth uses only standard web features and TV services that LG keeps across versions. Please report anything odd |
-
-**Does it work on your TV?** Tell us with the [compatibility form](https://github.com/rudra-avatar/Hearth/issues/new?template=compatibility.yml). A maintainer checks each report and adds the label `verified`; a workflow then puts it in the table by itself.
-
-
-</details>
-
-<details>
-<summary>Older TVs: webOS 3.x (Chromium 38)</summary>
-
-
-Hearth works on webOS 3. The maintainer has no webOS 3 TV; the results below come from users.
-
-- One user (webOS 3.x, web view 38): clock, apps and Settings work, and the Home button opens Hearth, also after standby
-- Another user (55UH6030-UC, webOS 3.4.3): buttons, weather and wallpaper work, but the *LG Home* tile says "Couldn't open LG Home" (the cause is not known yet)
-- Scrolling with the Magic Remote pointer can feel very sensitive
-
-One install file serves every TV: a loader picks `assets/app.js` (CSS custom properties supported, webOS 4+) or `assets/app.legacy.js` (ES5, webOS 3), and on webOS 3 the *helper script* opens Hearth when the Home bar is shown. webOS 1 and 2 are not supported.
-
-</details>
-
-<details>
-<summary>Rooted TV (Homebrew Channel): everything</summary>
-
-
-The Homebrew Channel lets Hearth run a few fixed commands on the TV. That powers the live app list with real icons, Recent apps, USB and storage browsing, the Home button and power-on app, the screen saver, remote buttons, theme and language files, phone uploads and uninstalling apps.
-
-</details>
-
-<details>
-<summary>Not rooted (only Developer Mode): the core, with the extras greyed out</summary>
-
-
-**Works:** the home screen, clock, date and weather (the web view's own connection), themes, sizes, fonts and colours, the built-in app list, bundled and online photos, languages, launching apps.
-
-**Needs root, so it is greyed out with the reason:** Recent apps, reading USB and storage, the Home button and power-on app, the screen saver, remote buttons, theme and language files, phone uploads, uninstalling apps.
-
-Without root, Hearth is an app you open yourself; Hearth itself cannot replace LG Home or start the TV into itself. To get the Home button on a TV without root, use TheoGal's Home Helper (see *Opening Hearth without root* below).
-
-**More apps on the row without root.** The built-in list only shows well-known apps. Two ways to get the rest:
-
-- **Settings, System, the app-list row (tested on webOS 11.2).** Hearth asks the TV for its full app list through LG's remote-control service, with no root and no computer.
-  1. Turn on "LG Connect Apps" in the TV's settings (LG menu: Network > LG Connect Apps; newer TVs: All Settings > Connection > Mobile Connection Management).
-  2. Choose the row in Hearth.
-  3. Press OK on the TV when it asks to allow the connection.
-
-  Newer firmware refuses a web page's own connection, so a small helper service packaged with Hearth makes it. It may not work on every TV or firmware; when it fails, the built-in list stays. The pairing key is kept only inside Hearth. The row is hidden on rooted TVs.
-
-  ![LG Connect Apps switched On in the TV settings (Network)](docs/screenshots/lg-connect-apps.jpg)
-- **By hand.** The [partridgeworks/webos-launcher](https://github.com/partridgeworks/webos-launcher) guide explains how to add custom apps and icons.
-
-
-</details>
-
-<details>
-<summary>Opening Hearth without root</summary>
-
-
-Hearth itself cannot replace LG Home without root: a normal app is suspended or closed when another app opens, it cannot read which app is in front (the TV refuses it), and a background service exits after a few seconds. For the Home button on a TV without root there is a separate project, **first choice** for non-rooted TVs:
-
-- **[Home Helper by TheoGal](https://github.com/TheoGal/lg-homehelper)** (lg-homehelper). A separate helper for TVs without root (Developer Mode is enough) that makes the Home button, and optionally the Magic Remote's app buttons, open a launcher such as Hearth. Install both of its packages (the helper and its settings app), open *Home Helper Settings*, choose *Start Home Helper*, allow the TV's question and pick Hearth. Pressing Home three times quickly stops it. It is not part of Hearth and Hearth does not install it. Guide: [Home button without root](https://rudra-avatar.github.io/Hearth/features/home-helper/). Not tested by the Hearth author.
-
-Other ways:
-
-- **Quick Access (works on any TV, no root).** Open Hearth once, then use LG's own Quick Access: hold one of the number keys 1-9 on the remote (or open the TV's *Quick Access* setting, name varies by webOS version) and choose Hearth. A later press of that number opens Hearth from any app. The TV starts Hearth fresh each time, so it is slower than a rooted setup.
-- **A second always-on device (advanced).** [webos-vibehack](https://github.com/OmkarK97/webos-vibehack) (MIT) runs a small watcher on a second device that stays on (a Raspberry Pi or home server). It sees which app is in front and tells the TV to open Hearth when LG Home shows. Needs "LG Connect Apps" on. Not tested with Hearth.
-
-Settings, System has the row *Open Hearth without root: guide* (non-rooted TVs only) with the short version of this section.
-
-
-</details>
-</details>
-<summary>Experimental, not tested on a TV</summary>
-
-
-These are marked experimental in Settings too:
-
-- the screen saver on webOS 10 and newer
-- *Video Wallpaper*
-
-</details>
-
-</details>
-
-<details open>
-<summary><b>Install</b></summary>
-
-
-New to this? The [Beginners guide](https://rudra-avatar.github.io/Hearth/BEGINNERS-GUIDE/) shows every step from a plain TV, including [installing Hearth](https://rudra-avatar.github.io/Hearth/guide/install/).
-
-<details>
-<summary>Option 1: through the Homebrew Channel (recommended, gets you updates)</summary>
-
-
-1. Open the **Homebrew Channel** on the TV and go to **Settings**.
-2. Choose **Add repository** and type this address:
-
-   `https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json`
+   ```
+   https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json
+   ```
 
 3. Go back to the app list, open **Hearth** and choose **Install**.
-4. **Updating:** when a new version is released, open the Homebrew Channel, open Hearth and it shows the new version (for example "2.0.1 (installed: 2.0.0)") with an **Update** button. On a rooted TV you can also update inside Hearth: *Settings, System, Check for updates*.
 
-**Typing with the TV remote is slow. Easier ways to enter the address:**
+No Homebrew Channel, or not rooted? [Install the file yourself](https://rudra-avatar.github.io/Hearth/guide/install/).
 
-- **LG Power** (free Android app; phone and TV on the same Wi-Fi). It is a remote with a keyboard that types straight into the TV. [Google Play](https://play.google.com/store/apps/details?id=com.nic.lgpower), [source](https://github.com/Nicsilver/LGPower) (a hobby project, not made by LG).
-- **webOS Dev Manager** skips the typing: install the `.ipk` file from a computer or an Android phone ([Google Play](https://play.google.com/store/apps/details?id=org.webosbrew.devman); Option 2 below).
-- **Over SSH** from a computer on the same network:
+## What you get
 
-  `ares-launch org.webosbrew.hbchannel -p '{"launchMode":"addRepository","url":"https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json"}'`
-
-
-</details>
-
-<details>
-<summary>Option 2: install the file yourself</summary>
-
-
-Download `tld.my.customlauncher_<version>_all.ipk` (for example `tld.my.customlauncher_2.3.1_all.ipk`) from the [Releases](../../releases) page, then use one of these. Computer or phone and TV must be on the same network.
-
-- **webOS Dev Manager on a computer** (Windows, Mac, Linux; [download](https://github.com/webosbrew/dev-manager-desktop)). No root needed, Developer Mode is enough.
-- **webOS Dev Manager on an Android phone** (the app *webOS Dev Manager* by webOSbrew on [Google Play](https://play.google.com/store/apps/details?id=org.webosbrew.devman)). The downloaded file is in *Downloads*. We know of no iPhone version.
-- **Over SSH** on a rooted TV (commands below).
-
-With Dev Manager, TV with Developer Mode only (not rooted):
-
-1. In the TV's **Developer Mode** app switch **Dev Mode Status** and **Key Server** on and leave the screen open. It shows the TV's IP address and a passphrase.
-2. In Dev Manager choose **Add device**, type the TV's **IP address** and the **passphrase**, and confirm.
-3. Open the TV's **Apps** page, press **Install** and pick the `.ipk` file.
-4. Open **Hearth** from the TV's app list.
-
-With Dev Manager, rooted TV:
-
-1. In the **Homebrew Channel**, *Settings*, switch **Enable SSH server** on (restart if asked). Check that *Root status* is **ok**.
-2. In Dev Manager choose **Add device** and type the TV's IP address. A rooted TV is reached over SSH: user `root`, port `22`, password `alpine` unless you set your own or installed an SSH key. If the app lets you choose how to log in, choose the SSH / rooted-TV option. A rooted TV often has no Developer Mode app, so there is no passphrase.
-
-   ![webOS Dev Manager, Add device for a rooted TV: the TV's IP address, port 22, user root, password alpine](docs/screenshots/devmanager-add-rooted.png)
-3. Open the TV's **Apps** page, press **Install** and pick the `.ipk` file, then open **Hearth** from the TV's app list.
-
-The step-by-step version with the same steps is in the [install guide](https://rudra-avatar.github.io/Hearth/guide/install/).
-
-With SSH on a rooted TV (replace the file name with the one you downloaded):
-
-```
-scp -O tld.my.customlauncher_<version>_all.ipk root@TV_IP:/tmp/
-ssh root@TV_IP
-luna-send -i luna://com.webos.appInstallService/dev/install '{"id":"com.ares.defaultName","ipkUrl":"/tmp/tld.my.customlauncher_<version>_all.ipk","subscribe":true}'
-luna-send -n 1 luna://com.webos.applicationManager/launch '{"id":"tld.my.customlauncher"}'
-```
-
-
-</details>
-
-<details>
-<summary>Updating and removing</summary>
-
-
-Installing over an older version keeps your apps, their order and names, and favourites.
-
-**Updating from 1.x to 2.0.0 resets the look, widget, wallpaper, home-row and quiet-mode values to the new defaults once.** *Settings, Look, Restore my settings from before the update* brings your old values back once.
-
-To remove Hearth, use **Uninstall and Undo** option from Hearth system settings, it will remove all changes Hearth made on TV. If you forget, the next TV start removes their start-up links and folders by itself. Your custom icons/wallpapers/screensavers etc are not removed.
-
-
-</details>
-
-</details>
-
-<details>
-<summary><b>Using it</b></summary>
-
-
-| Where | Key | Does |
-|---|---|---|
-| Home | ← → | Move along the row (the row loops) |
-| Home | OK | Open the app. With the *LG Home* and *System Settings* tiles switched on, they open LG's own screens; the last tile is **Hearth Settings** |
-| Home | hold OK | The app's menu: reorder the row, favourite it, hide it, uninstall it |
-| Home | Back | Open the Recent apps panel (OK opens an app, hold OK closes it, ↑ Close all) |
-| Home | ↓ / ↑ | With favourites: show or hide the row of all other apps |
-| Settings | ← → on the tab bar | Apps & Sources · Essentials · Look · Widget · Wallpaper · Screen saver · System |
-| Settings (Apps, Sources) | OK / hold OK | Show or hide an item / edit its name and icon. **Refresh list**, **Favourites** and **Most used** sit above the grid |
-| Settings (other tabs) | OK, or ← → | OK steps through the choices or opens a group; ← → nudge numbers (they stop at the ends) |
-| Any other screen | Back | Go back one screen (Back first closes an open group) |
-
-<details>
-<summary>Settings</summary>
-
-
-Tabs: Apps & Sources, Essentials, Look, Widget, Wallpaper, Screen saver, System (Debug and Tests appear with *Show the Debug tab*). A help text beside each row says what it does. Every feature is explained in plain words in the [guides](https://rudra-avatar.github.io/Hearth/customizing/).
-
-| | |
+| Feature | Needs root? |
 |---|---|
-| ![Look: Theme](docs/screenshots/settings-theme.jpg) | ![Look: Icons](docs/screenshots/settings-icons.jpg) |
-| ![Look: Home row](docs/screenshots/settings-home-row.jpg) | ![Apps & Sources](docs/screenshots/settings-apps.jpg) |
-| ![Widget](docs/screenshots/settings-widget.jpg) | ![Screen saver](docs/screenshots/settings-saver.jpg) |
-| ![System](docs/screenshots/settings-system.jpg) | ![Essentials tab](docs/screenshots/settings-essentials.jpg) |
+| **Home row:** apps and inputs, favourites, reorder, hide | No |
+| **Clock, date, weather** | No |
+| **Looks:** themes, icon styles, sizes, fonts | No |
+| **Wallpaper:** bundled and online photos | No |
+| **Wallpaper and icons from USB, TV storage or phone** | Yes |
+| **Home button** and TV start open Hearth | Yes |
+| **Recent apps**, uninstall apps | Yes |
+| **Screen saver** (experimental), remote buttons | Yes |
+| **Custom themes** and language files | Yes |
 
+Without root, Hearth is an app you open yourself. See [Without root](https://rudra-avatar.github.io/Hearth/features/no-root/).
 
-</details>
+## Make it your home screen (rooted)
 
-<details>
-<summary>Essentials, help and previews</summary>
+Follow [Replace LG Home](https://rudra-avatar.github.io/Hearth/features/replace-home/). **Switch it off again before you uninstall Hearth.**
 
+## Good to know
 
-The **Essentials** tab collects the rows most people use; its last row, **Edit Essentials**, adds, removes and reorders them (tabs and groups like Settings). A short **help text** sits beside each row, and rows that change the look show a small **preview** of Home.
-
-| | |
-|---|---|
-| ![Edit Essentials](docs/screenshots/essentials-edit.jpg) | ![Help text beside a row](docs/screenshots/help-scroll-speed.jpg) |
-| ![Help text and home preview](docs/screenshots/help-icon-size.jpg) | ![Choose a city, with Thailand](docs/screenshots/cities-thailand.jpg) |
-
-
-</details>
-
-<details>
-<summary>Icon styles</summary>
-
-
-*Settings, Look, Icons, Icon style* (experimental) changes how every icon is drawn: Original, Minimal, Dark mono, Soft mono, Accent mono, Gradient mono, Tinted tile or Glyph (shapes without a tile). **Icon tile**, **Icon colour** and **Icon opacity** refine it. Details: [Look guide](https://rudra-avatar.github.io/Hearth/features/look/).
-
-
-</details>
+- **webOS 11, rooted:** options greyed out with "the TV refused the command"? Do [one extra step](https://rudra-avatar.github.io/Hearth/webos11/).
+- **Uninstall:** use **Uninstall and Undo** in Hearth's System settings. It removes the changes Hearth made to the TV and keeps your own pictures and themes.
+- **webOS 3:** works according to users; the maintainer has no such TV. Opening Hearth when the TV is switched on is experimental there. [Details](https://rudra-avatar.github.io/Hearth/tv-support/).
+- **Report a problem:** switch on **System, Show the Debug tab**, then send `/tmp/hearth-debug.txt` in a [GitHub issue](https://github.com/rudra-avatar/Hearth/issues).
 
 <details>
-<summary>Edit a name or icon</summary>
+<summary><b>The remote stopped answering after mapping buttons</b></summary>
 
-
-In **Settings → Apps & Sources**, move to an item and **hold OK** (release OK, then press ↓ to edit). The home row shows each change at once, and it is kept across restarts and updates.
-
-| | |
-|---|---|
-| ![Editing an app](docs/screenshots/edit-app-icon.jpg) | ![Editing an input](docs/screenshots/edit-source-icon.jpg) |
-
-- **Name:** up to 24 characters (inputs also offer suggestions such as PlayStation 5).
-- **Icon:** step through the icons that come with Hearth, or *Use a picture from your phone, a USB drive or the TV* (rooted; a square picture works best).
-- *Use the app's name and icon* puts the original back. The *Hide* and *Uninstall* menus keep the real names.
-
-
-</details>
-
-<details>
-<summary>Wallpaper</summary>
-
-
-![The wallpaper picker](docs/screenshots/wallpaper-picker.jpg)
-
-**Settings → Wallpaper → Wallpaper** opens a folder browser. It shows:
-
-- the bundled photos
-- a **USB drive**
-- **Internal storage** (`/media/developer`)
-
-OK on a picture sets it. **Play this folder as a slideshow** plays every picture in the folder (a second row also plays its subfolders). Use JPG, PNG, WebP or BMP.
-
-Big pictures slow the launcher down: **the recommended size is 1920x1080**. The limit is **8 MB and 25 megapixels** per picture; a bigger one is skipped.
-
-**Copying your own pictures** (rooted): put them in **`/media/developer/wallpapers`** (screen saver files in **`/media/developer/screensavers`**, icons in **`/media/developer/icons`**) with `scp -O photo.jpg root@<TV address>:/media/developer/wallpapers/`, with webOS Dev Manager's file option, or from a USB drive. Or choose *Send pictures from your phone* in the picker and scan the QR code. Then open **Settings, Wallpaper, Wallpaper**. More: [Wallpaper guide](https://rudra-avatar.github.io/Hearth/features/wallpaper/).
-
-
-</details>
-
-<details>
-<summary>Network folder (rooted, experimental)</summary>
-
-
-A shared folder on a NAS, a router with a disk, or a PC can be a place in every file picker (wallpaper, icon, theme, language and screen saver). Hearth only **reads** from it (SMB sharing, with a guest login or a user name and password).
-
-Set it up once: **Settings, Wallpaper, Wallpaper**, go to the last row, **Network folder (not set up)**, type the NAS address and the shared folder name, then **Connect**. The same rows then appear in the other pickers.
-
-The TV forgets the connection at every restart; Hearth connects again when it needs the folder and does not slow down the start. **If the NAS cannot be reached, everything falls back to its default:** the wallpaper to the default background (your choice stays saved), the screen saver to the built-in video, and icon, theme and language keep what was set before. A restart tries the NAS again (the screen saver looks every 20 seconds for 2 minutes).
-
-Steps, the list of error messages and what each one means: [Network folder guide](https://rudra-avatar.github.io/Hearth/features/network-folder/).
-
-
-</details>
-
-<details>
-<summary>Folders Hearth makes on the TV</summary>
-
-
-On a rooted TV Hearth makes folders under `/media/developer`, each one only when something needs it.
-
-**Folders for your own files.** Each is made once, when you open the matching picker. A folder you delete is not made again.
-
-| Folder | What goes in it | Made when |
-|---|---|---|
-| `wallpapers` | your wallpaper pictures | you open a wallpaper or screen saver picker |
-| `screensavers` | your screen saver pictures, GIFs and videos | the same |
-| `themes` | theme zips and `theme_base.zip` | you open the theme picker or use *Export theme base* (which replaces an older `theme_base.zip`) |
-| `languages` | language files | you open the language file picker |
-
-**Folders for a feature.** Each is made when you switch the feature on. They hold Hearth's own scripts and settings, so leave them alone.
-
-| Folder | Feature |
-|---|---|
-| `launcher-homehook` | *Replace LG Home (helper)* |
-| `launcher-homekey` | *Map home button* (the bundled Input Hook key hook) |
-| `launcher-screensaver` | the screen saver |
-| `launcher-poweron` | *When the TV turns on, open...* |
-| `launcher-homeapp` | *Set Hearth as the TV's Home app* |
-| `launcher-keepready` | *Keep Hearth ready* |
-| `launcher-preload` | *LG preloaded apps* |
-| `launcher-remap` | *Map additional keys* |
-| `launcher-theme` | a loaded or saved custom theme |
-
-If you uninstall Hearth while the helper, the screen saver or *Map home button* is still on, the next TV start removes their start-up links and folders by itself.
-
-
-</details>
-
-<details>
-<summary>Weather and privacy</summary>
-
-
-The weather comes from [Open-Meteo](https://open-meteo.com) (free, no account).
-
-**More cities.** Three ways to choose where the weather is for:
-
-- pick a city from the list (grouped by country, up to 50 each)
-- choose **Search for a city** and type any place name (worldwide; needs the internet)
-- add your own cities with a custom theme (the `cities` part, see *Custom themes*); they appear at the top of the City list
-
-**What is sent:** only the latitude and longitude of the city you chose, and the words you type in the city search.
-
-**When:** the weather is fetched a few seconds after Hearth appears, then every 30 minutes while Hearth is in front. The last reading is kept so the home screen never waits for the internet. A reading older than 6 hours is not shown.
-
-**Older TVs:** if the TV's web view cannot make a secure connection (some older TVs cannot), Hearth asks the TV's own `curl` or `wget` through the Homebrew Channel instead. The last-resort attempts skip the certificate check, which is acceptable for public weather numbers that are only ever read as numbers and a place name.
-
-
-</details>
-
-<details>
-<summary>Screen saver (rooted, experimental)</summary>
-
-
-*Settings, Screen saver, Custom Screen Saver (Photo, GIF, Video or Slideshow).* It is **on by default with a built-in video**; a failed set-up turns it off with a message.
-
-Under *Pictures* choose a photo, a GIF, a video (mp4, mkv, webm; muted), a folder, the bundled photos, or "Same as the wallpaper". The TV decides when it starts (its own idle time, so keep the TV's saver on); any key ends it; *Switch the TV off after* puts the TV in standby. Large GIFs and videos use memory and power, and some TVs hold the saver back (OLED, no-signal inputs).
-
-Nothing is changed on the TV's storage: a file is mounted in memory over LG's screen saver file, and a start-up link mounts it again after a restart. Switch it off in the same row; a restart puts LG's saver back. **On webOS 10 and later** LG's saver is a different kind of app; Hearth mounts a changed copy and asks the TV to read it again (untested on a TV).
-
-**Credit:** the method for webOS 10 and later is the one documented by [Glasshouse](https://github.com/rorygallagher2024/glasshouse) by Rory Gallagher (MIT); see Credits.
-
-If the saver does not work, send the output of `sh /media/developer/launcher-screensaver/screensaver.sh diagnose` (over SSH).
-
-
-</details>
-
-<details>
-<summary>Custom themes (rooted)</summary>
-
-
-A custom theme is **one zip file** (colours, fonts, icon style, wallpaper, app icons, order and names, cities). *Settings, Look, Theme, Export theme base* writes a starting `theme_base.zip` into `/media/developer/themes`; copy it to a computer, edit `manifest.json` and the pictures (keep icons small and wallpapers at 1920x1080; scripts and programs make Hearth refuse a theme), zip it again with `manifest.json` at the top, copy it back and load it with *Current theme*. *Save this theme* keeps it; *Delete this theme* removes it. A theme only fills the normal settings, so you can still change them. Every part is explained in the [theme guide](https://rudra-avatar.github.io/Hearth/theme/theme-guide/); an empty example is `docs/theme/theme_name.zip`.
-
-
-</details>
-
-<details>
-<summary>Languages</summary>
-
-
-*Settings, System, Hearth language*: the arrows switch between:
-
-- English
-- the languages that come with Hearth (no root; they arrive with updates)
-- your own language file (OK loads it, rooted TVs)
-
-The bundled French pack (by Foxinou35), Italian pack (by doppiaRR), Polish pack (by sir_RAFIK), Brazilian Portuguese pack (by assanches) Thai pack (by MangaThatsFine), Greek pack (by TheoGal) and Dutch pack (by wouzzie) were written by native speakers. The bundled Indonesian, Spanish, German, Arabic and Russian packs are machine translated and are shown as *(machine translated)* until a native speaker reviews them.
-
-To add a language, see [Language files](https://rudra-avatar.github.io/Hearth/language_packs/) and the *Translation* issue form. Supported scripts: Latin, Cyrillic, Greek and Arabic (left to right).
-
-
-</details>
-
-</details>
-
-<details open>
-<summary><b>Replacing LG Home (rooted TVs)</b></summary>
-
-
-<details>
-<summary>Recommended settings</summary>
-
-
-For a clean, minimal way to use Hearth as your main launcher, switch on these settings together:
-
-1. **Replace LG Home with SAM** (experimental): Hearth takes LG Home's place in the TV, so LG Home never flashes (tested on webOS 7; otherwise use **Replace LG Home (helper)**).
-2. **Map home button:** the Home button opens Hearth at once.
-3. **When the TV turns on, open...:** choose Hearth.
-4. **Keep Hearth ready** (experimental): Hearth stays in memory.
-5. **LG preloaded apps** (optional): switch some off for a smoother older TV.
-
-Steps and the SAM or helper choice: [Replace LG Home: recommended set-up](https://rudra-avatar.github.io/Hearth/features/replace-home/). The sections below explain each setting.
-
-
-</details>
-
-<details>
-<summary>Map home button (flash-free Home key, no other app needed)</summary>
-
-
-*Settings, System, Remote control, Map home button.* Hearth bundles the [Input Hook](https://github.com/Simon34545/lginputhook) key hook (credited below) and starts it itself, so you do not need the Input Hook app.
-
-Press the Home button when asked:
-
-- If its code is one LG is known to use (773, 774 or 125), Hearth maps it by itself and a pop-up says whether it worked.
-- If not, a guide shows the pressed button on a drawing of your remote, and you can pick a code by hand.
-- The mapping is kept across restarts.
-
-![Map home button](docs/screenshots/remote-home-button.jpg)
-
-If the separate *Input Hook* app is installed with its own bindings, Hearth greys the rows out and says why. Hearth never changes that app's settings.
-
-
-</details>
-
-<details>
-<summary>Replace LG Home with SAM (experimental) (Settings, System, TV start)</summary>
-
-
-The TV has a part called SAM that keeps the list of apps and decides what opens when you press Home. This setting puts a plain black page in LG Home's place and asks SAM to read it, so the TV opens Hearth wherever it would open LG Home, with **no flash of LG Home**.
-
-- It starts about 25 seconds after the TV starts. SAM may be restarted once while it is switched on, and the screen can blink for a few seconds.
-- It was tested on webOS 7 only.
-- It cannot be on at the same time as *Replace LG Home (helper)*: each one is greyed out while the other is on.
-- Switch it off to give LG Home its place back. On a TV that had to restart SAM, restart the TV once more afterwards.
-- The method comes from [Glasshouse](https://github.com/rorygallagher2024/glasshouse) by Rory Gallagher (credited below).
-
-
-</details>
-
-<details>
-<summary>Replace LG Home (helper) (Settings, System, TV start)</summary>
-
-
-A small background helper watches which app the TV reports as being in front. When that becomes LG Home (Home button, leaving an app with Back, boot) it opens Hearth instead. **Nothing is replaced or mounted.** One click installs the helper, starts the bundled key hook and maps the Home button (code 773).
-
-- It starts at boot (a link in the TV's startup folder) and also whenever Hearth is on screen.
-- **LG Home can flash for a moment** before Hearth opens, because the helper can only react once LG Home is already in front. *Map home button* avoids the flash for the Home key.
-- The "LG Home" tile still opens LG's own Home.
-- **Turn it off before uninstalling Hearth.** Reversal steps and a diagnostics script: [`src/homehook/README.md`](src/homehook/README.md).
-
-
-</details>
-
-<details>
-<summary>Start the TV on Hearth</summary>
-
-
-*System, TV start, When the TV turns on, open...* makes the TV open Hearth when you switch it on (remote, the TV's own button, a cold start; optionally also a network wake-up).
-
-- It needs one full restart of the TV to start working.
-- It is undone by choosing *TV default* (or `rm /var/luna/preferences/bootd.json` over SSH).
-- *System, TV start, Add Hearth as a TV input* (On/Off, rooted TVs) lists Hearth next to HDMI 1. Set the TV to start on its last input.
-
-Details and undo steps: [`src/poweron/README.md`](src/poweron/README.md).
-
-
-</details>
-
-<details>
-<summary>Keep Hearth ready (experimental)</summary>
-
-
-*System, Memory, Keep Hearth ready* asks the TV to keep Hearth in memory so the Home key shows it at once.
-
-- It uses TV memory, so Hearth shows a warning first.
-- A failing step switches it off with the reason.
-- *Reopen Hearth if the TV closed it* works only together with it.
-- Both rows are greyed out on a TV that has no memory list.
-
-
-</details>
-
-<details>
-<summary>Set Hearth as the TV's Home app (experimental, webOS 4.x)</summary>
-
-
-*System, TV start, Set Hearth as the TV's Home app* writes Hearth into the TV's own Home app setting so the Home button opens it directly. The old value is kept and put back when you switch it off.
-
-- It worked on webOS 4.5 (LG 65UM7100PLA, tested by Obednal97).
-- On webOS 7.6 the setting is stored but the Home button ignores it.
-- It cannot be used together with *Replace LG Home (helper)*, so it is not part of the recommended settings.
-
-Undo steps: [`src/homeapp/README.md`](src/homeapp/README.md).
-
-
-</details>
-
-<details>
-<summary>Other rooted features</summary>
-
-
-- **Map additional keys (experimental).** *System, Remote control, Map additional keys* gives the colour buttons and other dedicated buttons of your remote a new job: open an app, switch to an input, act as another remote button, or run a TV action (the ones not yet tried on a real TV are marked *untested*).
-  - *Add a button* lets the remote say which button is meant: press it when asked.
-  - Home, arrows, OK, Back, power, volume, channels and numbers are never taken.
-  - It uses the same small key helper as *Map home button* (the open-source *Input Hook*, bundled with Hearth). No key filter is added to the TV any more, and the mapped buttons stay after restarts.
-  - Buttons mapped with an older version (*Reassign remote buttons*) are not carried over: Hearth removes the old filter once, backs the old map up and tells you to map the buttons again.
-
-  ![Map additional keys](docs/screenshots/remote-extra-keys.jpg)
-- **LG preloaded apps (experimental).** LG keeps some apps (YouTube, the browser and other video apps) loaded in the background so they open fast; on some TVs that holds several hundred MB.
-  - *System, Memory, LG preloaded apps* lists the ones LG preloads on your TV, with the memory each takes once loaded.
-  - OK switches one off (it then opens a little slower, and its memory is free) or back to LG's own setting.
-  - Nothing is closed. *Everything back to LG's setting* undoes it.
-
-
-</details>
-
-</details>
-
-<details>
-<summary><b>webOS 11: one extra step on rooted TVs</b></summary>
-
-
-On webOS 11 (found on an LG C4, firmware 43.21.73, by ganondorft; the fix is reported working by several users) the TV only lets an app use the Homebrew Channel's command service when the app's Luna permissions include `org.webosbrew.hbchannel.service.group`.
-
-The app installer leaves that out for Hearth, so even on a rooted TV every option that needs root is greyed out with *"the TV refused the command"*, the app icons are letters, and the wallpaper picker cannot read the storage.
-
-Older webOS versions do not need this.
-
-The script `tools/webos11-permission.sh` (inside the app) adds the permission. The installer writes Hearth's permission file again on every install or update, so the script installs itself as a boot hook that checks it at each start. Once, over SSH on the TV:
-
-```
-sh /media/developer/apps/usr/palm/applications/tld.my.customlauncher/tools/webos11-permission.sh
-```
-
-Or from a computer, with the file from this repository (`public/tools/`):
-
-```
-scp -O webos11-permission.sh root@TV_IP:/var/lib/webosbrew/init.d/40-hearth-permission
-ssh root@TV_IP 'chmod 755 /var/lib/webosbrew/init.d/40-hearth-permission; sh /var/lib/webosbrew/init.d/40-hearth-permission'
-```
-
-Then close and reopen Hearth. After updating Hearth, restart the TV (or run the command again). To undo it, delete `/var/lib/webosbrew/init.d/40-hearth-permission` and reinstall Hearth.
-
-
-</details>
-
-<details>
-<summary><b>Troubleshooting</b></summary>
-
-
-More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubleshooting/). To report a problem, switch **System, Show the Debug tab** on and send `/tmp/hearth-debug.txt` with a [GitHub issue](https://github.com/rudra-avatar/Hearth/issues).
-
-- **"Can't read the storage" / a greyed-out row:** the message tells you which of these it is. *The Homebrew Channel service is not running*: the TV is not rooted, or it is rooted but the service has not started (open the Homebrew Channel once, then try again). *Did not answer in time*: the service is still starting, try again in a moment. *The TV refused it*: this TV does not allow it without root.
-- **A picture will not show:** the message says why (over 8 MB, over 25 megapixels, or not a picture).
-- **USB drive missing in the picker:** plug it in, then open the picker again. The TV must have mounted it.
-- **The weather does not appear:** check the TV's internet connection; it tries again by itself after 2, 10 and then 30 minutes.
-- **The Home button shows LG Home for a moment:** the helper script can only react once LG Home is in front. Use *Map home button*.
-- **The Home button does not open Hearth:** the key code differs between remotes; run the guide in *Map home button*. If the Input Hook app has its own bindings, Hearth's rows are greyed out with a reason.
-- **Hold OK does nothing** on an app: users report that **turning the TV off and on again** (unplug it for a minute) fixes it. The cause is not known yet.
-- **Root options greyed out with "the TV refused the command", or elevation (root) problems:** update the Homebrew Channel to **0.8.0-rc1** ([release page](https://github.com/throwaway96/webos-homebrew-channel/releases/tag/v0.8.0-rc1)) and open it once. On webOS 11 also do the permission step above.
 - **The remote stops answering after you map buttons:** restart the TV (unplug it for 30 seconds). If that does not help, connect to the TV over SSH as `root` and remove Hearth's start-up links, then restart the TV again:
   ```
   sh /media/developer/launcher-remap/apply.sh off
@@ -653,15 +63,35 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
     rm -f /home/root/.config/lginputhook/keybinds.json
     ```
   - The old *Reassigned buttons* switch no longer exists. If the problem comes back when Hearth opens, go to **Settings, System, Remote control** and remove the buttons you mapped in *Map additional keys* and *Map home button*. Step-by-step: [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubleshooting/#the-remote-stops-answering).
-- **The Home button does nothing after uninstalling Hearth:** right after uninstalling it can stay dead until the TV restarts. Restart the TV (unplug it for 30 seconds); the clean-up then finishes and the Home button works again (confirmed by a user).
-- **Odd layout after changing sizes:** Settings, Look, **Reset Hearth visual settings to default**.
 
+</details>
+
+<details>
+<summary><b>More screenshots</b></summary>
+
+| | |
+|---|---|
+| ![app menu](docs/screenshots/app-menu.jpg) | ![cities thailand](docs/screenshots/cities-thailand.jpg) |
+| ![devmanager add rooted](docs/screenshots/devmanager-add-rooted.png) | ![edit app icon](docs/screenshots/edit-app-icon.jpg) |
+| ![edit source icon](docs/screenshots/edit-source-icon.jpg) | ![essentials edit](docs/screenshots/essentials-edit.jpg) |
+| ![help icon size](docs/screenshots/help-icon-size.jpg) | ![help scroll speed](docs/screenshots/help-scroll-speed.jpg) |
+| ![home clouds](docs/screenshots/home-clouds.jpg) | ![home dark mono](docs/screenshots/home-dark-mono.jpg) |
+| ![home fish](docs/screenshots/home-fish.jpg) | ![home lava](docs/screenshots/home-lava.jpg) |
+| ![home mist](docs/screenshots/home-mist.jpg) | ![home ocean](docs/screenshots/home-ocean.jpg) |
+| ![home teal](docs/screenshots/home-teal.jpg) | ![home warm](docs/screenshots/home-warm.jpg) |
+| ![home weather](docs/screenshots/home-weather.jpg) | ![lg connect apps](docs/screenshots/lg-connect-apps.jpg) |
+| ![quiet mode](docs/screenshots/quiet-mode.jpg) | ![recents](docs/screenshots/recents.jpg) |
+| ![remote extra keys](docs/screenshots/remote-extra-keys.jpg) | ![remote home button](docs/screenshots/remote-home-button.jpg) |
+| ![settings apps](docs/screenshots/settings-apps.jpg) | ![settings essentials](docs/screenshots/settings-essentials.jpg) |
+| ![settings home row](docs/screenshots/settings-home-row.jpg) | ![settings icons](docs/screenshots/settings-icons.jpg) |
+| ![settings saver](docs/screenshots/settings-saver.jpg) | ![settings system](docs/screenshots/settings-system.jpg) |
+| ![settings theme](docs/screenshots/settings-theme.jpg) | ![settings widget](docs/screenshots/settings-widget.jpg) |
+| ![wallpaper picker](docs/screenshots/wallpaper-picker.jpg) |  |
 
 </details>
 
 <details>
 <summary><b>Credits</b></summary>
-
 
 **Code contributions** (applied by hand into Hearth's own code; authors credited in the commits and the changelog):
 
@@ -678,6 +108,10 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
 - **itsempty77**, issue #47: the report and photos of Hearth drawn too large on a 1280x720 TV, which led to the screen fit in 2.1.5.
 - **James18232**, issue #36: the debugging on a webOS 3.4.3 TV that found how the LG Home tile and button job can work there (sending the Home key) and which remote device takes it.
 - **simbasjungles**, free-my-tv pull request #285: the fix for the "1008" error that newer LG firmware gives a web page's connection to the TV's remote-control service (SSAP): a small packaged service connects with the right origin. Hearth's helper service `tld.my.customlauncher.ssap` follows that idea and is written in Hearth's own code; it is what makes the app list work without root on webOS 11.2.
+- **nhsqr**, pull request #85: *When the TV turns on, open…* on webOS 3 TVs without a list of power-on reasons.
+- **maxxaminternet**, issue #84: the report about the wallpaper slideshow.
+- **kitsuned**, issue #81: the request to keep *TV input* and *SAM takeover* away from webOS 3.
+- **Chralekin**, issue #83: the request for a remote button that opens Hearth's Settings.
 - **TheoGal**, issues #62, #63 and #64: the Home Helper for TVs without root (a separate project, named in the guides as the first choice for non-rooted TVs), the opacity and clock thickness fixes, and the Greek language pack with the Inter Greek font suggestion.
 - **Recent apps panel, icon shapes and bottom fade:** community contribution, author not named. The idea and the TV services to call came from it; Hearth's code is its own.
 
@@ -694,6 +128,8 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
   - Licences and source links: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **[Magic Mapper](https://github.com/afonsojramos/magic-mapper-webos)** by afonsojramos and andrewfraley (MIT): ideas for *Map additional keys* (categories of targets, TV actions, listening for a button). No code taken.
 - **[webos-vibehack](https://github.com/OmkarK97/webos-vibehack)** by OmkarK97 (MIT; design credited to tv-vibehack): the second-device watcher idea described under *Opening Hearth without root*.
+- **[Lightkeeper](https://github.com/chiotas/lightkeeper)** by Francesco Gola (MIT): the ideas for *Back from the last app opens Hearth* and for scaling the screen up on webOS 3. Hearth's code is its own.
+- **[Home Chooser](https://repo.webosbrew.org/apps/org.webosbrew.homechooser/)** (webOS Brew): another way to make Hearth open on the Home button.
 - **Clean Your TV:** the idea of reading the app list through LG's remote-control service.
 - **Photos:** the 25 bundled photos are public-domain photos supplied by the maintainer, resized to 1920x1080.
 - **[Night Stock Videos by Vecteezy](https://www.vecteezy.com/free-videos/night):** the short fireplace clip used by the built-in video screen saver.
@@ -703,12 +139,10 @@ More in the [Troubleshooting guide](https://rudra-avatar.github.io/Hearth/troubl
 
 Thank you to everyone who tested and reported problems.
 
-
 </details>
 
 <details>
 <summary><b>Build</b></summary>
-
 
 Needs Node 18+.
 
@@ -721,12 +155,10 @@ npm run package    # dist/ -> build/tld.my.customlauncher_<version>_all.ipk
 
 `npm run dev` serves the UI in a desktop browser with sample apps and folders.
 
-
 </details>
 
 <details>
 <summary><b>Notes for developers</b></summary>
-
 
 - The build targets Chrome 53 (webOS 4 and newer) and, from the same sources, Chromium 38 (webOS 3, ES5 build); it avoids CSS grid, `gap` and `inset`. Module scripts do not load from `file://` on webOS, so the bundle is one classic script.
 - Custom properties are set only through `src/lib/cssvars.ts` (`setRootVars`, `varScope`). In the normal build they are plain CSS variables; in the legacy build (`HEARTH_LEGACY=1`, see `scripts/legacy.mjs`) the stylesheet is rewritten with the values filled in.
@@ -736,6 +168,5 @@ npm run package    # dist/ -> build/tld.my.customlauncher_<version>_all.ipk
 - `scripts/gen-repo.mjs` writes `repo/apps.json`, the file the Homebrew Channel reads.
 - Guides are built from `docs/` with MkDocs Material (`pip install mkdocs-material==9.5.50; mkdocs build --strict`) and published by `.github/workflows/pages.yml`.
 - The *Tested TVs* table is filled in by `.github/workflows/compatibility.yml` from issues labelled `verified`.
-
 
 </details>

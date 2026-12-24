@@ -9,7 +9,7 @@ import {
 	wallpaperCacheId, writeWallpaperCache, takeEarlyStatic, endEarlyStatic, readLastShown, writeLastShown
 } from '../lib/wallpaper';
 import {t as tt} from '../i18n';
-import {awayChangeMs} from '../lib/wallpaperaway';
+import {awayChangeMs, frontDelayMs} from '../lib/wallpaperaway';
 import {fetchOnlineNow, prefetchOnline, suspendOnline, takeOnline, type OnlinePicture} from '../lib/onlinesource';
 import {retryDelayMs} from '../lib/onlinephotos';
 import {startDelay} from '../lib/startup';
@@ -22,6 +22,8 @@ interface Props {
 	config: WallpaperConfig;
 	/** how solid the picture is, % (100 = fully) */
 	opacity?: number;
+	/** w1: also change the slideshow picture while Hearth is in front */
+	inFront?: boolean;
 	/** called (at most once per wallpaper choice) when pictures can't be shown; says why */
 	onProblem: (text: string) => void;
 }
@@ -37,7 +39,7 @@ interface Props {
  *
  *  The slideshow pauses while the launcher is in the background. The picture from the copy appears at once
  *  (no fade); only a change from one slideshow picture to the next cross-fades. */
-export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
+export function Wallpaper ({config, opacity = 100, onProblem, inFront = false}: Props) {
 	const layerA = useRef<HTMLDivElement>(null);
 	const layerB = useRef<HTMLDivElement>(null);
 	const wrap = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 	report.current = onProblem;
 	// What the two layers hold lives here, not inside the effect: a change of wallpaper re-runs the effect, and the new run must
 	// cross-fade from the picture on screen (P63; before, the cleanup blanked both layers and the new picture faded in from nothing).
-	const shared = useRef({held: [null, null] as (string | null)[], front: -1, hiddenAt: 0, pending: false, dueAt: 0});          // p1: hiddenAt and pending outlive a re-run of the effect (a setting changed while away)
+	const shared = useRef({held: [null, null] as (string | null)[], front: -1, hiddenAt: 0, pending: false, dueAt: 0, shownAt: 0});          // p1: hiddenAt and pending outlive a re-run of the effect (a setting changed while away)
 
 	useEffect(() => () => {                                  // only when the component goes away
 		const st = shared.current;
@@ -164,9 +166,19 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 			timer = window.setTimeout(() => advance(), ms);
 		};
 
+		// w1: one timer while Hearth is on screen; the away rule below stays as it was
+		let front = 0;
+		const armFront = () => {
+			window.clearTimeout(front);
+			if (!inFront || disposed || config.mode !== 'folder' || document.hidden) return;
+			front = window.setTimeout(() => { if (!document.hidden && !busy) due('interval while in front'); else armFront(); }, frontDelayMs(config.intervalSec, st.shownAt, Date.now()));
+		};
+
 		const fail = (text: string) => {
 			failed = true;
 			busy = false;
+			st.shownAt = Date.now();
+			armFront();                       // w1: tried again one interval later
 			if (!told) { told = true; report.current(text); }
 			retryLater();
 			if (inNetFolder(config.path)) { stopTimer(); clearWallpaperCache(); cacheKnown = false; hideAll(); }
@@ -214,6 +226,8 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 					failed = false;
 					if (order) order.shown(path);
 					show(loaded.url);
+					st.shownAt = Date.now();
+					armFront();
 					if (st.pending) { st.pending = false; retries = 0; log(`wallpaper: new picture shown ${Date.now() - st.dueAt} ms after it was due`); }
 					snapshot = loaded.snapshot;
 					unsaved = !!loaded.snapshot;
@@ -241,6 +255,8 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 			const cached = takeEarlyStatic(cacheId) || readWallpaperCache(cacheId);       // main.tsx may have read it already (P56)
 			if (cached) {                                          // instant: no shell work at all
 				show(cached, true);                 // already known: no fade-in at start-up
+				if (!st.shownAt) st.shownAt = Date.now();
+				armFront();
 				window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
 					endEarlyStatic();
 					if (config.mode === 'folder' && atRestart && !disposed) { if (document.hidden) { st.pending = true; st.dueAt = Date.now(); } else due('restart, first frames drawn'); }          // hidden: done on the first return          // p1/p31c (user): after a restart the saved picture shows first, the new one follows at once
@@ -267,9 +283,10 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 
 		const onVisibility = () => {
 			if (config.mode === 'gradient') return;
-			if (document.hidden) { if (!st.hiddenAt) st.hiddenAt = Date.now(); stopTimer(); saveCache(); if (st.pending) log('wallpaper: change was waiting when the page went hidden'); return; }
+			if (document.hidden) { if (!st.hiddenAt) st.hiddenAt = Date.now(); stopTimer(); window.clearTimeout(front); saveCache(); if (st.pending) log('wallpaper: change was waiting when the page went hidden'); return; }
 			const away = st.hiddenAt ? Date.now() - st.hiddenAt : 0;
 			st.hiddenAt = 0;
+			armFront();                       // w1
 			if (config.mode !== 'folder') { if (failed) start(); return; }
 			const need = awayChangeMs(config.intervalSec);
 			if (failed) { if (away >= need && !st.pending) { st.pending = true; st.dueAt = Date.now(); } start(); }          // the USB drive may be back
@@ -283,12 +300,13 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 		document.addEventListener('hearth-visibility', onVisibility);          // p31: sent by the 1 s check in app.tsx when the TV skipped the event
 		return () => {
 			disposed = true;
+			window.clearTimeout(front);
 			stopTimer();
 			saveCache();
 			document.removeEventListener('visibilitychange', onVisibility);
 			document.removeEventListener('hearth-visibility', onVisibility);
 		};
-	}, [config.mode, config.path, config.recursive, config.intervalSec, config.shuffle]);
+	}, [config.mode, config.path, config.recursive, config.intervalSec, config.shuffle, inFront]);
 
 	const vars = varScope('wallpaper', {'--wallpaper-opacity': opacity < 100 ? String(opacity / 100) : undefined});
 
@@ -305,14 +323,14 @@ export function Wallpaper ({config, opacity = 100, onProblem}: Props) {
 /** The bundled-photo slideshow, or with `online` (a category) the online photo slideshow (p57c: lib/onlinesource.ts keeps the next picture ready, so a change is instant and the wallpaper is never empty). Own component and own state, so a change of picture re-renders nothing else.
  *  The first photo appears at once; each next one is loaded and drawn invisibly for a moment (so the picture is
  *  already decoded), then fades in over the old one. Pauses while `paused` (launcher in the background). */
-export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, online = ''}: {intervalSec: number; shuffle: boolean; paused: boolean; fit?: boolean; opacity?: number; online?: string}) {
+export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, online = '', inFront = false}: {inFront?: boolean; intervalSec: number; shuffle: boolean; paused: boolean; fit?: boolean; opacity?: number; online?: string}) {
 	const layerA = useRef<HTMLDivElement>(null);
 	const layerB = useRef<HTMLDivElement>(null);
 	const wrap = useRef<HTMLDivElement>(null);
 	const firstPhoto = useRef(takeEarlyPhoto()).current;       // chosen and already loading since main.tsx, else random
 	const away = useRef(0);
 	const pending = useRef(false);          // p31/p1: a change is due (back after being away, or a failed load) and no new photo is on screen yet (a re-run of the effect used to lose it)
-	const state = useRef({front: -1, index: firstPhoto >= 0 ? firstPhoto : Math.floor(Math.random() * PHOTO_IDS.length), busy: false, fails: 0, release: null as (() => void) | null, stale: [] as Array<() => void>});
+	const state = useRef({front: -1, index: firstPhoto >= 0 ? firstPhoto : Math.floor(Math.random() * PHOTO_IDS.length), busy: false, fails: 0, release: null as (() => void) | null, stale: [] as Array<() => void>, shownAt: 0});
 	const shownSource = useRef(online);
 
 	useEffect(() => { clearWallpaperCache(); }, []);
@@ -324,7 +342,14 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 		let disposed = false;
 		let timer = 0;
 		let warm = 0;
+		let front = 0;                                         // w1: the next change while Hearth is on screen
+		const armFront = () => {
+			window.clearTimeout(front);
+			if (!inFront || disposed || paused || document.hidden) return;
+			front = window.setTimeout(() => { if (!document.hidden && !st.busy) change(); else armFront(); }, frontDelayMs(intervalSec, st.shownAt, Date.now()));
+		};
 		let img: HTMLImageElement | null = null;
+		let abandon: (() => void) | null = null;          // set while a picture is loading (#84)
 		let back = false;                                      // p1: back in front after being away long enough (awayChangeMs)
 		const switched = shownSource.current !== online;          // p57c: another category, or between Hearth and online photos: a new picture at once
 		shownSource.current = online;
@@ -380,6 +405,8 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 			if (disposed) return;
 			if (online) { pending.current = true; st.fails++; log(`wallpaper: online picture not available (try ${st.fails}); the current picture stays`); }
 			then();
+			st.shownAt = Date.now();
+			armFront();
 			if (pending.current) timer = window.setTimeout(() => { if (!disposed && !st.busy) change(); }, online ? retryDelayMs(st.fails) : 10000);
 		};
 		const draw = (url: string, then: () => void, release?: () => void) => {
@@ -391,12 +418,17 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 				log(`wallpaper: photo ready in ${Math.round(performance.now() - t0)} ms`);
 				show(url, release);
 				pending.current = false;
+				st.shownAt = Date.now();
+				armFront();
 				if (online) { st.fails = 0; prefetchOnline(online, startDelay(45000, 8000)); }          // p57c: the next one is fetched in the background, not in the first seconds after a start
 				then();
 			};
 			// W1: where the browser can decode ahead (Chromium 64+), the photo is decoded before its layer is made; else the 0.01 opacity trick below
-			img.onload = () => { const i = img as HTMLImageElement & {decode?: () => Promise<void>}; if (typeof i.decode === 'function') i.decode().then(go, go); else go(); };
-			img.onerror = () => { if (release) release(); failed(then); };
+			img.onload = () => { abandon = null; const i = img as HTMLImageElement & {decode?: () => Promise<void>}; if (typeof i.decode === 'function') i.decode().then(go, go); else go(); };
+			img.onerror = () => { abandon = null; if (release) release(); failed(then); };
+			// #84: the effect can end while this loads (Hearth left the screen, a setting changed). The handlers go, so the flag must be
+			// freed here, or no later picture is ever shown; the change stays due
+			abandon = () => { st.busy = false; pending.current = true; if (release) release(); };
 			img.src = url;
 		};
 		// p57c: an online picture comes from onlinesource.ts: the one fetched in advance (a start also accepts the last shown one); with nothing kept
@@ -445,15 +477,18 @@ export function PhotoShow ({intervalSec, shuffle, paused, fit, opacity = 100, on
 		const onNext = () => { if (online && !st.busy) { log('wallpaper: next picture asked for (Settings)'); change(nextDone); } else nextDone(); };          // p59c
 		window.addEventListener('hearth-next-picture', onNext);
 		if (st.front < 0) load(() => {}); else if (switched) { if (!st.busy) change(); } else if (back) { log('wallpaper: back in front after being away: a new photo at once'); if (!st.busy) change(); }          // p31b (user): no quiet wait
+		if (st.front >= 0) armFront();
 		return () => {
 			disposed = true;
+			window.clearTimeout(front);
 			window.removeEventListener('hearth-next-picture', onNext);
 			nextDone();
 			window.clearTimeout(timer);
 			window.clearTimeout(warm);
 			if (img) { img.onload = null; img.onerror = null; }
+			if (abandon) abandon();
 		};
-	}, [intervalSec, shuffle, paused, online]);
+	}, [intervalSec, shuffle, paused, online, inFront]);
 
 	// p29 (#63, TheoGal): the built-in photo show honours Wallpaper: opacity like the picture/folder wallpaper
 	const vars = varScope('wallpaper', {'--wallpaper-opacity': opacity < 100 ? String(opacity / 100) : undefined});

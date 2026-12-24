@@ -12,7 +12,7 @@ import {classifyFailure, failureReason} from './failure';
 import {isWebOS} from './luna';
 import {t as tt} from '../i18n';
 import {
-	ALIVE_FILE, APPLY_COMMAND, HOOK_VERSION, installSteps, lastLine, parseExit, parseHookResult,
+	ALIVE_FILE, APPLY_COMMAND, backReopenCommand, HOOK_VERSION, installSteps, lastLine, parseExit, parseHookResult,
 	parseHookStatus, REMOVE_COMMAND, STATUS_COMMAND, STOCK_COMMAND, VERSION_COMMAND, withStatus,
 	type HookResult, type HookStatus
 } from './homehookcmd';
@@ -79,6 +79,12 @@ export function reapplyHomeHook (): Promise<Reapplied> {
 export function applyHomeHook (): Promise<HookResult> {
 	if (!isWebOS()) return Promise.resolve('failed');
 	return exec(APPLY_COMMAND, 10000).then(parseHookResult).catch((): HookResult => 'failed');
+}
+
+/** 2.3.2 p5e: puts the *Back from the last app* switch on the TV (webOS 3). */
+export function setBackReopen (on: boolean): Promise<boolean> {
+	if (!isWebOS()) return Promise.resolve(false);
+	return exec(backReopenCommand(on), 10000).then(() => true, () => false);
 }
 
 /** Tells the watcher that LG's own Home is wanted, so it can be opened. */

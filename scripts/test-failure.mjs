@@ -39,7 +39,7 @@ const grey = rowsOf({homeApp: null, homeHook: null, root: 'no', rootDetail: 'Ser
 const noRootInfo = {homeApp: null, homeHook: null, root: 'no', rootDetail: 'Service does not exist'};
 const reasons = p.ROOT_OPTIONS.map((id) => p.disabledReason(id, noRootInfo, f.DEFAULT_CONFIG));
 eq(reasons.every((r) => typeof r === 'string'), true, 'every row that needs root is greyed out without it');
-eq(grey.map((o) => o.id), ['textSize', 'updates', 'updateNotify', 'language', 'showDebug', 'numberKeys', 'tvApps', 'noRootGuide'], 'P83/T0/P92 (p21): without root the System tab shows only the text size, the update rows, the language, the Debug switch, number keys, the no-root app list and the guide (all usable)');
+eq(grey.map((o) => o.id), ['textSize', 'updates', 'updateNotify', 'language', 'showEssentials', 'showDebug', 'numberKeys', 'tvApps', 'noRootGuide'], 'P83/T0/P92 (p21): without root the System tab shows only the text size, the update rows, the language, the Debug switch, number keys, the no-root app list and the guide (all usable)');
 eq(grey.every((o) => !o.disabled), true, 'and none of them is greyed out');
 eq(p.optionsFor('look', f.DEFAULT_CONFIG, {root: 'no'}).some((o) => o.id === 'resetLook' && !o.disabled), true, 'Reset look and clock (on the Look tab) stays usable without root');
 eq(reasons[0].indexOf('Needs a rooted TV') === 0 && reasons[0].indexOf('TV said: Service does not exist') > 0, true, 'the reason says what the TV said');
@@ -65,7 +65,7 @@ f.noteExec();       // a command worked: root is confirmed
 eq(p.optionsFor('system', f.DEFAULT_CONFIG).some((o) => o.id === 'tvApps'), false, 'P21: the no-root app list row is hidden when root is confirmed');
 eq(p.optionsFor('system', {...f.DEFAULT_CONFIG, tvApps: true}).some((o) => o.id === 'tvApps'), true, 'P21: but stays while it is on');
 f.resetRootState();
-eq(p.optionsFor('system', f.DEFAULT_CONFIG).some((o) => o.id === 'tvApps'), true, 'P21: shown while root is unknown');
+eq(p.optionsFor('system', f.DEFAULT_CONFIG).some((o) => o.id === 'tvApps'), false, 'f1: hidden until root has failed');
 // P105: Reopen Hearth needs Keep Hearth ready; a row that is already on stays usable
 eq(typeof p.disabledReason('keepRelaunch', {root: 'yes'}, {...f.DEFAULT_CONFIG, keepReady: false}), 'string', 'P105: Reopen is greyed out while Keep Hearth ready is off');
 eq(p.disabledReason('keepRelaunch', {root: 'yes'}, {...f.DEFAULT_CONFIG, keepReady: true}), null, 'P105: Reopen is usable while Keep Hearth ready is on');

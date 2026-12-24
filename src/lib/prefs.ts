@@ -24,7 +24,7 @@ import {baseName} from './wallpaper';
 import {isWebOS} from './luna';
 import {QUIET_POWEROFF_VALUES} from './quietoff';
 import {SAVER_FIT_VALUES, fitText, SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText, SAVER_PHOTOS, SAVER_VIDEO, saverIsSlideshow} from './saverconfig';
-import {WEATHER_ENABLED} from '../config/features';
+import {LEGACY, WEATHER_ENABLED} from '../config/features';
 import {WEATHER_SOURCES, type TempUnit} from './weather';
 import {lastFailure, rootState, type RootState} from './failure';
 import {APP_ID} from '../config/constants';
@@ -73,8 +73,8 @@ export interface SystemInfo {
 
 /** The options that run shell commands, so they can't work without root. */
 /** System rows that stay while root has failed (P83). */
-export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'showDebug'];
-export const ROOT_OPTIONS = ['remap', 'replaceHome', 'samHome', 'homeApp', 'homeKey', 'preload', 'keepReady', 'keepRelaunch', 'passiveHome', 'tvInput', 'powerOnApp', 'lgLogo', 'quietPowerOff', 'screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverCare', 'screensaverFit', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow', 'undoAll'];
+export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'showEssentials', 'showDebug'];
+export const ROOT_OPTIONS = ['remap', 'replaceHome', 'backReopen', 'samHome', 'homeApp', 'homeKey', 'preload', 'keepReady', 'keepRelaunch', 'passiveHome', 'tvInput', 'powerOnApp', 'lgLogo', 'quietPowerOff', 'screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverCare', 'screensaverFit', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow', 'undoAll'];
 
 
 /** Why a row is greyed out, or null when it is usable. */
@@ -102,7 +102,7 @@ export function disabledReason (id: string, info?: SystemInfo, config?: UserConf
 	if (id === 'numberKeys' && config && config.orderByRecent) return td('disabled.numberKeys');
 	if (id === 'rows' && config && config.favourites && config.favourites.length > 0) return td('disabled.rows');
 	// p54a (user): while a video wallpaper plays, the picture wallpaper rows are greyed out (the saved values stay)
-	if ((id === 'wallpaper' || id === 'onlineProvider' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
+	if ((id === 'wallpaper' || id === 'onlineProvider' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'wallpaperInFront' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
 	// the Home app setting and the helper + Home button are two ways of replacing LG Home: only one at a time (a row that is on stays usable, so it can be switched off)
 	// 2.0.3 (R3, F2): helper, SAM stand-in and Home app: any one that is on greys the other two out (a row that is on stays usable, so it can be switched off)
 	if (id === 'samHome' && info && info.samBusy) return td('disabled.samBusy');
@@ -548,6 +548,8 @@ const BASE_PREFS: PrefDef[] = [
 		SAVER_FIT_VALUES, (c) => (c.wallpaper.fit === 'fit' ? 'fit' : 'fill'), (c, v) => ({...c, wallpaper: {...c.wallpaper, fit: v}}), fitText), visible: (c) => c.wallpaper.mode !== 'gradient' || c.background.indexOf('photo-') === 0 || c.background === ONLINE_SHOW},
 	{...choice('interval', 'wallpaper',
 		INTERVAL_VALUES, (c) => c.wallpaper.intervalSec === 0 ? 60 : c.wallpaper.intervalSec, (c, v) => ({...c, wallpaper: {...c.wallpaper, intervalSec: v}}), intervalText), visible: isSlideshow},          // p1: a saved 0 (old Each visit) reads and steps as 1 minute; the saved value is rewritten only when the user changes the row
+	toggle('wallpaperInFront', 'wallpaper',
+		(c) => c.wallpaperInFront, (c, v) => ({...c, wallpaperInFront: v}), isSlideshow),          // w1
 	{...toggle('shuffle', 'wallpaper',
 		(c) => c.wallpaper.shuffle, (c, v) => ({...c, wallpaper: {...c.wallpaper, shuffle: v}})), visible: (c) => isSlideshow(c) && !isOnlineShow(c)},          // online photos always come in random order
 	{
@@ -600,12 +602,12 @@ const BASE_PREFS: PrefDef[] = [
 	{
 		id: 'tvApps', tab: 'system', kind: 'action',
 		text: (c) => (c.tvApps ? td('common.on') : td('common.off')),
-		visible: (c) => rootState() !== 'yes' || c.tvApps       // not for rooted users (kept while on, so it can be turned off)
+		visible: (c) => rootState() === 'no' || c.tvApps        // f1: only once root has failed (kept while on, so it can be turned off)
 	},
 	{
 		id: 'noRootGuide', tab: 'system', kind: 'action',
 		text: () => td('act.read'),
-		visible: () => rootState() !== 'yes'
+		visible: () => rootState() === 'no'
 	},
 	{
 		id: 'replaceHome', tab: 'system', kind: 'action',
@@ -614,6 +616,7 @@ const BASE_PREFS: PrefDef[] = [
 	{
 		// 2.0.3 (R3): the SAM stand-in method, back as an experimental row; OK asks first, then installs and switches on, or off
 		id: 'samHome', tab: 'system', kind: 'action',
+		visible: () => !LEGACY,       // 2.3.2 p1: never offered on webOS 3 (boot loop, #81)
 		text: (c, info) => (info && info.samHome ? (info.samHome.enabled || info.samHome.linked ? td('common.on') : td('common.off')) : c.samHome ? td('common.on') : td('common.off'))
 	},
 	{
@@ -627,6 +630,7 @@ const BASE_PREFS: PrefDef[] = [
 	{
 		// 2.0.2 (D1): one toggle row: OK adds Hearth to the TV's inputs, or takes it out when it is listed
 		id: 'tvInput', tab: 'system', kind: 'action',
+		visible: () => !LEGACY,       // 2.3.2 p1: never offered on webOS 3 (boot loop, #81)
 		text: (_c, info) => (info && info.tvInput ? td('common.on') : td('common.off'))
 	},
 	{
@@ -694,6 +698,10 @@ const BASE_PREFS: PrefDef[] = [
 		id: 'settingsImport', tab: 'system', kind: 'action',
 		text: () => td('act.import')
 	},
+	toggle('backReopen', 'system',
+		(c) => c.backReopen, (c, v) => ({...c, backReopen: v}), (c) => LEGACY && c.replaceHome),
+	toggle('showEssentials', 'system',
+		(c) => !c.hideEssentials, (c, v) => ({...c, hideEssentials: !v})),
 	toggle('showDebug', 'system',
 		(c) => c.showDebug, (c, v) => ({...c, showDebug: v})),
 	{
@@ -722,11 +730,11 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', 'Time and date', ['clockFormat', 'showPeriod', 'showDate', 'dateFormat', 'dateFont', 'dateSize', 'dateWeight']],
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
 	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherSource', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
-	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
+	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'wallpaperInFront', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
-	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showDebug']],
+	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showEssentials', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],
-	['system', 'TV start', ['tvApps', 'noRootGuide', 'tvInput', 'replaceHome', 'samHome', 'powerOnApp', 'lgLogo', 'homeApp']],
+	['system', 'TV start', ['tvApps', 'noRootGuide', 'tvInput', 'replaceHome', 'backReopen', 'samHome', 'powerOnApp', 'lgLogo', 'homeApp']],
 	['system', 'Memory', ['preload', 'keepReady', 'keepRelaunch']],
 	['system', '', ['undoAll']]
 ];          // p55-T5 (user 2026-12-06): undoAll is a row outside every group, last in System (old, p39: last row of group Hearth after showDebug; before: ['system', '', ['undoAll']])
@@ -757,7 +765,7 @@ export const GROUP_PREFIX = 'group:';
  *  reach users who never edited). Rows that do not apply still hide by their own rules. */
 export const ESSENTIALS_DEFAULT: readonly string[] = ['theme', 'wallpaper', 'interval', 'widgetOn', 'screensaver', 'screensaverPictures', 'quietSec', 'iconScale', 'showLabels', 'updates'];
 /** Never offered in Essentials: rows that undo, reset, restore or delete things, and the edit row itself (it is always last). */
-export const ESSENTIALS_EXCLUDED: readonly string[] = ['undoAll', 'restoreLook', 'resetLook', 'themeRemove', 'languageRemove', 'essentialsEdit'];
+export const ESSENTIALS_EXCLUDED: readonly string[] = ['undoAll', 'restoreLook', 'resetLook', 'themeRemove', 'languageRemove', 'essentialsEdit', 'showEssentials'];
 export const ESSENTIALS_EDIT = 'essentialsEdit';
 
 /** The row ids chosen for Essentials: the saved list or the default; unknown, excluded and repeated ids dropped. */
@@ -769,7 +777,7 @@ export function essentialIds (config: UserConfig): string[] {
 
 /** Every row that can be put in Essentials, in the order of the Settings tabs (the edit list's second half). */
 export function essentialChoices (): string[] {
-	return PREFS.filter((p) => ESSENTIALS_EXCLUDED.indexOf(p.id) === -1 && !!PLACE[p.id])
+	return PREFS.filter((p) => ESSENTIALS_EXCLUDED.indexOf(p.id) === -1 && !!PLACE[p.id] && !(LEGACY && (p.id === 'tvInput' || p.id === 'samHome')) && !(!LEGACY && p.id === 'backReopen'))
 		.sort((a, b) => PLACE[a.id].order - PLACE[b.id].order).map((p) => p.id);
 }
 

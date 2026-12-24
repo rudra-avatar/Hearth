@@ -157,9 +157,56 @@ WebOSWindow {
 
     Component.onCompleted: {
         console.log("hearth-saver: started");   // p13: the saver report (Tests tab 99) looks for this line in the journal: no line = the TV did not load this file
-        prepare();
-        next();
+        askVideo();
     }
+
+    // p5: before anything is drawn or a video element made: is another app playing a video? Then this saver closes. A
+    // paused one, no video, or no answer to the first question = the normal saver. The service module is loaded inside try,
+    // so a TV without it just starts.
+    property bool decided: false
+    property bool videoHeld: false
+    property var videoCall: null
+    property var mediaCall: null
+    function begin() {
+        if (decided) return;
+        decided = true; guard.stop(); prepare(); next();
+    }
+    function leave() {
+        if (decided) return;
+        decided = true; guard.stop();
+        console.log("hearth-saver: a video is playing, closing");
+        Qt.quit();
+    }
+    function makeCall(name, method, handler) {
+        return Qt.createQmlObject('import WebOSServices 1.0; Service { appId: "com.webos.app.screensaver"; service: "' + name + '"; method: "' + method + '"; onCallResponse: win.' + handler + '(typeof response === "string" ? response : JSON.stringify(response)); onCallFailure: win.' + handler + '(""); onError: win.' + handler + '("") }', win, "hearthCall");
+    }
+    function askVideo() {
+        try {
+            videoCall = makeCall("com.webos.service.videooutput", "getStatus", "gotVideo");
+            guard.start();
+            videoCall.callService({});
+        } catch (e) { console.log("hearth-saver: no video check here: " + e); begin(); }
+    }
+    function gotVideo(text) {
+        if (decided) return;
+        var sinks = [];
+        try { sinks = JSON.parse(text).video || []; } catch (e) {}
+        for (var i = 0; i < sinks.length; i++) {
+            var v = sinks[i];
+            if (v.sink === "MAIN" && v.connected === true && String(v.connectedSource).indexOf("VDEC") === 0
+                    && v.appId !== "com.webos.app.home" && v.appId !== "__LAUNCHERID__" && v.contentType !== "dtv") videoHeld = true;
+        }
+        if (!videoHeld) { begin(); return; }
+        try {
+            mediaCall = makeCall("com.webos.media", "getForegroundAppInfo", "gotMedia");
+            mediaCall.callService({});
+        } catch (e) { leave(); }
+    }
+    function gotMedia(text) {
+        console.log("hearth-saver: media " + text);
+        if (/"playState" *: *"paused"/.test(text) && !/"playState" *: *"playing"/.test(text)) begin(); else leave();
+    }
+    Timer { id: guard; interval: 3000; onTriggered: if (win.videoHeld) win.leave(); else win.begin() }
 
     // The drift: one small step about every minute (only while a frame is on).
     Timer {

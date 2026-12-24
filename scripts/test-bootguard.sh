@@ -18,9 +18,9 @@ FAKE
 reset () {
     rm -rf "$T/bootd.log" "$T/dir" "$T/po" "$T/init.d" "$T/log" "$T/calls" "$T/listed" "$T/stubborn" "$T/down" "$T/launched" "$T/fg" "$T/bootd.json"
     mkdir -p "$T/dir" "$T/po" "$T/init.d"; echo '{"appId":"x"}' > "$T/dir/input.json"
-    : > "$T/init.d/44-launcher-bootguard"; : > "$T/listed"
+    : > "$T/init.d/44-launcher-bootguard"; : > "$T/listed"; echo other > "$T/fg"
 }
-g () { TRACE_ROUNDS="${TR:-3}" ROUND_SECS=0 BOOTD_LOG="$T/bootd.log" DIR="$T/dir" LINK="$T/init.d/44-launcher-bootguard" LOG="$T/log" SEND="sh $T/send" NAP=true PO_DIR="$T/po" PO_LINK="$T/init.d/45-launcher-poweron" OVERRIDE="$T/bootd.json" sh "$S/guard.sh" "$@"; }
+g () { WAIT_UNTIL="${WAIT_UNTIL:-0}" WATCH_UNTIL="${WATCH_UNTIL:-0}" UPTIME="${UPTIME:-0}" TRACE_ROUNDS="${TR:-3}" ROUND_SECS=0 BOOTD_LOG="$T/bootd.log" DIR="$T/dir" LINK="$T/init.d/44-launcher-bootguard" LOG="$T/log" SEND="sh $T/send" NAP=true PO_DIR="$T/po" PO_LINK="$T/init.d/45-launcher-poweron" OVERRIDE="$T/bootd.json" sh "$S/guard.sh" "$@"; }
 st () { printf 'input=%s\npowerOn=%s\ntries=%s\nreverted=%s\n' "$1" "$2" "$3" "$4" > "$T/dir/state"; }
 now () { tr '\n' ' ' < "$T/dir/state"; }
 there () { [ -e "$1" ] && echo yes || echo no; }
@@ -39,8 +39,9 @@ check "the input was not touched" "$(grep -c deleteDevice "$T/calls")" "0"
 check "the log says retry" "$(grep -c 'retry' "$T/log")" "2"
 
 reset; st 1 0 1 0; echo tld.my.customlauncher > "$T/fg"
-check "boot 2: retry again" "$(g check)" "retry"
+check "boot 2: counted as retry" "$(g check)" "retry"
 check "Hearth already in front: not started twice" "$(there "$T/launched")" "no"
+check "Hearth in front: the count is back to 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
 
 reset; st 1 0 2 0
 check "boot 3: revert" "$(g check)" "revert"
@@ -84,6 +85,7 @@ check "the input delete is sent after a list was read" "$([ "$(grep -n deleteDev
 reset; st 1 0 2 0
 g reached
 check "reached: the count is back to 0" "$(now)" "input=1 powerOn=0 tries=0 reverted=0 "
+check "reached: leaves the mark" "$(there "$T/dir/seen")" "yes"
 reset; st 1 0 0 1; touch -d '2020-01-01' "$T/dir/state"
 g reached
 check "reached with a clean count writes nothing" "$(stat -c %Y "$T/dir/state")" "$(date -d '2020-01-01' +%s)"
@@ -103,7 +105,7 @@ check "trace: one line per round (3)" "$(grep -c ' round ' "$T/dir/boot-trace.lo
 check "trace: names the app in front" "$(grep -c 'front=other' "$T/dir/boot-trace.log")" "3"
 check "trace: names whether the input is listed" "$(grep -c 'input=yes' "$T/dir/boot-trace.log")" "3"
 check "trace: carries the uptime" "$(grep -c ' up=' "$T/dir/boot-trace.log")" "$(wc -l < "$T/dir/boot-trace.log" | tr -d ' ')"
-check "trace: the guard's own decision is in it" "$(grep -c 'log: boot 1 without Hearth' "$T/dir/boot-trace.log")" "1"
+check "trace: the guard's own decision is in it" "$(grep -c 'log: boot 1 counted' "$T/dir/boot-trace.log")" "1"
 check "trace: says when it ends without Hearth" "$(grep -c 'Hearth not in front after 3 rounds' "$T/dir/boot-trace.log")" "1"
 check "trace: no memory figures" "$(grep -ci -E 'memfree|vmrss|memavail|free ram' "$T/dir/boot-trace.log")" "0"
 check "trace: the TV does not read the check's own output" "$(g check < /dev/null | head -n 1)" "retry"
@@ -136,6 +138,42 @@ check "trace: a big file becomes .old and a new one starts" "$(there "$T/dir/boo
 reset; st 1 0 2 0
 g check >/dev/null
 check "trace: the revert is in it" "$(grep -c 'the Hearth input is gone' "$T/dir/boot-trace.log")" "1"
+
+# the mark: a boot Hearth showed in never adds up to a revert
+reset; st 1 0 2 0; : > "$T/dir/seen"
+check "mark since the last count: no revert" "$(g check)" "retry"
+check "the count started again" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
+check "the mark is used up" "$(there "$T/dir/seen")" "no"
+
+# chosen power-on app that is not Hearth (webOS 3 firstAppInNormal)
+chosen () { printf '{"common":{"firstApp":{\n"firstAppInNormal": "netflix"\n}}}\n' > "$T/bootd.json"; md5sum "$T/bootd.json" | cut -d ' ' -f 1 > "$T/po/override.md5"; }
+reset; st 0 1 0 0; chosen; echo netflix > "$T/fg"
+g check >/dev/null
+check "chosen app in front: good boot" "$(now)" "input=0 powerOn=1 tries=0 reverted=0 "
+check "and Hearth is not started over it" "$(there "$T/launched")" "no"
+reset; st 0 1 0 0; chosen
+g check >/dev/null
+check "another app in front: the chosen one is started" "$(grep -c netflix "$T/launched")" "1"
+check "and the boot stays counted" "$(now)" "input=0 powerOn=1 tries=1 reverted=0 "
+
+# early in the boot nothing is started; an unreadable front starts nothing and stays counted
+reset; st 1 0 0 0
+WAIT_UNTIL=120 WATCH_UNTIL=0 g check >/dev/null
+unset WAIT_UNTIL WATCH_UNTIL
+check "before the deadline nothing is started" "$(there "$T/launched")" "no"
+check "the boot is counted at once" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
+cat > "$T/send" <<'FAKE'
+#!/bin/sh
+D="$(dirname "$0")"; echo "$3" >> "$D/calls"
+case "$3" in
+  */getForegroundAppInfo) echo '{"returnValue":false,"errorText":"Unknown method"}' ;;
+  */launch) echo "$4" > "$D/launched" ;;
+esac
+FAKE
+reset; st 1 0 0 0
+g check >/dev/null
+check "front unknown: nothing is started" "$(there "$T/launched")" "no"
+check "front unknown: the boot stays counted" "$(now)" "input=1 powerOn=0 tries=1 reverted=0 "
 
 rm -rf "$T"
 exit $fail

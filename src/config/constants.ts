@@ -35,6 +35,7 @@ export const TIMING = {
 	toastMs: 2200,
 	clockTickMs: 1000,
 	longPressMs: 400,       // OK held this long opens the tile's menu
+	pointerHoldMs: 600,     // 2.3.2 p5b: the pointer held this long on a home tile (longer than the key: a click must never turn into a hold)
 	/** Everything that is not needed to show the home screen (re-reading the app list, the helper check,
 	 *  closing LG Home) waits this long after the launcher appears, so the screen comes up first. */
 	backgroundWorkMs: 5000

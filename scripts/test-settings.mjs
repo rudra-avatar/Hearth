@@ -138,7 +138,7 @@ store[KEY] = JSON.stringify({defaultsV: 1, iconLight: true}); eq(s.loadConfig().
 store[KEY] = JSON.stringify({defaultsV: 1, iconStyle: 'nope'}); eq([s.loadConfig().iconStyle, s.DEFAULT_CONFIG.iconStyle], ['original', 'original'], 'an unknown icon style falls back to original');
 store[KEY] = JSON.stringify({defaultsV: 1, minimal: true}); eq(s.loadConfig().minimal, true, 'the minimalist choice is read back');
 store[KEY] = JSON.stringify({defaultsV: 1, appEdits: {'a.b': {label: 'X'}, 'c.d': {icon: 'nope'}}}); eq(s.loadConfig().appEdits, {'a.b': {label: 'X'}}, 'app edits are read back and cleaned');
-eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'textSize,settingsExport,settingsImport,updates,updateNotify,language,showDebug,homeKey,remap,numberKeys,passiveHome,tvApps,noRootGuide,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,undoAll', 'the System tab (p55-T5: the undo row is last again, outside every group; p39: it was the last row of group Hearth) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
+eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'textSize,settingsExport,settingsImport,updates,updateNotify,language,showEssentials,showDebug,homeKey,remap,numberKeys,passiveHome,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,undoAll', 'the System tab (p55-T5: the undo row is last again, outside every group; p39: it was the last row of group Hearth) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: true}).find((o) => o.id === 'tvInput').valueText, 'On', 'the TV-input row reads On when the TV lists Hearth (2.0.2)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: false}).find((o) => o.id === 'tvInput').valueText, 'Off', 'and Off when it is not listed');
 eq(p.optionsFor('system', c0).some((o) => o.id === 'tvInput'), true, 'and is shown while the TV has not been asked')
@@ -203,7 +203,7 @@ eq([mess2.weather.on, mess2.weather.city.name, mess2.weather.showRange, mess2.ic
 const wall = p.optionsFor('wallpaper', c0).map((o) => o.id).join(',');
 eq(wall, 'wallpaper,wallpaperFit,wallpaperOpacity,fadeStrength', 'without a slideshow the Wallpaper tab has no shuffle or timer, and no separate built-in row');
 const folderCfg = {...c0, wallpaper: {...c0.wallpaper, mode: 'folder', path: '/media/x/Pics'}};
-eq(p.optionsFor('wallpaper', folderCfg).map((o) => o.id).join(','), 'wallpaper,wallpaperFit,interval,shuffle,wallpaperOpacity,fadeStrength', 'a folder slideshow shows the timer and shuffle');
+eq(p.optionsFor('wallpaper', folderCfg).map((o) => o.id).join(','), 'wallpaper,wallpaperFit,interval,wallpaperInFront,shuffle,wallpaperOpacity,fadeStrength', 'a folder slideshow shows the timer and shuffle');
 // S2 (2026-11-09): the Essentials tab holds copies of rows that stay in their own tabs
 {
   const cDef = {...c0, essentials: null};          // p2: a saved config without the key (existing users) follows the default list
@@ -231,6 +231,8 @@ eq(p.optionsFor('wallpaper', folderCfg).map((o) => o.id).join(','), 'wallpaper,w
   eq(ids({...c0, essentials: ['shuffle', 'wallpaper']}), ['wallpaper', 'essentialsEdit'], 'an added row hides by its own rule (no shuffle without a slideshow)');
   eq(ids({...folderCfg, essentials: ['shuffle', 'wallpaper']}), ['shuffle', 'wallpaper', 'essentialsEdit'], 'and shows with a slideshow');
   const choices = p.essentialChoices();
+  eq([c0.hideEssentials, p.applyPref(c0, 'showEssentials', 'ok').hideEssentials, choices.includes('showEssentials')], [false, true, false], '2.3.2 p5a: the Essentials tab shows by default, OK hides it, the switch is not offered in Essentials');
+  eq([c0.wallpaperInFront, p.applyPref(c0, 'wallpaperInFront', 'ok').wallpaperInFront], [false, true], 'w1: change while open is off by default, OK turns it on');
   eq(['undoAll', 'restoreLook', 'resetLook', 'themeRemove', 'languageRemove', 'essentialsEdit'].filter((id) => choices.includes(id)), [], 'destructive and reset rows are never offered');
   eq(['theme', 'shuffle', 'screensaverPowerOff', 'weatherOn', 'homeKey'].every((id) => choices.includes(id)), true, 'every other row can be added');
   eq(choices.length, new Set(choices).size, 'each row is offered once');
@@ -290,7 +292,7 @@ eq(p.resetLook({...c0, clock: {...c0.clock, color: 'black', opacity: 30}}).clock
 // "When the TV turns on, open..." (P55b, PR #25 by Obednal97; row in System -> TV start)
 {
 	const po = (info, c = c0) => p.optionsFor('system', c, {homeHook: null, ...info}).find((o) => o.id === 'powerOnApp').valueText;
-	const st = (chosen, loaded, extra = {}) => ({supported: true, chosen, network: false, loaded, loadedNetwork: false, foreign: false, networkKeys: false, ...extra});
+	const st = (chosen, loaded, extra = {}) => ({supported: true, chosen, network: false, loaded, loadedNetwork: false, foreign: false, networkKeys: false, everyReason: false, ...extra});
 	eq(po({}), 'TV default', 'power-on row: TV default until the TV has been asked');
 	eq(po({powerOn: st('youtube.leanback.v4', 'youtube.leanback.v4'), powerOnNames: {chosen: 'YouTube'}}), 'YouTube', 'an app chosen and loaded: its name');
 	eq(po({powerOn: st('youtube.leanback.v4', ''), powerOnNames: {chosen: 'YouTube'}}), 'YouTube (after a restart)', 'chosen but not loaded yet: after a restart');
@@ -313,7 +315,7 @@ eq(p.resetLook({...c0, clock: {...c0.clock, color: 'black', opacity: 30}}).clock
   q.resetRootState();
   eq(ids().includes('keepReady') || ids().includes('group:system:Memory'), true, 'P83: root unknown: the root groups show');
   q.noteExec(new Error('Service does not exist'));
-  eq(ids(), 'textSize,updates,updateNotify,language,showDebug,numberKeys,tvApps,noRootGuide', 'P83/T0/P92 (p21, p3): root failed: the text size, the update rows, language, the Debug switch, number keys, the SSAP row and the no-root guide, no group headers');
+  eq(ids(), 'textSize,updates,updateNotify,language,showEssentials,showDebug,numberKeys,tvApps,noRootGuide', 'P83/T0/P92 (p21, p3): root failed: the text size, the update rows, language, the Debug switch, number keys, the SSAP row and the no-root guide, no group headers');
   q.noteExec();
   eq(ids().includes('group:system:Memory'), true, 'P83: root works again: the groups return');
   q.resetRootState();

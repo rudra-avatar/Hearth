@@ -131,7 +131,7 @@ export function undoScript (pre: string[]): string {
 		stepLine('left-over links and folders', `if grep -q ' ${media}/launcher-' /proc/mounts; then echo 'skipped: a Hearth folder is still mounted'; else rm -f ${init}/*-launcher-*; rm -rf ${media}/launcher-* '${media}/hearth-install.ipk'; fi`),
 		// the key engine's start-up job watches the TV's input processes for about 3 minutes after a boot and keeps writing its /tmp files: stop it first
 		stepLine('key engine start-up job', `p=$(cat '${HOOK_JOB_PID}' 2>/dev/null); if [ -n "$p" ] && grep -q homehook "/proc/$p/cmdline" 2>/dev/null; then kill "$p"; echo "stopped ($p)"; sleep 1; else echo 'not running'; fi`),
-		stepLine('temporary files', `for f in /tmp/launcher-* /tmp/hearth-*; do [ -f "$f" ] && [ "$f" != '${UNDO_SCRIPT}' ] && rm -f "$f"; done; if [ ! -d '${media}/apps/usr/palm/applications/org.webosbrew.inputhook' ]; then rm -f /tmp/inputhook /tmp/lginput-hook-*.log /tmp/ezinject-*.log; fi; true`),
+		stepLine('temporary files', `rm -f '${media}/hearth-debug.txt'; for f in /tmp/launcher-* /tmp/hearth-*; do [ -f "$f" ] && [ "$f" != '${UNDO_SCRIPT}' ] && rm -f "$f"; done; if [ ! -d '${media}/apps/usr/palm/applications/org.webosbrew.inputhook' ]; then rm -f /tmp/inputhook /tmp/lginput-hook-*.log /tmp/ezinject-*.log; fi; true`),
 		'echo "== uninstall Hearth" >> "$L"',
 		`( ${uninstallCommand(APP_ID)} ) >> "$L" 2>&1; echo "uninstall: exit $?" >> "$L"`,
 		// the uninstall's own log is added to this one, then removed

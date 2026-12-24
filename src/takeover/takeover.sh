@@ -26,6 +26,10 @@
 # again are taken from the Glasshouse project (https://github.com/rorygallagher2024/glasshouse, MIT,
 # Copyright (c) 2026 Rory Gallagher): server/lib/home-takeover.js, server/lib/samrescan.js, server/50-tvweb.sh.
 #
+# Restarting sam stays the last resort. By itself (start-up, Hearth opening, after "LG Home" was left) the script does it at
+# most once per boot, and never while an HDMI input with a signal is on screen (prints deferred; the next time Hearth
+# opens does it); switching on or off by hand is never limited.
+#
 # Usage: sh takeover.sh on | off | apply | stock | status | diagnose | boot
 #   on        switch it on (and keep it on at boot). Prints applied, launcher-missing, files-missing, sam-refused, busy or failed.
 #   off       switch it off: LG Home gets its place back. Prints removed.
@@ -85,6 +89,12 @@ RESTART_MARK="${RESTART_MARK:-/tmp/launcher-takeover-restart}"   # our own sam r
 REPAIR_DONE="${REPAIR_DONE:-/tmp/launcher-takeover-repaired}"   # a repair was tried in this boot
 REPAIR_PID="${REPAIR_PID:-/tmp/launcher-takeover-repair.pid}"
 REPAIR_SETTLE="${REPAIR_SETTLE:-20}"                   # seconds to let the TV settle after our sam restart before the first read
+CONFIG_WAIT="${CONFIG_WAIT:-30}"                       # at boot: seconds to wait for configd before choosing a method
+HDMI_PROC="${HDMI_PROC:-/proc/lg/hdmi20}"              # HDMI port status, LG's driver
+RTK_PROC="${RTK_PROC:-/proc/lgtv-driver/hdmi_status}"  # HDMI port status, Realtek models
+AUTO=                                                  # set where nobody pressed a button: one sam restart per boot
+BOOTING=                                               # set in the start-up job: a sam restart is guarded by boot-attempt
+DEFERRED=                                              # a restart was put off because an HDMI input is being watched
 
 log () { echo "$(date '+%H:%M:%S') takeover: $*" >> "$LOG"; }
 # >>> fdclean (the same lines in every helper; checked by scripts/test-fdclean.sh) >>>
@@ -108,6 +118,12 @@ lsend () { "$LUNA" -n 1 "$@" 2>/dev/null; }
 flat () { tr -d '\n' | tr -s ' ' | cut -c1-240; }
 
 is_mounted () { grep -q " $APP_DIR " "$MOUNTS" 2>/dev/null; }
+
+# Another launcher's web stand-in over LG Home (ours says vendor hearth): never taken for ours, never unmounted.
+foreign_mount () {
+    is_mounted && grep -q '"type": *"web"' "$APP_DIR/appinfo.json" 2>/dev/null &&
+        ! grep -q '"vendor": *"hearth"' "$APP_DIR/appinfo.json" 2>/dev/null
+}
 
 # web: sam has the shim as LG Home. native: sam has LG's own. unknown: sam did not answer.
 sam_type () {
@@ -272,8 +288,49 @@ start_failed_dependents () {
     done
 }
 
+# LG's HDMI input service follows sam's front app only from its own start: after a sam restart it is started again, or the
+# input on screen is refused EDID updates (Glasshouse).
+hdmi_resubscribe () {
+    command -v "$SYSTEMCTL" >/dev/null 2>&1 || return 0
+    "$SYSTEMCTL" cat extinput-integration.service >/dev/null 2>&1 || return 0
+    "$SYSTEMCTL" restart --no-block extinput-integration.service >/dev/null 2>&1 && log "restarted the HDMI input service"
+    return 0
+}
+
+# False only where the TV says the saved HDMI input has no signal (Glasshouse's port files); anything else counts as yes.
+has_signal () {
+    num=$(echo "$1" | sed -n 's/.*hdmi\([1-4]\).*/\1/p')
+    [ -n "$num" ] || return 0
+    file="$HDMI_PROC/port$((4 - num))/status"
+    if [ ! -f "$file" ]; then
+        file=
+        for f in "$RTK_PROC"/hdmi.p[0-3]; do
+            [ -f "$f" ] && grep -q "^[[:space:]]*hwport:[[:space:]]*$num[[:space:]]*$" "$f" && { file="$f"; break; }
+        done
+        f="$RTK_PROC/hdmi.p$((num - 1))"
+        [ -z "$file" ] && [ -f "$f" ] && ! grep -q '^[[:space:]]*hwport:' "$f" && file="$f"
+    fi
+    [ -n "$file" ] || return 0
+    if grep -q '^[[:space:]]*phy_lock_status:' "$file"; then
+        grep -q '^[[:space:]]*phy_lock_status:[[:space:]]*1[[:space:]]*$' "$file"
+        return
+    fi
+    if grep -qi 'PHY Lock' "$file"; then
+        grep -qi 'PHY Lock\[1\]' "$file"
+        return
+    fi
+    return 0
+}
+
+# An HDMI input on screen with a signal (or a TV that does not say): someone is watching it.
+watching_hdmi () {
+    front=$(fg_app)
+    case "$front" in *hdmi[1-4]*) has_signal "$front" ;; *) return 1 ;; esac
+}
+
 restore_app () {
     case "$1" in ""|"$LG_HOME"|com.webos.app.screensaver) log "restore: nothing to open again (saved: ${1:-none})"; return 0 ;; esac
+    has_signal "$1" || { log "restore: $1 has no signal, not opened again"; return 0; }
     n=0
     while [ "$n" -lt 10 ]; do
         if lsend luna://com.webos.applicationManager/getForegroundAppInfo '{}' | grep -q '"returnValue": *true'; then
@@ -404,6 +461,9 @@ sam_restart () {
     saved=$(fg_app)
     log "restarting sam (the app in front was: ${saved:-unknown})"
     restart_mark
+    # at boot, set before the first restart too: one that leaves the TV black is then not repeated at the next start
+    [ -n "$BOOTING" ] && : > "$BOOT_ATTEMPT"
+    keep_log
     # the watcher's subscription dies with sam; a fresh one is started once sam is back and Hearth is in place (take_inner)
     stop_watcher
     if command -v "$SYSTEMCTL" >/dev/null 2>&1; then
@@ -418,6 +478,7 @@ sam_restart () {
     $NAP 1
     wait_sam_back || log "sam did not settle in time"
     start_failed_dependents
+    hdmi_resubscribe
     restore_app "$saved"
     # p36: what is in front a moment later? (a log line only; shows whether LG Home or Hearth replaced the app)
     $NAP 3
@@ -450,7 +511,12 @@ reread () {   # reread web|native
     else
         log "this TV has no gentle way to make sam read LG Home again (no blocked-app list, no blockSystemApp)"
     fi
-    if restart_allowed; then
+    if [ "$want" = web ] && [ -n "$AUTO" ] && [ -f "$RESTART_MARK" ]; then
+        log "sam was already restarted in this boot: not again by itself"
+    elif [ "$want" = web ] && [ -n "$AUTO" ] && restart_allowed && watching_hdmi; then
+        DEFERRED=1
+        log "an HDMI input is on screen: sam is not restarted now, the next time Hearth opens does it"
+    elif restart_allowed; then
         sam_restart
         if wait_for "$want" 20; then
             if [ "$want" = web ]; then echo restart > "$METHOD"; else rm -f "$METHOD"; fi
@@ -458,6 +524,24 @@ reread () {   # reread web|native
         fi
         log "sam did not report $want after being restarted"
     fi
+    return 1
+}
+
+# At boot configd may not answer yet, and without its answer the gentle way looks missing. Wait for it a while; if it
+# stays silent the take goes on as before.
+wait_configd () {
+    [ -f "$BLOCK_SCHEMA" ] && return 0
+    n=0
+    while [ "$n" -lt "$CONFIG_WAIT" ]; do
+        r=$(lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' | tr -d '\n')
+        case "$r" in
+            *"does not exist"*) ;;
+            *'"returnValue"'*) return 0 ;;
+        esac
+        n=$((n + 1))
+        $NAP 1
+    done
+    log "configd did not answer in $CONFIG_WAIT s: going on"
     return 1
 }
 
@@ -534,6 +618,7 @@ unlock () { rm -f "$LOCK"; }
 # (Changing the app's type under a running instance leaves the TV with a black screen, so the page goes last.)
 put_back () {
     stop_watcher
+    foreign_mount && { log "another app holds LG Home's place: left alone"; return 1; }
     do_umount || { log "the mount is held: LG Home could not be put back"; return 1; }
     if reread native; then
         lsend luna://com.palm.webappmanager/killApp "{\"appId\":\"$LG_HOME\"}" >/dev/null
@@ -549,6 +634,7 @@ take_inner () {
     [ -f "$LAUNCHER/appinfo.json" ] || { log "Hearth is not installed: leaving LG Home alone"; echo launcher-missing; return 2; }
     [ -f "$DIR/shim.html" ] || { log "shim.html is missing"; echo files-missing; return 4; }
     stage || { log "could not write the shim"; echo failed; return 1; }
+    if foreign_mount; then log "another app holds LG Home's place: nothing was changed"; echo sam-refused; return 3; fi
     if is_mounted && [ "$(sam_type)" = web ]; then start_watcher; echo applied; return 0; fi
     if ! gentle_possible && ! restart_allowed; then
         log "this TV can only do it by restarting sam, which has not been allowed: nothing was changed"
@@ -568,6 +654,13 @@ take_inner () {
         start_watcher
         echo applied
         return 0
+    fi
+    if [ -n "$DEFERRED" ]; then
+        put_back
+        # the watcher went with the undo: without it Home would not open Hearth, and nothing would finish the job
+        start_watcher
+        echo deferred
+        return 7
     fi
     log "sam did not take the shim as LG Home: undoing"
     probe refused
@@ -768,6 +861,7 @@ cmd_stock () {
 # Waits for LG Home to have been in front and left again (or 90 s), then takes the place again.
 cmd_guard () {
     echo "$$" > "$GUARD_PID"
+    AUTO=1
     trap 'rm -f "$GUARD_PID"; exit 0' TERM INT
     seen=0; waited=0
     while [ -f "$FLAG" ]; do
@@ -794,12 +888,17 @@ cmd_apply () {
     [ -f "$FLAG" ] || { echo off; return 0; }
     # at once, whatever else is decided below: from now on Home opens Hearth (with a flash of LG Home until the stand-in is in place)
     start_watcher
+    AUTO=1
     if [ -L "$LINK" ] && [ "$(cat "$METHOD" 2>/dev/null)" = restart ] && ! is_mounted; then
         up=$(cut -d. -f1 "$UPTIME_FILE" 2>/dev/null)
         # the start-up hook is about to do it; restarting sam this early in a start would be asking for trouble
         if [ "${up:-999}" -lt 120 ]; then echo busy; return 0; fi
     fi
     take
+    rc=$?
+    # a refused take undoes itself and stops the watcher on the way: start it again, or Home would no longer open Hearth
+    case "$rc" in 3|6) start_watcher ;; esac
+    return $rc
 }
 
 boot_job () {
@@ -807,11 +906,15 @@ boot_job () {
     # Where this needs sam restarted, a start-up that never finishes (the TV left black and power-cycled) is not repeated:
     # the mark is only taken off once the take has come back, healthy or not.
     [ "$(cat "$METHOD" 2>/dev/null)" = restart ] && : > "$BOOT_ATTEMPT"
+    AUTO=1
+    BOOTING=1
+    wait_configd
     n=0
     while [ "$n" -lt 2 ]; do
         result=$(take | last_word)
         log "boot, try $((n + 1)): $result"
-        case "$result" in applied|launcher-missing|files-missing|needs-restart) break ;; esac
+        keep_log
+        case "$result" in applied|launcher-missing|files-missing|needs-restart|deferred) break ;; esac
         n=$((n + 1))
         $NAP 15
     done

@@ -35,5 +35,19 @@ eq(m.allLogLines().length >= 62 && m.allLogLines()[0].indexOf('it') !== -1 || m.
 await m.writeReport('REPORT\nline2\n');
 eq(readFileSync(F, 'utf8'), 'REPORT\nline2\n', 'the Debug tab overwrites the one file');
 stop();
+const K = '/media/developer/hearth-debug.txt';
+const {mkdirSync, lstatSync, symlinkSync} = await import('fs');
+let canKeep = true;
+try { mkdirSync('/media/developer', {recursive: true}); writeFileSync(K, 'kept line\n'); } catch (e) { canKeep = false; console.log('skip f3: /media/developer is not writable here'); }
+if (canKeep) {
+  rmSync(F); symlinkSync(K, F);
+  const stop2 = m.startLogFile(10, true);
+  await new Promise((r) => setTimeout(r, 900));
+  eq([lstatSync(F).isSymbolicLink(), readFileSync(F, 'utf8') === readFileSync(K, 'utf8'), readFileSync(F, 'utf8').indexOf('kept line') === 0], [false, true, true], 'f3: the old link becomes two equal real files');
+  await m.writeReport('R2\n');
+  eq([readFileSync(K, 'utf8').indexOf('R2\n'), readFileSync(F, 'utf8') === readFileSync(K, 'utf8')], [0, true], 'f3: the report is in both');
+  stop2();
+  rmSync(K);
+}
 rmSync(F);
 process.exit(fail ? 1 : 0);

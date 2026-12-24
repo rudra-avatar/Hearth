@@ -1,7 +1,8 @@
 // Screen fit (2.1.5, issue #47): Hearth is drawn on a fixed 1920x1080 layout. On a TV whose web view window is smaller (an HD set
 // reports 1280x720) the edges were cut off. Once at start, when the window is smaller than 1920x1080, `#root` is drawn at 1920x1080
 // and scaled down to fit, centred. Nothing is saved, nothing runs while idle, a window that is 1920x1080 or bigger is not touched.
-// Not used by the legacy bundle (webOS 3, Chromium 38). Pure rule: `fitFor`; `applyFit` does the one DOM write.
+// The legacy bundle (webOS 3, Chromium 38) also scales UP (2.3.2 p5e, idea from Lightkeeper #27: a window larger than 1920x1080 showed
+// the page in the top left quarter). Pure rule: `fitFor`; `applyFit` does the one DOM write.
 import {LAYOUT} from '../theme/tokens';
 
 export interface Fit {scale: number; x: number; y: number}
@@ -11,16 +12,16 @@ const MIN_H = 180;
 let last: Fit | null = null;
 
 /** The scale and offset that fit the layout into a w x h window, or null when no scaling is needed (or the size is not believable). */
-export function fitFor (w: number, h: number): Fit | null {
+export function fitFor (w: number, h: number, up = false): Fit | null {
 	if (!(w >= MIN_W) || !(h >= MIN_H) || !isFinite(w) || !isFinite(h)) return null;
 	const scale = Math.min(w / LAYOUT.screenWidth, h / LAYOUT.screenHeight);
-	if (!(scale < 1)) return null;
+	if (!(scale < 1 || (up && scale > 1.01))) return null;
 	return {scale, x: (w - LAYOUT.screenWidth * scale) / 2, y: (h - LAYOUT.screenHeight * scale) / 2};
 }
 
 /** Scales `root` once for the given window; returns what was applied (null = left alone). */
-export function applyFit (w: number, h: number, root: HTMLElement | null): Fit | null {
-	const fit = fitFor(w, h);
+export function applyFit (w: number, h: number, root: HTMLElement | null, up = false): Fit | null {
+	const fit = fitFor(w, h, up);
 	last = fit;
 	if (!fit || !root) return null;
 	root.style.width = LAYOUT.screenWidth + 'px';

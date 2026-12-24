@@ -210,6 +210,45 @@ handle_bar () {
     start_verify
 }
 
+# 2.3.2 p5e (webOS 3, only with the switch on: the file `back-reopen` next to this script; idea from Lightkeeper): Back from the
+# last app leaves nothing in front, then Live TV. Then the launcher is opened. Picking an input or Live TV goes straight there.
+BACK_FLAG="${BACK_FLAG:-$(dirname "$0")/back-reopen}"
+prev_app=''
+left_at=0
+front_app () { case "$1" in *'"appId":"'*) a=${1#*'"appId":"'}; APP=${a%%'"'*} ;; *) APP='?' ;; esac; }
+handle_back () {
+    front_app "$1"
+    [ "$APP" = '?' ] && return
+    case "$APP" in
+        '')
+            case "$prev_app" in
+                ''|"$LAUNCHER_ID"|com.webos.app.livetv|com.webos.app.inputcommon|com.webos.app.hdmi*|com.webos.app.externalinput*|com.webos.app.home) ;;
+                *)
+                    if [ ! -f "$ALLOW" ] && [ -f "$LAUNCHER/appinfo.json" ]; then
+                        sleep "${BACK_WAIT:-1}"
+                        # asked again: an app that closes while it launches another is not Back
+                        front_app "$("$LUNA" -n 1 "$FRONT_URI" '{}' 2>/dev/null)"
+                        case "$APP" in
+                            ''|com.webos.app.livetv)
+                                open_launcher
+                                left_at="${FAKE_NOW:-$(date +%s)}"
+                                log "nothing in front after $prev_app: opened the launcher" ;;
+                        esac
+                        APP=''
+                    fi ;;
+            esac ;;
+        com.webos.app.livetv)
+            now="${FAKE_NOW:-$(date +%s)}"
+            if [ $((now - left_at)) -le 5 ]; then
+                left_at=0
+                open_launcher
+                log "Live TV right after leaving an app: opened the launcher again"
+            fi ;;
+        *) left_at=0 ;;
+    esac
+    prev_app="$APP"
+}
+
 # Test modes: read reports from standard input (a line "TIME n" sets the clock), or run the check once.
 if [ -n "$WATCH_STDIN" ]; then
     while IFS= read -r report; do
@@ -252,6 +291,15 @@ if [ ! -d "$HOME_APP_DIR" ]; then
     # webOS 3: look at the end of the system log a few times a second. Reading the last lines
     # (rather than following the file) keeps working when the log is rotated.
     log "no LG Home app on this TV: watching the system log for the home bar"
+    if [ -f "$BACK_FLAG" ]; then
+        log "Back from the last app: watching the app in front"
+        (
+            while true; do
+                "$LUNA" -i "$FRONT_URI" '{"subscribe":true}' 2>/dev/null | while IFS= read -r report; do handle_back "$report"; done
+                sleep 5
+            done
+        ) &
+    fi
     last=$(tail -n 40 "$SYSLOG" 2>/dev/null | grep NL_HOME_SHOWN | tail -n 1)
     while true; do
         usleep 400000 2>/dev/null || sleep 1

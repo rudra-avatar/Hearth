@@ -1,47 +1,48 @@
-# Replace LG Home: the recommended set-up
+# Replace LG Home
 
-This page is for a **rooted TV** (see [Root the TV](../guide/rooting.md)). It shows the five settings that, switched on together, make Hearth the screen you always see: when the TV starts, when you press **Home** and when you leave an app. You then never need to see LG's own home screen again.
+Make Hearth open when the TV starts and when you press **Home**. Needs a [rooted TV](../guide/rooting.md). No root? Use [Home Helper](home-helper.md).
 
-!!! note
-    No root? Hearth cannot take over the Home button by itself. Use [Home button without root (Home Helper)](home-helper.md) instead.
+## 1. Pick one method
 
-**Words used here**
+| Method | Choose it if | Good to know |
+|---|---|---|
+| **SAM** (experimental) | You never want to see LG Home | Tested on webOS 7 only. Not shown on webOS 3 |
+| **Helper** | SAM does not work on your TV | LG Home can flash, mostly after **Back** |
+| **Home Chooser** | You prefer that separate app | Not on webOS 3. Not tried with Hearth |
 
-- **LG Home** is the home screen that comes with the TV.
-- **SAM** is the part of the TV that keeps the list of apps and decides what opens when you press Home.
-- **The helper** is a small program that waits in the background and opens Hearth when it sees that LG Home came to the front.
-- **Flash** means that LG Home is visible for a moment before Hearth opens.
+Use only one method at a time.
 
-## The five settings
+## 2. Set it up (SAM or helper)
 
-Switch these on, in this order. All of them are in **Settings, System**.
+Everything is in **Settings, System**. Read each warning before you accept it.
 
-1. **Replace LG Home with SAM** (experimental, in *TV start*). Hearth takes LG Home's place inside the TV itself, so LG Home never shows at all. It was tested on webOS 7. If it does not work on your TV, use **Replace LG Home (helper)** instead (see below).
-2. **Map home button** (in *Remote control*). The Home button opens Hearth at once, with no flash.
-3. **When the TV turns on, open...** (in *TV start*). Choose Hearth, so the TV starts in Hearth.
-4. **Keep Hearth ready** (experimental, in *Memory*). Hearth stays in the TV's memory, so it appears immediately.
-5. **LG preloaded apps** (optional, in *Memory*). LG keeps many apps half-awake in the background, which can slow down older TVs. Switching some of them off gives a smoother TV.
+1. **TV start:** switch on **Replace LG Home with SAM** or **Replace LG Home (helper)**.
+2. **Remote control:** open **Map home button** and press Home when asked.
+3. **TV start:** open **When the TV turns on, open...** and choose Hearth. On some webOS 3 TVs this also applies when the TV is woken by HDMI-CEC or the network.
+4. **Memory:** switch on **Keep Hearth ready** (experimental), so Hearth appears at once.
+5. **Restart the TV** once.
 
-The *LG Home* tile in Hearth still opens LG's home screen if you ever want to see it.
+The **LG Home** tile in Hearth still opens LG's own home screen.
 
-## Set it up (once)
+!!! warning
+    Switch your method off **before you uninstall Hearth**.
 
-1. Install Hearth from the Homebrew Channel (see [Install Hearth](../guide/install.md)).
-2. Open **Settings, System, TV start** and switch on **Replace LG Home with SAM (experimental)**. Read its warning first. If it does not work on your TV, switch it off and use **Replace LG Home (helper)** instead.
-3. Open **Settings, System, Remote control, Map home button** and press Home when asked.
-4. In **Settings, System, TV start**, open **When the TV turns on, open...**, choose Hearth, then restart the TV once.
-5. Open **Settings, System, Memory** and switch on **Keep Hearth ready**. Read its warning first.
-6. Optional: switch off **Show the LG logo when the TV starts** (in *TV start*).
+## Or: set it up with Home Chooser
 
-## SAM or the helper?
+1. In **Settings, System**, switch off **Map home button** and both **Replace LG Home** rows.
+2. Install [Home Chooser](https://repo.webosbrew.org/apps/org.webosbrew.homechooser/) from the Homebrew Channel.
+3. Open it, choose Hearth and confirm.
+4. Press **Home**.
 
-- **SAM** puts Hearth where LG Home would be, so LG Home does not show at all. It is experimental. It starts about 25 seconds after the TV starts, and the screen can blink for a few seconds when it is switched on.
-- **The helper** can only react once LG Home is already in front. After leaving an app with **Back**, LG Home may flash for a moment. The Home button itself does not flash when **Map home button** is on.
-- The two cannot be on at the same time: each one is greyed out while the other is on.
-- Turn the one you use **off before you uninstall Hearth**.
+To go back, choose **LG Home (stock)** in Home Chooser.
 
-The method behind SAM comes from [Glasshouse](https://github.com/rorygallagher2024/glasshouse) by Rory Gallagher.
+??? note "What are SAM and the helper?"
+    **SAM** is the part of the TV that decides what opens when you press Home. Hearth's setting puts itself in LG Home's place there. It starts about 25 seconds after the TV does, and the screen can blink when you switch it on. The method comes from [Glasshouse](https://github.com/rorygallagher2024/glasshouse) by Rory Gallagher.
 
-## More about each setting
+    The **helper** is a small program that opens Hearth when it sees LG Home come to the front. It replaces nothing on the TV.
 
-See [System](system.md) for every row in *TV start*, *Remote control* and *Memory*, and [Troubleshooting](../troubleshooting.md) if the Home button or the remote misbehaves.
+??? note "Optional: free some memory"
+    **Settings, System, Memory, LG preloaded apps** stops LG from keeping chosen apps loaded in the background. This can help older TVs.
+
+??? note "Something is wrong"
+    See [Troubleshooting](../troubleshooting.md) and every row explained in [System](system.md).

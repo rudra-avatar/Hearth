@@ -5,7 +5,7 @@ All of Hearth's choices live in **Hearth Settings**. Find it as the last tile on
 | Page | What you learn |
 |---|---|
 | [Using Hearth](features/using.md) | The remote keys, the home row, favourites, names and icons, Recent apps, quiet mode |
-| [Essentials, help and previews](features/using.md#essentials-help-and-previews) | The tab of your most used settings, the help text and the home preview |
+| [Essentials, help and previews](features/using.md#essentials) | The tab of your most used settings, the help text and the home preview |
 | [Look](features/look.md) | Themes, icons, the row, app names, reset |
 | [Widget](features/widget.md) | The clock, the date and the weather |
 | [Wallpaper](features/wallpaper.md) | The background picture or slideshow, pictures from your phone, video wallpaper |

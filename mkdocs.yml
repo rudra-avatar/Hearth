@@ -35,13 +35,19 @@ nav:
     - Screen saver: features/screensaver.md
     - Network folder: features/network-folder.md
     - System: features/system.md
-    - Replace LG Home (recommended set-up): features/replace-home.md
+    - All settings: features/all-settings.md
+    - Replace LG Home: features/replace-home.md
     - Without root: features/no-root.md
     - Home button without root (Home Helper): features/home-helper.md
   - Custom themes: theme/theme-guide.md
   - Language files: language_packs.md
   - Troubleshooting: troubleshooting.md
+  - What works on your TV: tv-support.md
+  - webOS 11 extra step: webos11.md
   - Tested TVs and report: COMPATIBILITY.md
 markdown_extensions:
+  - pymdownx.details
+  - md_in_html
+  - attr_list
   - admonition
   - pymdownx.magiclink

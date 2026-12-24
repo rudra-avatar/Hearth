@@ -1,81 +1,65 @@
 # Step 3: Install Hearth
 
-Pick **one** way. If your TV is rooted, use way A: it is the easiest and later gives you an **Update** button. If it is not rooted, use way B. Way B also works on a rooted TV if you prefer a file.
+Pick **one** way.
 
-## A) Through the Homebrew Channel (rooted TV)
+| Way | For |
+|---|---|
+| A. Homebrew Channel | Rooted TVs (easiest, with updates) |
+| B. webOS Dev Manager | Any TV, from a computer or Android phone |
+| C. SSH | Rooted TVs, typed commands |
 
-1. Open the **Homebrew Channel** on the TV and go to **Settings**.
-2. Choose **Add repository** and type this address exactly:
+## A. Homebrew Channel
 
-   `https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json`
+1. Open the **Homebrew Channel**, then **Settings**.
+2. **Add repository** and type: `https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json`
+3. Open **Hearth** in the app list and choose **Install**.
 
-   Typing with the remote is slow. Use your phone as a keyboard (see "LG Power" below).
-3. Go back to the app list, open **Hearth** and choose **Install**.
-4. Open **Hearth** from the TV's app list. That is all.
+## B. webOS Dev Manager
 
-## B) With webOS Dev Manager (computer or Android phone)
+Get it: [Android](https://play.google.com/store/apps/details?id=org.webosbrew.devman) or [Windows, Mac, Linux](https://github.com/webosbrew/dev-manager-desktop) (no iPhone version that we know of). Download `tld.my.customlauncher_<version>_all.ipk` from [Releases](https://github.com/rudra-avatar/Hearth/releases). Use the same network as the TV.
 
-webOS Dev Manager is a free helper from the webOS Brew community. It talks to the TV over your home network, so you can put an `.ipk` file on the TV without typing commands. It also has a file manager and a terminal.
+**Connect a TV that is not rooted**
 
-**Get it**
+1. Open the [Developer Mode](developer-mode.md) app. **Dev Mode Status** and **Key Server** must be on.
+2. In Dev Manager, **Add device**: type the **IP address** and **passphrase** shown on the TV.
 
-- **Android phone or tablet:** the app **webOS Dev Manager** by *webOSbrew* on Google Play: <https://play.google.com/store/apps/details?id=org.webosbrew.devman>
-- **Windows, Mac, Linux:** <https://github.com/webosbrew/dev-manager-desktop> (the **Releases** page).
-- iPhone and iPad: we know of no version.
+**Connect a rooted TV**
 
-**Get the file**
+1. In the Homebrew Channel settings switch **Enable SSH server** on.
+2. In Dev Manager, **Add device**: the TV's IP address, port `22`, user `root`, password `alpine` (unless you changed it).
 
-Download the newest `tld.my.customlauncher_<version>_all.ipk` from the **Releases** page of <https://github.com/rudra-avatar/Hearth>. On a phone it lands in *Downloads*. Phone (or computer) and TV must be on the same Wi-Fi or network.
+![Adding a rooted TV](../screenshots/devmanager-add-rooted.png)
 
-**Connect the TV: TV with only Developer Mode (not rooted)**
+**Install**
 
-1. On the TV open the **Developer Mode** app (see [Step 1](developer-mode.md)). **Dev Mode Status** must be **ON** and **Key Server** must be **On**. Leave this screen open. It shows the TV's **IP address** and a **passphrase**.
-2. In Dev Manager choose **Add device** (on the computer: **+ Add Device**). Type the TV's **IP address** (host address) and the **passphrase** from the Developer Mode app. Keep the other settings as they are and confirm.
-3. The TV now shows in the list of devices. Screens differ a little between the computer and the phone version and between versions, but the app asks for the same two things.
+Open the TV's **Apps** page, press **Install**, choose the `.ipk` file, then open Hearth on the TV.
 
-**Connect the TV: rooted TV**
+## C. SSH
 
-1. Open the **Homebrew Channel**, go to **Settings** and switch **Enable SSH server** on. Restart the TV if the Homebrew Channel asks for it. The Homebrew Channel's own page also shows that **Root status** is **ok**.
-2. Find the TV's **IP address**: *Settings, Network* on the TV, or the router's device list.
-3. In Dev Manager choose **Add device** and type the IP address. A rooted TV is reached over **SSH**: user `root`, port `22`, and the password `alpine` unless you set your own password or installed an SSH key. If the app lets you pick how to log in, pick the SSH / rooted-TV option. (A rooted TV often no longer has the Developer Mode app, so there is no passphrase to type.)
+Replace `<version>` and `TV_IP`:
 
-   ![webOS Dev Manager, Add device for a rooted TV: Host Address is the TV's IP address, Port 22, SSH Username root, Authentication Method Password, SSH Password alpine](../screenshots/devmanager-add-rooted.png)
+```
+scp -O tld.my.customlauncher_<version>_all.ipk root@TV_IP:/tmp/
+ssh root@TV_IP
+luna-send -i luna://com.webos.appInstallService/dev/install '{"id":"com.ares.defaultName","ipkUrl":"/tmp/tld.my.customlauncher_<version>_all.ipk","subscribe":true}'
+luna-send -n 1 luna://com.webos.applicationManager/launch '{"id":"tld.my.customlauncher"}'
+```
 
-   In the picture, the red arrows show the two values you type: the **TV's IP address** and the password (`alpine`, unless you changed it). Give the TV any name you like, press **Add**, and it appears in the device list.
-4. If the TV does not connect, check that phone and TV are on the same network, that the SSH server is on, and see [Troubleshooting](../troubleshooting.md).
+## Typing without the TV remote
 
-**Install the .ipk file**
-
-1. Pick your TV in Dev Manager and open its **Apps** page.
-2. Press **Install** (on the computer it is at the top right) and choose the downloaded `.ipk` file. On the phone the file picker opens in *Downloads*.
-3. Wait until Dev Manager says it is installed. It takes under a minute.
-4. Open **Hearth** from the TV's app list.
-
-To update, install the newer `.ipk` file the same way. Your apps, their order, names and favourites are kept. To remove Hearth on a rooted TV, use **Settings, System, Uninstall Hearth and undo all system changes** inside Hearth: it takes back what Hearth changed on the TV and uninstalls it. On a TV with only Developer Mode, use **Uninstall** on the same Apps page of Dev Manager.
-
-## C) Over SSH (rooted, for people who like typing commands)
-
-Copy the file to the TV, then run the install command. The exact commands are in the [README](https://github.com/rudra-avatar/Hearth#option-2-install-the-file-yourself).
-
-## Use your phone as the TV remote: LG Power (Android)
-
-Typing letters with the TV remote takes ages. **LG Power** is a free Android remote for LG TVs with a keyboard that types straight into the TV. Phone and TV must be on the same Wi-Fi.
-
-- Google Play: <https://play.google.com/store/apps/details?id=com.nic.lgpower>
-- Source: <https://github.com/Nicsilver/LGPower> (a hobby project, not made by LG).
+- [LG Power](https://play.google.com/store/apps/details?id=com.nic.lgpower) (free Android remote with a keyboard; a hobby project, [source](https://github.com/Nicsilver/LGPower)).
+- From a computer: `ares-launch org.webosbrew.hbchannel -p '{"launchMode":"addRepository","url":"https://raw.githubusercontent.com/rudra-avatar/Hearth/main/repo/apps.json"}'`
 
 ## SSH: typing to the TV from a computer
 
-You need this only for way C and for fixing problems. Most people never need it.
+Only needed for way C and some fixes. Switch the SSH server on in the Homebrew Channel, then type `ssh root@<TV address>` (password `alpine` unless changed). A Developer Mode TV uses port 9922 and user `prisoner` instead; Dev Manager handles this for you.
 
-1. In the Homebrew Channel Settings, switch the SSH server on.
-2. On a computer open a terminal (the black window where you type). On Android or iPhone use any SSH app.
-3. Type `ssh root@<TV address>` and press Enter. The first time it asks if it can trust the TV: say yes. The password is `alpine` unless you set your own or installed an SSH key.
-4. TVs with only Developer Mode use another door (port 9922, user `prisoner`, a key with a passphrase from the Developer Mode app). Dev Manager hides this for you.
+## Updating and removing
 
-## Updating Hearth
-
-With way A, open the Homebrew Channel, open Hearth and press **Update** when it shows a new version. On a rooted TV you can also do it inside Hearth: **Settings, System, Check for updates**, choose a version, press **OK**, then **Install** (a bar shows the progress). With way B, install the new file the same way. Your apps, their order, names and favourites are kept. **When you move from 1.x to 2.0.0, the look settings go back to the new defaults once**. Open **Settings, Look, Restore my settings from before the update** to bring your old ones back.
+- **Update:** press **Update** in the Homebrew Channel, use **Settings, System, Check for updates** in Hearth, or install the newer `.ipk`. Your apps, order, names and favourites stay.
+- **From 1.x to 2.0.0** the look resets once. **Settings, Look, Restore my settings from before the update** brings it back.
+- **Remove (rooted):** **Settings, System, Uninstall Hearth and undo all system changes**. Your own pictures and themes stay.
+- **Remove (not rooted):** **Uninstall** in Dev Manager.
 
 ## Next
 

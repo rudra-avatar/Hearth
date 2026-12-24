@@ -2,19 +2,18 @@
 
 Not rooted? Hearth still works. You open it from the TV's app list, or put it on the Home button with TheoGal's Home Helper (see [Home button without root](home-helper.md)).
 
-## What works
+## What works and what does not
 
-- The home screen, the clock, the date and the **weather**.
-- Themes, icons, sizes, fonts and colours.
-- The 25 bundled photos and slideshows, quiet mode, OLED shift.
-- Favourites, order, hiding apps, your own names and the built-in icons.
-- Languages that come with Hearth.
-- Opening apps.
-- **Check for updates** (Settings, System, first row). It shows if a newer Hearth exists; OK then opens the Homebrew Channel, where you update Hearth by hand.
+| Works | Needs root |
+|---|---|
+| Home screen, clock, date, weather | Recent apps |
+| Themes, icons, sizes, fonts | USB and TV storage, your own pictures and icons |
+| Bundled and online photos | Uninstalling apps |
+| Favourites, order, hiding, names | Theme and language files |
+| Included languages | Home button, Replace LG Home, start at power-on |
+| Opening apps, checking for updates | Screen saver, remote buttons, memory rows |
 
-## What needs root (grey, with the reason)
-
-The Recent apps panel, reading USB sticks and storage (own wallpapers, own icons), uninstalling apps, theme and language files, the Home button and **Replace LG Home**, the power-on app, the screen saver, remote buttons, LG preloaded apps and Keep Hearth ready.
+To update, press OK on **Check for updates**; it opens the Homebrew Channel.
 
 ## Get the full app list without root
 
@@ -29,10 +28,12 @@ Newer LG TVs refuse a web page's own connection. So a tiny helper that comes wit
 
 ## Opening Hearth without root
 
-Hearth itself cannot replace LG Home without root: the TV closes a normal app when another app opens, and an app cannot see which app is in front. For the **Home button on a TV without root**, use the separate project below first.
+Hearth alone cannot take over the Home button. Choose one:
 
-- **Home Helper by TheoGal (first choice).** [lg-homehelper](https://github.com/TheoGal/lg-homehelper) is a separate helper for TVs without root (Developer Mode is enough). It makes the Home button, and if you like the Magic Remote's app buttons, open Hearth. It is not part of Hearth. Step by step: [Home button without root (Home Helper)](home-helper.md). Not tested by the Hearth author.
-- **Quick Access (any TV).** Open Hearth once. Then **hold a number key 1 to 9** on the remote (or open the TV's *Quick Access* setting) and choose Hearth. From now on, pressing that number key opens Hearth from anywhere. It starts fresh each time, so it is slower than with root.
-- **A second device that stays on (advanced).** A small program on a Raspberry Pi or a home server watches the TV and tells it to open Hearth when LG Home shows. See [webos-vibehack](https://github.com/OmkarK97/webos-vibehack) by OmkarK97. Not tested with Hearth.
+| Way | Good to know |
+|---|---|
+| [Home Helper by TheoGal](home-helper.md) (first choice) | A separate app. Makes Home open Hearth |
+| **Quick Access** | Open Hearth once, hold a number key 1 to 9 and choose Hearth. Slower, as Hearth starts fresh |
+| [webos-vibehack](https://github.com/OmkarK97/webos-vibehack) (advanced) | Needs a second device that stays on. Not tried with Hearth |
 
-In Hearth, **Settings, System, Open Hearth without root: guide** shows a short version of this.
+**Settings, System, Open Hearth without root: guide** shows the short version on the TV.

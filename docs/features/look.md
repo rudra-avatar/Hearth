@@ -1,49 +1,60 @@
 # Look
 
-Everything in **Settings, Look**. Changes show at once on the home screen.
+**Settings, Look.** Changes show at once on the home screen.
 
-![Look: Theme group](../screenshots/settings-theme.jpg)
+![Theme group](../screenshots/settings-theme.jpg)
 
 ## Theme
 
-A theme sets the colours of the tiles, the text and the background. Six are built in: **OLED black** (pure black, the starting choice), **Calm blue-grey**, **Midnight blue**, **Deep forest**, **Deep teal** and **Warm graphite**. Press Left or Right on **Current theme** to try them.
+Six themes are built in: **OLED black** (default), **Calm blue-grey**, **Midnight blue**, **Deep forest**, **Deep teal** and **Warm graphite**. Use Left and Right on **Current theme**.
 
-On a rooted TV you can also load your own theme:
+A rooted TV can also load [custom themes](../theme/theme-guide.md):
 
-- **OK** on *Current theme* loads a theme zip from the themes folder on the TV.
-- **Export theme base** writes a starter zip with your apps (in their order), names and icons. **Start here:** this is the only way to get your app list and icons into a theme, so export first, then change the zip. Copy it to a computer, change it (or ask an AI helper to), and put it back in the themes folder.
-- **Save this theme** keeps a loaded theme inside Hearth. **Delete this theme** removes it again.
-
-How to make a theme: [Custom themes](../theme/theme-guide.md).
+| Row | What it does |
+|---|---|
+| **Current theme** | OK loads a theme zip from the TV |
+| **Export theme base** | Writes a starter zip with your apps and icons. Start here |
+| **Export location** | The TV's themes folder, or a USB drive |
+| **Save this theme** / **Delete this theme** | Keeps or removes a loaded theme |
 
 ## Icons
 
-![Look: Icons group](../screenshots/settings-icons.jpg)
+![Icons group](../screenshots/settings-icons.jpg)
 
-- **Icon size, icon spacing, icon shape.**
-- **Icon style:** *Original* (the real picture), *Minimal*, *Dark mono*, *Soft mono*, *Accent mono*, *Gradient mono* (one-colour shapes), *Tinted tile* (the real picture on a coloured tile) and *Glyph* (just the shape, with no tile; the highlighted icon only grows, and *Icon tile: Dark* gives dark shapes and labels, *Light* gives light ones). These are experimental.
-- **Icon tile:** a *Dark* tile with a light shape, or a *Light* tile with a dark shape.
-- **Icon colour:** the colour of the shapes (follows the theme at first).
-- **Icon opacity:** lower numbers let the wallpaper show through.
+Set **Icon size**, **Icon spacing**, **Icon shape** and **Icon opacity**.
+
+**Icon style** (experimental):
+
+| Style | Look |
+|---|---|
+| **Original** | The real picture |
+| **Minimal**, **Dark mono**, **Soft mono**, **Accent mono**, **Gradient mono** | One-colour shapes |
+| **Tinted tile** | The real picture on a coloured tile |
+| **Glyph** | The shape only, no tile |
+
+**Icon tile** picks dark or light tiles, and **Icon colour** the colour of the shapes.
 
 ## Home row
 
-![Look: Home row group](../screenshots/settings-home-row.jpg)
+![Home row group](../screenshots/settings-home-row.jpg)
 
-**Home row: rows of apps** (one or two), **Home row: scroll speed** (how fast a held arrow runs, or the row scrolls at the pointer's edge), **When Home is pressed**, **Side margin** and **Bottom margin**, **Show input status**, the switches for the **LG Home** and **System Settings** tiles, and **Hide the Hearth Settings tile**. Before it hides the tile, Hearth makes you try the way back once: hold OK on any app and choose **Hearth Settings**. Once the tile is hidden, that is how you open the settings. Pressing Down five times on the Home screen (when there is no row below) shows the tile again until Hearth restarts.
+- **Home row: rows of apps** (one or two), **scroll speed**, **alignment**, **side margin** and **bottom margin**.
+- **When Home is pressed:** highlight the first app or the last opened one.
+- **Show input status:** greys out empty inputs.
+- **Show the LG Home tile** and **Show the System Settings tile**.
+- **Hide the Hearth Settings tile:** Hearth first makes you try the way back: hold OK on an app and choose **Hearth Settings**. Pressing Down five times on Home (with no row below) shows the tile until Hearth restarts.
 
-## Labels (the app names)
+![Dark mono icons](../screenshots/home-dark-mono.jpg)
 
-Switch the names under the icons on or off, and choose their colour, font, size and thickness.
+## Other groups
 
-## Quiet mode, Favourites, Recent apps
-
-Quiet mode and OLED shift are explained in [Using Hearth](using.md#quiet-mode-and-oled-care). *Favourites* has its own side and bottom margin. *Recent apps* has the panel size (Small, Medium, Large).
+| Group | What you set |
+|---|---|
+| **App names** | Show or hide, colour, font, size, thickness |
+| **Quiet mode** | See [Using Hearth](using.md#quiet-mode-and-oled-care) |
+| **Favourites** | Alignment, side and bottom margin |
+| **Recent apps** | Panel size |
 
 ## Reset
 
-**Reset Hearth visual settings to default** puts the theme, wallpaper, look, quiet mode, clock and weather back to the starting values. Your apps, their order and favourites are not touched. After updating from 1.x, **Restore my settings from before the update** brings back your old look once.
-
-![Dark mono icons](../screenshots/home-dark-mono.jpg)
-![Warm graphite theme](../screenshots/home-warm.jpg)
-![Teal theme](../screenshots/home-teal.jpg)
+**Reset Hearth visual settings to default** restores the look, wallpaper, quiet mode and widget. Apps, order and favourites stay. **Restore my settings from before the update** (after moving from 1.x) brings back your old look once.

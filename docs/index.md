@@ -1,10 +1,33 @@
 # Hearth for WebOS
 
-Hearth is a quiet, fast home screen for LG TVs. It shows a clock, the weather and your apps in one neat row.
+A quiet, fast home screen for LG TVs. **What do you want to do?**
 
-- **New here?** Start with the [Beginners guide](BEGINNERS-GUIDE.md). It explains every word and every step, like a story.
-- **Want to know what Hearth can do?** Read [Everything Hearth can do](customizing.md).
-- **Want to change how it looks?** See [Look](features/look.md), [Widget](features/widget.md) and [Wallpaper](features/wallpaper.md), or make a [custom theme](theme/theme-guide.md).
-- **Something is wrong?** Open [Troubleshooting](troubleshooting.md).
-- **Does it work on my TV?** See the [Tested TVs](COMPATIBILITY.md), then [send your own report](https://github.com/rudra-avatar/Hearth/issues/new?template=compatibility.yml).
-- **Source, downloads and questions:** [github.com/rudra-avatar/Hearth](https://github.com/rudra-avatar/Hearth).
+<div class="grid cards" markdown>
+
+- **[Install Hearth](BEGINNERS-GUIDE.md)**
+
+    Start from a plain TV.
+
+- **[Replace LG Home](features/replace-home.md)**
+
+    Home button and TV start.
+
+- **[Change the look](features/look.md)**
+
+    Theme, [clock](features/widget.md), [wallpaper](features/wallpaper.md).
+
+- **[Use it without root](features/no-root.md)**
+
+    What works and what does not.
+
+- **[Fix a problem](troubleshooting.md)**
+
+    Find your symptom.
+
+- **[Check my TV](tv-support.md)**
+
+    What works, and [tested versions](COMPATIBILITY.md).
+
+</div>
+
+[All features](customizing.md) · [Source and downloads](https://github.com/rudra-avatar/Hearth)

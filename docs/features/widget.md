@@ -1,28 +1,44 @@
-# Widget: the clock, the date and the weather
+# Widget: clock, date and weather
 
-The widget is the group of time, date and weather at the top of the home screen. Find it in **Settings, Widget**. A small live picture of it sits beside the list, so you see each change right away.
+**Settings, Widget.** A live preview sits beside the list.
 
-![Widget tab with live preview](../screenshots/settings-widget.jpg)
+![Widget settings](../screenshots/settings-widget.jpg)
 
-- **Show widget:** switches all of it off if you want a clean screen.
-- **Time and date:** 12-hour, 24-hour or the same as the TV; show the date; show AM or PM.
-- **Widget look:** size, font (27 typefaces), thickness, position (up-down and left-right, 50 is the middle), alignment (left, centre or right), colour, shadow, backdrop and opacity. A light picture makes white text hard to read: choose a dark colour, a shadow or a backdrop. The *backdrop* is a soft dark or light glow behind the widget that fades out towards its edges; Off, or 5 to 100 percent in steps of 5 (more percent = stronger); it is dark behind light text and light behind dark text. It is Off until you turn it on. *Follow theme* picks a nice colour for each theme.
-- **Weather:** off at first. Switch it on, choose **City** and the **temperature unit** (Celsius or Fahrenheit), and choose whether the city name and today's high and low show. Pick a city from the list (grouped by country, up to 50 each), or choose **Search for a city** and type any place.
+**Show widget** switches all of it off.
 
-![Choose a city: the list is grouped by country](../screenshots/cities-thailand.jpg)
+## Time and date
 
-![Home with the weather line](../screenshots/home-weather.jpg)
+12-hour, 24-hour or the TV's setting. Show or hide the date and AM/PM, and pick the **date format**.
 
-## Date format and weather high and low
+## Appearance
 
-- **Widget: date format** chooses how the date under the time is written, for example 13 November, 13.11.2026, 2026-11-13 or Fri 13 Nov. The default is the full date with the weekday.
-- **Weather: show today's high and low** adds two small thermometers after the weather: a full one before today's high and an almost empty one before the low (no letters, so it reads in every language).
-- **Clock thickness, Date thickness and Weather thickness:** date and weather can follow the clock (*Auto*) or have their own thickness. Every font offers only the thicknesses it really has.
+- **Size, font** (27 typefaces) and **thickness**. Date and weather can follow the clock (*Auto*).
+- **Position** (50 is the middle) and **alignment**.
+- **Colour, shadow, opacity** and **backdrop** (a soft glow behind the widget, off by default). These help on light pictures.
 
-## About the weather and privacy
+## Weather
 
-The weather comes from [Open-Meteo](https://open-meteo.com), a free service with no account. Hearth sends only the place's map position (and the words you type in the city search). It asks a few seconds after Hearth appears and then every 30 minutes while Hearth is in front. The last answer is kept, so the home screen never waits for the internet. An answer older than 6 hours is not shown. It needs the TV to be online.
+Off by default. Switch it on, then choose:
 
-Some networks block the address of Open-Meteo's main forecast server (`api.open-meteo.com`) while the rest of Open-Meteo stays reachable. When the main server does not answer, Hearth asks two other Open-Meteo servers that give the same forecast (`historical-forecast-api.open-meteo.com`, then `previous-runs-api.open-meteo.com`) and remembers the one that answered, so the next refresh asks it first. Only Open-Meteo is ever asked, and it is sent the same map position.
+| Row | What it does |
+|---|---|
+| **Weather: city** | From a list, by **Search for a city**, or from a custom theme |
+| **Weather: temperature unit** | Celsius or Fahrenheit |
+| **Weather: show the city name** | On or off |
+| **Weather: show today's high and low** | Two small thermometers |
+| **Weather: service** | **Open-Meteo** (default) or **MET Norway (yr.no)** |
 
-**Weather: service** chooses where the forecast comes from: **Open-Meteo** (the default, as above) or **MET Norway (yr.no)**, the Norwegian Meteorological Institute's free forecast that yr.no shows. MET Norway also needs no account and gets only the map position (`api.met.no`). It gives hours, not days, so with it *today's high and low* are those of the next 24 hours. The city list and the city search stay the same (the search is Open-Meteo's). A new service is asked at once.
+With MET Norway, high and low cover the next 24 hours.
+
+![Choose a city](../screenshots/cities-thailand.jpg)
+
+![Home with weather](../screenshots/home-weather.jpg)
+
+## Privacy
+
+Both services are free and need no account. Hearth sends only the city's map position and what you type in the city search (searches use Open-Meteo). It asks shortly after it appears, then every 30 minutes while in front. A reading older than 6 hours is hidden.
+
+??? note "Blocked networks and older TVs"
+    If Open-Meteo's main server does not answer, Hearth tries two other Open-Meteo servers.
+
+    If an older TV cannot make a secure connection, Hearth uses the TV's own `curl` or `wget` (rooted). The last-resort attempts skip the certificate check, which is acceptable for public weather numbers.

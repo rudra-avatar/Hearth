@@ -6,23 +6,19 @@ Hearth **only reads** from it. It never writes, changes or deletes anything on t
 
 ## What you need
 
-- A rooted TV (the same as for every picker that reads files).
-- The TV and the NAS on the same home network.
-- The NAS **address**: a number like `192.168.1.71`. It is in the NAS or router settings. A name like `mynas` can work too. It helps to give the NAS a fixed address in your router, so the number never changes.
-- The name of the **shared folder** on the NAS. This is the name the NAS gives to a folder it shares, for example `Video` or `Photos`. The NAS must share it with the **SMB** kind of sharing (also called *Windows sharing* or *CIFS*; most NAS devices and routers have it).
-- A **user name and password** if the NAS asks for them. If the shared folder is open to everyone, you need none: Hearth then connects as a **guest**.
+- A rooted TV, on the same network as the NAS or PC.
+- The NAS **address**, such as `192.168.1.71`.
+- The **shared folder** name, shared with SMB (Windows sharing).
+- A user name and password, only if the NAS asks.
 
 ## Set it up
 
-1. Open **Settings, Wallpaper**, and press OK on **Wallpaper**. The picker opens.
-2. Go to the last row, **Network folder (not set up)**, and press OK.
-3. Type the **Address** and the **Shared folder**. Add the **User name** and **Password** only if the NAS needs them. OK on a row opens the TV keyboard; Enter keeps the text.
-4. Choose **Connect**. Hearth saves the settings and tries the connection.
-5. When it works, the picker shows two rows: **Network folder** (OK connects and opens it) and **Change or forget the network folder**.
+1. **Settings, Wallpaper**, press OK on **Wallpaper**.
+2. Choose **Network folder (not set up)**, the last row.
+3. Type the address and shared folder, plus the login if needed.
+4. Choose **Connect**.
 
-If the connection fails, the picker tells you why. See *When it does not connect* below.
-
-The same two rows are in the pickers for the **icon** picture, the **theme** file, the **language** file and the **screen saver**. You set the folder up once; every picker uses it.
+One set-up serves every picker: wallpaper, screen saver, icon, theme and language.
 
 ## Use it
 
@@ -44,30 +40,12 @@ Icon, theme and language files are read **once**, when you pick them, and Hearth
 
 A file that fails to load from a USB drive keeps the last picture on screen. Only the network folder shows the default instead, because a NAS that is off is expected, not an error to hide.
 
-## How it works
-
-You do not need this to use it. It explains the messages.
-
-1. Hearth saves the address, the shared folder and the login on the TV. The user name and password are kept in a file only root can read and are never written to a log.
-2. When a picker or the screen saver needs the folder, Hearth asks the NAS for the file listing through the TV's own SMB support (a read-only mount at `/tmp/hearth-netfolder`).
-3. The server is asked by its **number address**. A name is first turned into a number.
-4. SMB has several versions. Hearth tries 3.0, then 2.1, 2.0 and 1.0, so old and new NAS devices both work. With no user name it logs in as **guest**.
-5. The mount lives in `/tmp`, which the TV empties at every restart. Nothing is added to the TV's start-up.
-
-## On the NAS side
-
-- Turn on **SMB** (Windows) sharing and share one folder. Give the NAS a fixed address in the router.
-- Allow a **guest** or create a user with read access to that folder.
-- A NAS that allows only SMB 1.0 or only very new SMB settings may still refuse the TV. The TV's support differs between models; see *Good to know*.
-- Wi-Fi NAS or a long cable run: pictures load slowly. Use a cable where you can.
-
 ## Change or forget it
 
-Open the picker and choose **Change or forget the network folder**. You can type a new address, folder, user name or password, or choose **Disconnect and forget**. Forgetting removes the saved address and password from the TV. What is on the NAS stays.
+In the picker choose **Change or forget the network folder**. **Disconnect and forget** removes the address and password from the TV. The NAS is not touched.
 
-## Where the password is kept
-
-A user name and password are stored on the TV in a file only **root** can read. They are not shown on screen again; the row says *saved, not shown*. If you want to change one of the two, type both again. With no user name, Hearth connects as a guest.
+??? note "How it works, and your password"
+    Hearth mounts the share read-only at `/tmp/hearth-netfolder`, trying SMB 3.0, 2.1, 2.0 and 1.0. Without a user name it connects as a guest. The login is kept on the TV in a file only root can read, is never logged or shown again, and nothing is added to the TV's start-up.
 
 ## When it does not connect
 
@@ -86,9 +64,6 @@ To try the connection by hand over SSH: `sh /media/developer/apps/usr/palm/appli
 
 ## Good to know
 
-- **Not tested on a TV yet.** The connection uses the TV's own network file support. Some TVs lack parts of it; if yours does, the picker shows the reason and nothing else in Hearth changes.
-
-- The first connection can take a while when the NAS is slow to wake up. **Back** gives up.
-- A big folder takes longer to list than one on a USB stick.
-- Videos are played by the screen saver straight from the NAS; a weak Wi-Fi link can make them stutter. A cable is better.
-- This is **experimental**: it depends on the TV's own network-file support, which differs between TVs. If it does not work on yours, nothing else in Hearth is affected.
+- **Not tested on a TV yet.** Some TVs lack the needed support; the picker then says why.
+- Give the NAS a fixed address, and use a cable if videos stutter.
+- The first connection and big folders can be slow. **Back** cancels.

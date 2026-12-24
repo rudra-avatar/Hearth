@@ -1,10 +1,10 @@
 # Language files
 
-Hearth's menus are in English. Other languages come from users; a few were translated by machine and are marked *(machine translated)* until a native speaker checks them. There are two ways to use one.
+Hearth is in English by default. Machine translations are marked *(machine translated)*.
 
-## Choose a language that comes with Hearth (every TV, no root)
+## Use an included language (every TV)
 
-Languages that users shared and we accepted are inside the app and arrive with Hearth updates (Homebrew Channel). Open **Settings → System** and use the left and right arrows on **Hearth language**. The first time you pick a language it is read from the app (about a second); after that it is instant. Texts a language does not have yet stay in English. The list of languages that come with Hearth is at the end of this page.
+**Settings, System, Hearth language**, then Left or Right. Missing texts stay in English. The list is at the end of this page.
 
 ## Load your own language file (rooted TVs)
 
@@ -46,7 +46,7 @@ Rules, checked when the file is loaded:
 
 ## Limits
 
-- Hearth shows the letters the TV's fonts have. Languages with Latin, Cyrillic or Greek letters are the supported scope. Chinese, Japanese, Korean, Arabic, Hebrew and other scripts, and right-to-left writing, are **not supported in 2.0.0** (menus would show missing-letter boxes or the wrong direction). We reopen this only after a TV report from a tester.
+- Hearth shows the letters the TV's fonts have. Latin, Cyrillic, Greek, Arabic and Thai packs come with Hearth. Arabic menus are laid out left to right. Chinese, Japanese, Korean and Hebrew are **not supported**.
 - The menu changes at once; a few texts (such as lists that were already open) change after Hearth restarts.
 - When a new Hearth version adds texts, they show in English until your file is updated.
 
@@ -57,7 +57,20 @@ Rules, checked when the file is loaded:
 3. Maintainers add the file to the folder [`docs/languages/packs`](https://github.com/rudra-avatar/Hearth/tree/main/docs/languages/packs) (the file name must be `<code>.json` and the `"code"` inside must match) and to the list below, with your name if you want it. Your wording is not changed.
 4. The next Hearth release carries it inside the app (the build copies every file of that folder; a wrong file stops the build). From then on everybody, rooted or not, picks it with the arrows.
 
-Languages that come with Hearth: Bahasa Indonesia (`id`), Español (`es`), Deutsch (`de`), العربية (`ar`), Français (`fr`), Italiano (`it`), Polski (`pl`), Português (Brasil) (`pt-BR`), ไทย (`th`), Ελληνικά (`el`), Nederlands (`nl`), Русский (`ru`). Français was written and checked by Foxinou35 (issue #33), Italiano by doppiaRR (pull request #55), Polski by sir_RAFIK (issue #35) and Português (Brasil) by assanches (issue #38), ไทย by MangaThatsFine (pull request #56), Ελληνικά by TheoGal (issue #64) and Nederlands by wouzzie (pull request #61), all native speakers. The first four languages of the list and Русский were translated from the English base file by Claude (Anthropic), not by a native speaker; the texts added after the native versions of Français, Polski and Português (Brasil) were written (2.1.0) were also translated by Claude; wording corrections are welcome through the *Translation* form or a pull request. Arabic is shown with the bundled Noto Sans Arabic font; the screens stay laid out left to right (no mirrored layout).
+**Included languages**
+
+| Language | Written by |
+|---|---|
+| Français | Foxinou35 (issue #33) |
+| Italiano | doppiaRR (pull request #55) |
+| Polski | sir_RAFIK (issue #35) |
+| Português (Brasil) | assanches (issue #38) |
+| ไทย | MangaThatsFine (pull request #56) |
+| Ελληνικά | TheoGal (issue #64) |
+| Nederlands | wouzzie (pull request #61) |
+| Bahasa Indonesia, Español, Deutsch, العربية, Русский | Translated by Claude (Anthropic), not a native speaker |
+
+Some newer texts in every pack were also machine translated. Corrections are welcome through the *Translation* form.
 
 ## Keep a language file up to date
 

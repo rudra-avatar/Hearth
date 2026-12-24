@@ -45,6 +45,8 @@ rm -f /home/root/.config/lginputhook/keybinds.json
 
 ## Other problems
 
+- **"Did not answer in time".** The Homebrew Channel service is still starting. Try again in a moment.
+- **"The TV refused it".** This TV does not allow that without root.
 - **Check for updates says *Could not check*.** The TV could not reach the internet or the list. Check the TV's internet and press OK again. It never looks by itself.
 - **The update bar stays at 0 or the install fails.** Wait a minute first; the TV can be slow. If it fails, nothing is changed and a button opens the Homebrew Channel, where you can update by hand.
 - **The Settings tile is gone.** You hid it on purpose. Hold OK on any app and choose **Hearth Settings**, or press Down five times on the Home screen to show the tile until Hearth restarts. Then turn off **Hide the Hearth Settings tile** in Look -> Home row.
@@ -70,4 +72,3 @@ If a developer asks for a report, switch **Settings, System, Show the Debug tab*
 ## The Home button without root
 
 On a TV that is not rooted, Hearth cannot take over Home by itself. Use TheoGal's Home Helper: see [Home button without root](features/home-helper.md).
-

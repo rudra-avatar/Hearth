@@ -34,12 +34,12 @@ From then on the helper starts by itself at every boot. Press **Home**: Hearth o
 
 ## Good to know
 
-- **Full boot.** If the TV was switched off completely (Quick Start+ off), the helper only starts about 30 to 45 seconds after the TV does, so Home opens Hearth only after that. With **Quick Start+** on and the power saving *auto power-off timer* off, the helper keeps running in standby and answers at once.
-- **Tip.** Set the TV's start screen to *last input used* instead of *home screen*. The TV then boots into your last input and, half a minute later, Home opens Hearth.
-- **Back.** When an app has used up its own Back steps and closes, you land in Hearth instead of LG Home.
-- **IR remote.** A plain IR remote works too, with a short flash of LG Home before Hearth opens.
-- **One Home helper only.** Do not run it together with Clean Your TV's Home Helper: both would react to the Home key.
-- **If Developer Mode runs out,** the TV removes the apps. Reinstall both and repeat the set-up. After updating Home Helper, restart the TV.
+- **After a full power-off** (Quick Start+ off), Home works only after 30 to 45 seconds. With Quick Start+ on and *auto power-off timer* off, it answers at once.
+- **Tip:** set the TV to start on *last input used*.
+- **Back** out of an app lands in Hearth.
+- **IR remotes** work, with a short flash of LG Home.
+- Run only **one Home helper** (not together with Clean Your TV's).
+- After updating Home Helper, restart the TV. If Developer Mode runs out, reinstall both apps.
 
 ## App buttons (optional)
 

@@ -11,6 +11,7 @@ Every report sent with the [compatibility form](https://github.com/rudra-avatar/
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 55UT8000AUA.BUSCLKR | 10.3.0 | 33.31.23 | Rooted | Works | None | Magic Remote | None | [#44](https://github.com/rudra-avatar/Hearth/issues/44) |
 | OLED77CXPUA | 5.6.2 | 04.64.00 | Rooted | Works | None | Magic Remote | None | [#45](https://github.com/rudra-avatar/Hearth/issues/45) |
+| OLED55C9 | webOS 5.x | 05.50 | Rooted | Works | None | None | None | [#48](https://github.com/rudra-avatar/Hearth/issues/48) |
 | 32lb6520-tb | 1.4.0 | 05.40.97 | Rooted | Works | None | None | None | [#50](https://github.com/rudra-avatar/Hearth/issues/50) |
 | OLED55G56LS.DEUQLJP | 10.3.13006 | 33.31.68 | Rooted | Works | ? | Magic Remote | The remote's Home button | [#60](https://github.com/rudra-avatar/Hearth/issues/60) |
 | 55UN70006LA | 5.6.2 | 04.64.00 | Rooted | Works | ? | Magic Remote | The remote's Home button | [#73](https://github.com/rudra-avatar/Hearth/issues/73) |

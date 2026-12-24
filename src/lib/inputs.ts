@@ -33,7 +33,8 @@ interface EimResponse extends LunaResponse {
 	devices?: EimDevice[];
 }
 
-/** One entry of the TV service's HDMI-CEC device list (webOS 4.x: externaldevice/getExternalInputStatusList). */
+/** One entry of the TV service's HDMI-CEC device list (externaldevice/getExternalInputStatusList:
+ *  webOS 4.x `cec.cecDeviceList`, webOS 3.x HDMI `deviceList[].props`). */
 export interface CecDevice {
 	osdName?: string;
 	portId?: number;
@@ -121,11 +122,42 @@ export function readCecDevices (): Promise<CecDevice[]> {
 	);
 }
 
+/** The HDMI port of a webOS 3 deviceList entry: devicePort, or the number after HDMI_ in deviceID. */
+function hdmiPort (deviceId: string, devicePort: unknown): number {
+	if (typeof devicePort === 'number') return devicePort;
+	const n = deviceId.indexOf('HDMI_') === 0 ? parseInt(deviceId.slice(5), 10) : 0;
+	return n > 0 ? n : 0;
+}
+
+/** webOS 3.x getExternalInputStatusList: HDMI-CEC names live in deviceList[].props[].osdName. */
+function cecFromDeviceList (reply: object): CecDevice[] {
+	const devices = (reply as {deviceList?: unknown}).deviceList;
+	if (!Array.isArray(devices)) return [];
+	const out: CecDevice[] = [];
+	for (let i = 0; i < devices.length; i++) {
+		const d = devices[i];
+		if (!d || typeof d !== 'object') continue;
+		const id = (d as {deviceID?: unknown}).deviceID;
+		if (typeof id !== 'string' || id.indexOf('HDMI') !== 0) continue;
+		const props = (d as {props?: unknown}).props;
+		if (!Array.isArray(props)) continue;
+		const port = hdmiPort(id, (d as {devicePort?: unknown}).devicePort);
+		for (let j = 0; j < props.length; j++) {
+			const p = props[j];
+			if (!p || typeof p !== 'object') continue;
+			const name = (p as {osdName?: unknown}).osdName;
+			if (typeof name === 'string' && name !== '') out.push({osdName: name, portId: port});
+		}
+	}
+	return out;
+}
+
 /** The device list from a getExternalInputStatusList reply. */
 export function cecList (reply: unknown): CecDevice[] {
 	const cec = reply && typeof reply === 'object' ? (reply as {cec?: {cecDeviceList?: unknown}}).cec : undefined;
 	const list = cec && Array.isArray(cec.cecDeviceList) ? cec.cecDeviceList : [];
-	return list.filter((d): d is CecDevice => !!d && typeof d === 'object');
+	if (cec && Array.isArray(cec.cecDeviceList)) return list.filter((d): d is CecDevice => !!d && typeof d === 'object');
+	return reply && typeof reply === 'object' ? cecFromDeviceList(reply) : [];
 }
 
 /** The HDMI port a CEC device is on: its port id, or the first digit of its physical address (2.0.0.0 -> HDMI 2). */

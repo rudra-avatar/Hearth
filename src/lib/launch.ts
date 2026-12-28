@@ -1,9 +1,101 @@
 import {LUNA, SYSTEM_APP} from '../config/constants';
-import {lunaCall} from './luna';
+import {lunaCall, type LunaResponse} from './luna';
+import {log} from './log';
 
-/** Launch an app or switch to an input (HDMI inputs are apps too: com.webos.app.hdmiN). */
+interface EimPeer {
+	id?: string;
+	depth?: number | string;
+	cecpDevType?: number | string;
+	uniqueId?: number | string;
+	physicalAddress?: number | string;
+}
+
+interface InputStatus extends LunaResponse {
+	devices?: {appId: string; subList?: EimPeer[]}[];
+}
+
+interface CecSource {
+	id: 'uniqueId';
+	value: string;
+	PhysicalAddress?: string;
+}
+
+/** EIM normally reports a decimal number. Some firmware gives a hexadecimal string. */
+function addressOf (peer: EimPeer, port: string): string {
+	const raw = peer.physicalAddress;
+	if (raw == null || raw === '') return '';
+	const s = String(raw).trim().toLowerCase();
+	if (/^0x[0-9a-f]{4}$/.test(s)) return s.slice(2);
+	if (/^[0-9a-f](\.[0-9a-f]){3}$/.test(s)) return s.replace(/\./g, '');
+	if (typeof raw === 'string' && s[0] === port && /^[0-9a-f]{4}$/.test(s)) return s;
+	return /^\d{1,5}$/.test(s) ? Number(s).toString(16) : '?';
+}
+
+/** The one source behind a soundbar/receiver. Never choose between multiple devices.
+ *  CoreELEC can announce itself as a recorder, tuner or player. A sleeping device
+ *  is eligible: LG selects its route and handles waking it. */
+function downstreamSource (list: EimPeer[], port: string): CecSource | undefined {
+	const peers = list.filter((d) => d && d.id === 'SIMPLINK');
+	const direct = (d: EimPeer) => {
+		const address = addressOf(d, port);
+		return (!address || address === port + '000') &&
+			(d.depth == null ? !!address : Number(d.depth) === 1);
+	};
+	const children = peers.filter((d) => !direct(d));
+	if (children.length !== 1) return;
+	const child = children[0];
+	const address = addressOf(child, port);
+	if (child.depth != null && Number(child.depth) !== 2) return;
+	if (address && (address[0] !== port || !/^[1-9][1-9a-e]00$/.test(address))) return;
+	// A physical address such as 3.1.0.0 identifies a child even if the soundbar
+	// itself is missing from subList. With no address, require explicit topology.
+	const audio = peers.some((d) => direct(d) && Number(d.cecpDevType) === 5);
+	if (!address && (!audio || Number(child.depth) !== 2)) return;
+	if (peers.some((d) => direct(d) && Number(d.cecpDevType) === 4)) return;
+	const type = Number(child.cecpDevType);
+	if (child.cecpDevType == null ? !address : type !== 1 && type !== 3 && type !== 4) return;
+	if (typeof child.uniqueId !== 'number' && typeof child.uniqueId !== 'string') return;
+	const value = String(child.uniqueId);
+	if (!/^[1-9]\d{0,2}$/.test(value) || Number(value) >= 255) return;
+	if (peers.some((d) => d !== child && String(d.uniqueId) === value)) return;
+	const source: CecSource = {id: 'uniqueId', value};
+	if (address) source.PhysicalAddress = address;
+	return source;
+}
+
+/** LG's source picker passes the device ID to the HDMI app. Look it up on each
+ *  selection because a device can be assigned a new ID after a reconnect. */
 export function launchApp (id: string, params: object = {}): Promise<void> {
-	return lunaCall(LUNA.launch, {id, params}).then(() => undefined);
+	const launch = (args: object) => lunaCall(LUNA.launch, {id, params: args}).then(() => undefined);
+	const hdmi = /^com\.webos\.app\.hdmi([1-9])$/.exec(id);
+	if (!hdmi || Object.keys(params).length) return launch(params);
+	const port = hdmi[1];
+	const logLine = (text: string) => log(`HDMI ${port} CEC: ${text}`);
+	return lunaCall<InputStatus>(LUNA.inputStatus, {}, 900).then((reply) => {
+		const matches = (reply.devices || []).filter((p) => p.appId === id);
+		const list = matches.length === 1 ? matches[0].subList || [] : [];
+		const target = downstreamSource(list, port);
+		if (!target) {
+			const seen = list.filter((p) => p && p.id === 'SIMPLINK').map((p) =>
+				`${Number(p.depth) || '-'}/${Number(p.cecpDevType) || '-'}`);
+			logLine('plain port, depth/type ' + (seen.slice(0, 6).join(' ') || 'none'));
+		}
+		return target;
+	}).catch(() => { logLine('input list unavailable, using plain port'); return undefined; }).then((target) => {
+		if (!target) return launch(params);
+		logLine(`device ${target.value}${target.PhysicalAddress ? ' at ' + target.PhysicalAddress : ''}`);
+		// If a request timed out it may already be switching. Avoid a second launch that undoes it.
+		const retry = (err: Error, next: () => Promise<void>): Promise<void> => {
+			if (err && /^Timed out:/.test(err.message)) throw err;
+			return next();
+		};
+		const plain = () => { logLine('device rejected, using plain port'); return launch(params); };
+		return launch(target).catch((err) => retry(err, () => {
+			if (!target.PhysicalAddress) return plain();
+			logLine('address rejected, retrying device ID alone');
+			return launch({id: target.id, value: target.value}).catch((e) => retry(e, plain));
+		}));
+	});
 }
 
 /** Bring up LG's own home screen. */

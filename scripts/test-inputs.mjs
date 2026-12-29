@@ -47,4 +47,31 @@ eq(t.inputTile(named[1], {}, true).note, 'Fire TV Stick', 'a connected device sh
 eq(t.inputTile(named[1], {'com.webos.app.hdmi2': {label: 'Fire TV Stick'}}, true).note, undefined, 'no note when the user already named it the same');
 eq([t.inputTile(named[0], {}, false).disconnected, t.inputTile(named[1], {}, false).note], [undefined, undefined], 'with the setting off, tiles are plain');
 
+// the reply shape seen on a webOS 3.4.3 TV (LG 49UH664V): names live in deviceList[].props, not cec.cecDeviceList
+const reply3 = {returnValue: true, totalDeviceNumber: 5, mainInputSourceId: 'DTV', unknownCECPNumber: 0, boxinitialized: false, tvportdetected: false, deviceList: [
+	{deviceID: 'AV_1', devicePort: 1, activate: false, subtypeNum: 0},
+	{deviceID: 'COMP_1', devicePort: 1, activate: false, subtypeNum: 0},
+	{deviceID: 'HDMI_1', devicePort: 1, activate: false, cecAutoSwitched: false},
+	{deviceID: 'HDMI_2', devicePort: 2, activate: false, cecAutoSwitched: false},
+	{deviceID: 'HDMI_3', devicePort: 3, activate: true, subType: 'SIMPLINK', subtypeNum: 1, oneDepth: true, props: [
+		{cecpDevType: 4, uniqueId: 4, osdName: 'XBOX', cecpDevId: 15, cecpNewType: 9, version: 0}
+	], cecAutoSwitched: false}
+]};
+const cec3 = t.cecList(reply3);
+eq(cec3, [{osdName: 'XBOX', portId: 3}], 'webOS 3: HDMI props with an osdName become CEC devices; AV/COMP and HDMI without props are ignored');
+eq(t.cecList({returnValue: true, deviceList: [
+	{deviceID: 'HDMI_4', activate: true, props: [{osdName: 'Shield'}]},
+	{deviceID: 'HDMI_1', devicePort: 1, activate: false},
+	{deviceID: 'AV_1', devicePort: 1, activate: true, props: [{osdName: 'DVD'}]},
+	{deviceID: 'HDMI_2', devicePort: 2, activate: true, props: [{osdName: ''}]}
+]}), [{osdName: 'Shield', portId: 4}], 'webOS 3: port from HDMI_n when devicePort is missing; empty osdName and non-HDMI props are ignored');
+const inputs3 = [
+	{id: 'HDMI_1', appId: 'com.webos.app.hdmi1', label: 'HDMI 1', port: 1, connected: false, icon: 'HDMI_1.png'},
+	{id: 'HDMI_2', appId: 'com.webos.app.hdmi2', label: 'HDMI 2', port: 2, connected: false, icon: 'HDMI_2.png'},
+	{id: 'HDMI_3', appId: 'com.webos.app.hdmi3', label: 'HDMI 3', port: 3, connected: true, icon: 'HDMI_3.png'},
+	{id: 'AV_1', appId: 'com.webos.app.externalinput.av1', label: 'AV', port: 1, connected: true, icon: 'av.png'}
+];
+eq(t.withDeviceNames(inputs3, cec3)[2].deviceName, 'XBOX', 'HDMI_3 gets device name XBOX from the webOS 3 reply');
+eq(t.cecList({returnValue: true, cec: {cecDeviceList: [{osdName: 'PlayStation 5', portId: 3}]}, deviceList: reply3.deviceList})[0].osdName, 'PlayStation 5', 'a webOS 4 cecDeviceList is still preferred when both shapes are present');
+
 if (fail) { console.log(`${fail} failed`); process.exit(1); }

@@ -86,6 +86,7 @@ zp = a[0]
 jobs = [a[i:i + 6] for i in range(1, len(a), 6)]
 W = ('.png', '.jpg', '.jpeg')
 S = W + ('.gif', '.mp4')
+V = ('.mp4', '.m4v', '.mov', '.webm', '.mkv')
 def safe(n):
     return re.sub(r'[^A-Za-z0-9._-]', '_', n).lstrip('.')[:100] or 'file'
 try:
@@ -93,8 +94,11 @@ try:
     man = json.loads(old.read('manifest.json').decode('utf-8'))
     plan, parts, total = [], {}, 0
     for kind, dest, src, rec, sec, shuf in jobs:
-        exts = W if kind == 'wallpaper' else S
+        exts = W if kind == 'wallpaper' else V if kind == 'video' else S
         src = os.path.abspath(src)
+        if kind == 'video' and os.path.isfile(src) and os.path.getsize(src) > 100 * 1024 * 1024:
+            print('@@TOOBIG video')
+            continue
         got = []
         if os.path.isfile(src):
             if os.path.splitext(src)[1].lower() in exts:
@@ -145,7 +149,7 @@ except Exception as e:
 `;
 
 /** Which job arguments the helper gets: kind, folder in the zip, source path, recursive 1/0, interval seconds, shuffle 1/0. */
-export interface AugJob {kind: 'wallpaper' | 'saver'; src: string; recursive: boolean; intervalSec: number; shuffle: boolean}
+export interface AugJob {kind: 'wallpaper' | 'saver' | 'video'; src: string; recursive: boolean; intervalSec: number; shuffle: boolean}
 export const augRunCommand = (zip: string, jobs: AugJob[]): string => {
 	const q = (v: string): string => `'${v.replace(/'/g, `'\\''`)}'`;
 	const args = jobs.map((j) => [j.kind, j.kind, j.src, j.recursive ? '1' : '0', String(Math.round(j.intervalSec)), j.shuffle ? '1' : '0'].map(q).join(' ')).join(' ');

@@ -5,13 +5,14 @@
 // webOS 3: there is no such app, Home is an overlay of the window manager. The script then sends the Home key (773) to the key
 // device the TV itself reads, the way a real Home press arrives; the key hook sits before that point, so a Home button mapped
 // to Hearth does not catch it (reported on a 3.4.3 TV by James18232, issue #36; 2.1.3: the remote-named device comes first).
+import {TIMEOUT_PICK_SH} from './shtimeout';
 
 export const LGHOME_ID = 'com.webos.app.home';
 export const LGHOME_DIR = '/media/developer/launcher-homekey';
 export const LGHOME_SCRIPT = `${LGHOME_DIR}/lghome.sh`;
 /** a hand-written device name (one line, e.g. event3) overrides the automatic choice */
 export const LGHOME_DEVICE_FILE = `${LGHOME_DIR}/lghome.dev`;
-export const LGHOME_MARK = 'lghome-v4';
+export const LGHOME_MARK = 'lghome-v5';
 /** Hearth's own app id and the launch parameter that asks it to learn the Home key (phase 3a: the button job has no screen of its own). */
 export const LGHOME_HEARTH_ID = 'tld.my.customlauncher';
 export const LGHOME_LEARN_PARAM = 'hearthLgHomeLearn';
@@ -85,7 +86,8 @@ export const LGHOME_SCRIPT_TEXT = [
 	'\tsecs=${2:-15}; case "$secs" in *[!0-9]*|"") secs=15 ;; esac',
 	'\tw=16; o=9; [ "$bits" = 64 ] && { w=24; o=17; }',
 	'\trm -rf "$TMP"; mkdir -p "$TMP" || { say "lghome=fail could not listen"; exit 1; }',
-	'\tn=0; for d in $list; do n=$((n+1)); [ $n -le 6 ] || break; [ -e "$DEVDIR/$d" ] && (timeout $secs cat "$DEVDIR/$d" > "$TMP/$d" 2>/dev/null < /dev/null &); done',
+	`\t${TIMEOUT_PICK_SH}`,
+	'\tn=0; for d in $list; do n=$((n+1)); [ $n -le 6 ] || break; [ -e "$DEVDIR/$d" ] && ($TMO $secs cat "$DEVDIR/$d" > "$TMP/$d" 2>/dev/null < /dev/null &); done',
 	'\theard=""; i=0',
 	'\twhile [ -z "$heard" ] && [ $i -lt $secs ]; do',
 	'\t\t$SLP 1; i=$((i+1))',

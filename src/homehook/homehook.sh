@@ -55,6 +55,14 @@ do_status () {
     [ -d "$HOOK_APP" ] && echo hookapp=1 || echo hookapp=0
 }
 
+inject_once () {   # name pid [now]: atomic claim using existing /tmp/hearth-hooked-$name-$pid so start and boot_job never inject twice
+    _n="$1"; _p="$2"; _t="${3:-$(date +%s)}"
+    _f="/tmp/hearth-hooked-$_n-$_p"
+    ( set -C; echo "$_t" > "$_f" ) 2>/dev/null || return 1
+    inject_one "$_n" "$_p"
+    return 0
+}
+
 do_start () {
     if [ -f "$MARK" ]; then
         # a marker with no working hook behind it (an earlier start that did not take) must not block a new try
@@ -67,13 +75,33 @@ do_start () {
     chmod 755 "$DIR/ezinject" "$DIR/libinputhookpp.so" 2>/dev/null
     pids="$(find_pids)"
     if [ -z "$pids" ]; then echo result=notarget; return 0; fi
+    now="$(date +%s)"
     echo "$pids" | while read -r name pid; do
-        : > "/tmp/lginput-hook-$name.log"
-        "$DIR/ezinject" -l "/tmp/lginput-hook-$name.log" "$pid" "$DIR/libinputhookpp.so" > "/tmp/ezinject-$name.log" 2>&1 < /dev/null &
+        [ -n "$pid" ] || continue
+        # a claim older than 10 s with no hook behind it is a failed try: a new start may inject again
+        _c="/tmp/hearth-hooked-$name-$pid"
+        if [ -f "$_c" ] && [ $((now - $(cat "$_c" 2>/dev/null || echo "$now"))) -gt 10 ] && ! grep -q 'InputHook initialized' "/tmp/lginput-hook-$name.log" 2>/dev/null; then rm -f "$_c" "$_c.retry"; fi
+        if inject_once "$name" "$pid" "$now"; then
+            log "start: injecting into $name ($pid)"
+        else
+            log "start: $name ($pid) already claimed, skipping"
+        fi
     done
-    sleep 4
-    c="$(ready_count)"
-    if [ "$c" -gt 0 ]; then : > "$MARK"; echo "ready=$c"; echo result=started; else echo result=failed; fi
+    # wait up to 4 s for the hook to come up (0.25 s steps when supported, else one 4 s wait)
+    c=0
+    if sleep 0.01 2>/dev/null; then
+        _i=0
+        while [ "$_i" -lt 16 ]; do
+            c="$(ready_count)"
+            [ "$c" -gt 0 ] && break
+            sleep 0.25
+            _i=$((_i + 1))
+        done
+    else
+        sleep 4
+        c="$(ready_count)"
+    fi
+    if [ "$c" -gt 0 ]; then : > "$MARK"; log "start: hook ready ($c process(es))"; echo "ready=$c"; echo result=started; else echo result=failed; fi
 }
 
 log () { { read _up _ < /proc/uptime; } 2>/dev/null; echo "$(date +%H:%M:%S) up=${_up%%.*}s $*" >> "$LOGF" 2>/dev/null; }   # H: uptime without an extra process
@@ -140,7 +168,16 @@ boot_job () {
     echo $$ > "$JOBPID"
     log "boot: key engine start-up began ($(fdnote))"
     if hearth_gone; then cleanup; return 0; fi
-    if [ -f "$MARK" ] && [ "$(ready_count)" -gt 0 ]; then log "boot: a hook is already running"; return 0; fi
+    if [ -f "$MARK" ] && [ "$(ready_count)" -gt 0 ]; then
+        # no claim files at all: hooked by an older Hearth; injecting again would hook it twice
+        ls /tmp/hearth-hooked-* >/dev/null 2>&1 || { log "boot: a hook is already running"; return 0; }
+        _miss=0
+        for _pair in $(find_pids | tr ' ' ':'); do
+            [ -f "/tmp/hearth-hooked-${_pair%%:*}-${_pair#*:}" ] || _miss=1
+        done
+        if [ "$_miss" = 0 ] && [ "$(ready_count)" -ge 2 ]; then log "boot: a hook is already running"; return 0; fi
+        log "boot: hook already ready ($(ready_count)), watching for remaining input process(es)"
+    fi
     if ! have_files; then log "boot: files missing in $DIR"; return 0; fi
     mkdir -p "$(dirname "$KEYS")" 2>/dev/null
     [ -f "$KEYS" ] || echo '{}' > "$KEYS"
@@ -163,9 +200,11 @@ boot_job () {
                 continue
             fi
             log "boot: saw $name ($pid)"    # injected at the first look (no settle wait since P35l; a failed injection gets the retry above)
-            inject_one "$name" "$pid"
-            echo "$now" > "$f"
-            log "boot: injecting into $name ($pid)"
+            if inject_once "$name" "$pid" "$now"; then
+                log "boot: injecting into $name ($pid)"
+            else
+                log "boot: $name ($pid) already claimed, skipping"
+            fi
         done < /tmp/hearth-hook-pids
         if [ ! -f "$MARK" ] && [ "$(ready_count)" -gt 0 ]; then : > "$MARK"; log "boot: hook ready ($(ready_count) process(es))"; fi
         rounds=$((rounds+1))

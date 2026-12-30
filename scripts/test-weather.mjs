@@ -1,10 +1,11 @@
 // Tests for the weather widget's pure parts.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const dir = new URL('../node_modules/', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/weather.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: dir + '.cache-weather-test.mjs', platform: 'node', logLevel: 'error'});
-await build({define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}, entryPoints: [new URL('../src/lib/weathernet.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: dir + '.cache-weathernet-test.mjs', platform: 'node', logLevel: 'error'});
-const w = await import(dir + '.cache-weather-test.mjs');
-const n = await import(dir + '.cache-weathernet-test.mjs');
+const dir = fileURLToPath(new URL('../node_modules/', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/weather.ts', import.meta.url))], bundle: true, format: 'esm', outfile: dir + '.cache-weather-test.mjs', platform: 'node', logLevel: 'error'});
+await build({define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}, entryPoints: [fileURLToPath(new URL('../src/lib/weathernet.ts', import.meta.url))], bundle: true, format: 'esm', outfile: dir + '.cache-weathernet-test.mjs', platform: 'node', logLevel: 'error'});
+const w = await import(pathToFileURL(dir + '.cache-weather-test.mjs').href);
+const n = await import(pathToFileURL(dir + '.cache-weathernet-test.mjs').href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 

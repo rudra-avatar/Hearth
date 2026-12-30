@@ -4,6 +4,7 @@
 // seconds that ran) and compared with the file's own. On a failure the web view's own error message is kept as the decoder reason. Reads and plays only.
 // Pure strings and parsers, tested in scripts/test-probevideofile.mjs.
 
+import {TIMEOUT_PICK_SH} from './shtimeout';
 import type {ClipReport} from './probevideocmd';
 
 /** A path the shell may see: absolute, plain characters, no `..`, a video extension. */
@@ -19,7 +20,8 @@ export function infoCommand (path: string): string {
 		'if [ -f "$F" ]; then echo "size=$(wc -c < "$F" | tr -d " ")"; else echo "size=-"; fi',
 		'if command -v gst-discoverer-1.0 >/dev/null 2>&1; then',
 		'  echo "tool=gst"',
-		`  echo "info=$(timeout 12 gst-discoverer-1.0 '${uri}' 2>&1 </dev/null | grep -i -E "container|video|codec|profile|level|resolution|width|height|frame rate|bitrate|audio|error|unsupported|missing" | sed "s/^ *//" | head -n 14 | tr "\\n" ";" | cut -c1-600)"`,
+		TIMEOUT_PICK_SH,
+		`  echo "info=$($TMO 12 gst-discoverer-1.0 '${uri}' 2>&1 </dev/null | grep -i -E "container|video|codec|profile|level|resolution|width|height|frame rate|bitrate|audio|error|unsupported|missing" | sed "s/^ *//" | head -n 14 | tr "\\n" ";" | cut -c1-600)"`,
 		'else',
 		'  echo "tool=none"; echo "info="',
 		'fi',

@@ -10,8 +10,10 @@ import {t as tt} from '../i18n';
 export {lastLine, parseExit, withStatus};
 
 /** Bump when the script or the QML change: the launcher then rewrites the installed copy. */
-export const SAVER_VERSION = '31';
+export const SAVER_VERSION = '35';
 export const SAVER_DIR = '/media/developer/launcher-screensaver';
+/** p4a: where Hearth keeps the online pictures (source `@online`; the same folder name is in screensaver.sh). */
+export const SAVER_ONLINE_DIR = `${SAVER_DIR}/online`;
 export const SAVER_LINK = '/var/lib/webosbrew/init.d/49-launcher-screensaver';
 
 export type SaverResult = 'applied' | 'launcher-missing' | 'files-missing' | 'unsupported' | 'no-target' | 'no-photos' | 'no-video' | 'not-taken' | 'off' | 'failed';
@@ -97,6 +99,19 @@ export const REMOVE_COMMAND = `if [ -f '${SCRIPT}' ]; then sh '${SCRIPT}' off; e
 
 export function parseShown (output: string): boolean {
 	return /^shown$/m.test(output);
+}
+
+export type ShowResult = 'ok' | 'failed' | 'unseen' | 'share-missing' | 'source-missing' | 'files-missing';
+
+/** G2: what the script's `show` said; `state` is the TV's power state when the saver was not seen. */
+export function parseShow (output: string): {result: ShowResult; state: string} {
+	const lines = output.split('\n').map((l) => l.trim());
+	const has = (w: string) => lines.indexOf(w) !== -1;
+	const unseen = lines.filter((l) => l === 'unseen' || l.indexOf('unseen ') === 0)[0];
+	const state = unseen ? unseen.slice(7) : '';
+	const result: ShowResult = has('files-missing') ? 'files-missing' : has('share-missing') ? 'share-missing' : has('source-missing') ? 'source-missing'
+		: !has('shown') ? 'failed' : unseen ? 'unseen' : 'ok';
+	return {result, state};
 }
 
 export function saverMessage (result: SaverResult, detail = ''): string {

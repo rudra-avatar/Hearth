@@ -23,7 +23,7 @@ import {CLOCK_COLOR_IDS, LABEL_COLOR_IDS, iconColorValues, iconColorEffective, i
 import {baseName} from './wallpaper';
 import {isWebOS} from './luna';
 import {QUIET_POWEROFF_VALUES} from './quietoff';
-import {SAVER_FIT_VALUES, fitText, SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText, SAVER_PHOTOS, SAVER_VIDEO, saverIsSlideshow} from './saverconfig';
+import {SAVER_FIT_VALUES, fitText, SAVER_INTERVAL_VALUES, SAVER_POWEROFF_VALUES, powerOffText, SAVER_PHOTOS, SAVER_VIDEO, SAVER_ONLINE, saverIsSlideshow, saverSource, saverProvider, saverCategory} from './saverconfig';
 import {LEGACY, WEATHER_ENABLED} from '../config/features';
 import {WEATHER_SOURCES, type TempUnit} from './weather';
 import {lastFailure, rootState, type RootState} from './failure';
@@ -73,8 +73,8 @@ export interface SystemInfo {
 
 /** The options that run shell commands, so they can't work without root. */
 /** System rows that stay while root has failed (P83). */
-export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'showEssentials', 'showDebug'];
-export const ROOT_OPTIONS = ['remap', 'replaceHome', 'backReopen', 'samHome', 'homeApp', 'homeKey', 'preload', 'keepReady', 'keepRelaunch', 'passiveHome', 'tvInput', 'powerOnApp', 'lgLogo', 'quietPowerOff', 'screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverCare', 'screensaverFit', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow', 'undoAll'];
+export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'navSound', 'showEssentials', 'showDebug'];
+export const ROOT_OPTIONS = ['remap', 'replaceHome', 'backReopen', 'samHome', 'homeApp', 'homeKey', 'preload', 'keepReady', 'keepRelaunch', 'passiveHome', 'tvInput', 'powerOnApp', 'lgLogo', 'quietPowerOff', 'screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory', 'screensaverCare', 'screensaverFit', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow', 'undoAll'];
 
 
 /** Why a row is greyed out, or null when it is usable. */
@@ -102,7 +102,7 @@ export function disabledReason (id: string, info?: SystemInfo, config?: UserConf
 	if (id === 'numberKeys' && config && config.orderByRecent) return td('disabled.numberKeys');
 	if (id === 'rows' && config && config.favourites && config.favourites.length > 0) return td('disabled.rows');
 	// p54a (user): while a video wallpaper plays, the picture wallpaper rows are greyed out (the saved values stay)
-	if ((id === 'wallpaper' || id === 'onlineProvider' || id === 'onlineCategory' || id === 'wallpaperFit' || id === 'interval' || id === 'wallpaperInFront' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
+	if ((id === 'wallpaper' || id === 'onlineProvider' || id === 'onlineCategory' || id === 'onlineNext' || id === 'onlineSave' || id === 'wallpaperFit' || id === 'interval' || id === 'wallpaperInFront' || id === 'shuffle') && config && config.videoWall && config.videoWallPath) return td('disabled.videoWallOn');
 	// the Home app setting and the helper + Home button are two ways of replacing LG Home: only one at a time (a row that is on stays usable, so it can be switched off)
 	// 2.0.3 (R3, F2): helper, SAM stand-in and Home app: any one that is on greys the other two out (a row that is on stays usable, so it can be switched off)
 	if (id === 'samHome' && info && info.samBusy) return td('disabled.samBusy');
@@ -174,6 +174,7 @@ function withTexts (p: PrefDef): Pref {
 
 const isOnlineShow = (c: UserConfig): boolean => c.wallpaper.mode === 'gradient' && c.background === ONLINE_SHOW;
 const isSlideshow = (c: UserConfig): boolean => c.wallpaper.mode === 'folder' || (c.wallpaper.mode === 'gradient' && c.background === PHOTO_SHOW) || isOnlineShow(c);
+const saverOnline = (c: UserConfig): boolean => c.screensaver && c.screensaverSource === SAVER_ONLINE;
 const USER_THEME = 'u:';
 const delta = (press: Press): number => (press === 'left' ? -1 : 1);
 
@@ -468,6 +469,8 @@ const BASE_PREFS: PrefDef[] = [
 		(c) => c.showSystem, (c, v) => ({...c, showSystem: v})),
 	toggle('hideSettings', 'look',
 		(c) => c.hideSettings, (c, v) => ({...c, hideSettings: v})),
+	toggle('navSound', 'system',
+		(c) => c.navSound, (c, v) => ({...c, navSound: v})),
 	range('sideMargin', 'look',
 		'sideMargin', (c) => c.sideMargin, (c, v) => ({...c, sideMargin: v}), (v) => `${v} px`),
 	range('bottomMargin', 'look',
@@ -654,13 +657,17 @@ const BASE_PREFS: PrefDef[] = [
 	},
 	{
 		id: 'screensaverPictures', tab: 'system', kind: 'action',
-		text: (c) => (c.screensaverSource === SAVER_PHOTOS ? td('pref.saverPhotos') : c.screensaverSource === SAVER_VIDEO ? td('pref.saverVideo') : c.screensaverSource ? (c.screensaverSource.slice(c.screensaverSource.lastIndexOf('/') + 1) || c.screensaverSource) + (c.screensaverRecursive ? td('pref.withSubfolders') : '') : td('picker.sameAsTheWallpaper')),
+		text: (c) => (c.screensaverSource === SAVER_PHOTOS ? td('pref.saverPhotos') : c.screensaverSource === SAVER_VIDEO ? td('pref.saverVideo') : c.screensaverSource === SAVER_ONLINE ? td('pref.saverOnline') : c.screensaverSource ? (c.screensaverSource.slice(c.screensaverSource.lastIndexOf('/') + 1) || c.screensaverSource) + (c.screensaverRecursive ? td('pref.withSubfolders') : '') : td('picker.sameAsTheWallpaper')),
 		visible: (c) => c.screensaver
 	},
 	{...choice('screensaverInterval', 'system',
 		SAVER_INTERVAL_VALUES, (c) => c.screensaverInterval, (c, v) => ({...c, screensaverInterval: v}), intervalText), visible: (c) => c.screensaver && saverIsSlideshow(c)},
 	{...toggle('screensaverShuffle', 'system',
-		(c) => c.screensaverShuffle, (c, v) => ({...c, screensaverShuffle: v})), visible: (c) => c.screensaver && saverIsSlideshow(c)},
+		(c) => c.screensaverShuffle, (c, v) => ({...c, screensaverShuffle: v})), visible: (c) => c.screensaver && saverIsSlideshow(c) && saverSource(c) !== SAVER_ONLINE},
+	{...choice('screensaverProvider', 'system',
+		ONLINE_PROVIDERS, (c) => saverProvider(c), (c, v) => ({...c, screensaverProvider: v}), (v) => td('onlineprov.' + v)), visible: saverOnline},
+	{...choice('screensaverCategory', 'system',
+		ONLINE_CATEGORIES, (c) => saverCategory(c), (c, v) => ({...c, screensaverCategory: v}), (v) => td('online.' + v)), visible: (c) => saverOnline(c) && saverProvider(c) === 'wallhaven'},
 	{...toggle('screensaverCare', 'system',
 		(c) => c.screensaverCare, (c, v) => ({...c, screensaverCare: v})), visible: (c) => c.screensaver},
 	{...choice('screensaverFit', 'system',
@@ -731,8 +738,9 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['clock', 'Widget look', ['clockSize', 'clockFont', 'clockWeight', 'clockTop', 'clockLeft', 'clockAlign', 'clockColor', 'clockShadow', 'clockScrim', 'clockOpacity']],
 	['clock', 'Weather', ['weatherOn', 'weatherUnit', 'weatherCity', 'weatherSource', 'weatherCityName', 'weatherRange', 'weatherFont', 'weatherSize', 'weatherWeight']],
 	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'wallpaperInFront', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
-	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
-	['system', 'Hearth', ['textSize', 'settingsExport', 'settingsImport', 'updates', 'updateNotify', 'language', 'languageRemove', 'showEssentials', 'showDebug']],
+	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
+	['system', 'Backup and updates', ['settingsExport', 'settingsImport', 'updates', 'updateNotify']],          // p3c (user 2026-12-27): the old group Hearth is split in two
+	['system', 'Hearth UI', ['textSize', 'language', 'languageRemove', 'navSound', 'showEssentials', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],
 	['system', 'TV start', ['tvApps', 'noRootGuide', 'tvInput', 'replaceHome', 'backReopen', 'samHome', 'powerOnApp', 'lgLogo', 'homeApp']],
 	['system', 'Memory', ['preload', 'keepReady', 'keepRelaunch']],

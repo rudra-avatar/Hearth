@@ -7,18 +7,18 @@
 export const ONLINE_CATEGORIES: readonly string[] = ['all', 'nature', 'landscape', 'mountains', 'forest', 'ocean', 'space', 'city', 'architecture', 'animals', 'cars', 'abstract', 'minimalism'];
 export const DEFAULT_ONLINE_CATEGORY = 'nature';
 /** p59: where the online photos come from (saved as `onlineProvider`; ids are permanent). */
-export const ONLINE_PROVIDERS: readonly string[] = ['all', 'wallhaven', 'picsum', 'bing'];          // p59d: 'all' = a random one of the three for each list (first in the row; the default stays wallhaven)
+export const ONLINE_PROVIDERS: readonly string[] = ['all', 'wallhaven', 'picsum', 'bing', 'wordpress', 'minimalistic'];          // p59d: 'all' = a random one of the providers for each list (first in the row; the default stays wallhaven)
 export const DEFAULT_ONLINE_PROVIDER = 'wallhaven';
 /** The source key the slideshow and the picture cache use: the category for wallhaven (as before p59, so kept pictures still fit),
  *  the provider's id for the providers without categories. */
 export function onlineSourceKey (provider: string, category: string): string {
 	if (provider === 'all') return ANY_SOURCE;          // p59d: no category (the category row is hidden), every provider
-	return provider === 'picsum' || provider === 'bing' ? provider : category;
+	return provider === 'picsum' || provider === 'bing' || provider === 'wordpress' || provider === 'minimalistic' ? provider : category;
 }
-/** p59d: the source key of provider *All (shuffled)*; its parts are wallhaven's random category ('all'), 'picsum' and 'bing'. */
+/** p59d: the source key of provider *All (shuffled)*; its parts are wallhaven's random category ('all'), 'picsum', 'bing', 'wordpress' and 'minimalistic'. */
 export const ANY_SOURCE = 'any';
-const ANY_PARTS: readonly string[] = ['all', 'picsum', 'bing'];
-/** The three parts of *All (shuffled)* in a random order (the first is tried first, the others only when it fails). */
+const ANY_PARTS: readonly string[] = ['all', 'picsum', 'bing', 'wordpress', 'minimalistic'];
+/** The parts of *All (shuffled)* in a random order (the first is tried first, the others only when it fails). */
 export function anyOrder (): string[] { return shuffled(ANY_PARTS.slice()); }
 /** Tries `attempt` for each part in turn until one works; rejects with the last error when none does. `failed` is told about each part that fails. */
 export function tryInOrder<T> (order: string[], attempt: (part: string) => Promise<T>, failed?: (part: string, e: Error) => void): Promise<T> {
@@ -28,11 +28,11 @@ export function tryInOrder<T> (order: string[], attempt: (part: string) => Promi
 	};
 	return go(0, null);
 }
-/** Which provider a picture address belongs to: 'wallhaven', 'picsum' or 'bing'. */
+/** Which provider a picture address belongs to: 'wallhaven', 'picsum', 'bing' or 'wordpress'. */
 export function hostOfUrl (url: string): string {
-	return url.indexOf('https://picsum.photos/') === 0 ? 'picsum' : url.indexOf('https://bing.npanuhin.me/') === 0 ? 'bing' : 'wallhaven';
+	return url.indexOf('https://picsum.photos/') === 0 ? 'picsum' : url.indexOf('https://bing.npanuhin.me/') === 0 ? 'bing' : url.indexOf('https://pd.w.org/') === 0 ? 'wordpress' : url.indexOf(MINIMALISTIC_BASE) === 0 ? 'minimalistic' : 'wallhaven';
 }
-/** The file name a picture is saved under in the Wallpapers folder (p59d), or '' when the address is not one of our three hosts' picture
+/** The file name a picture is saved under in the Wallpapers folder (p59d), or '' when the address is not one of our hosts' picture
  *  addresses (nothing else is ever put into a shell command). The same picture always gets the same name, so saving twice makes no copy. */
 export function savedPictureName (url: string): string {
 	if (typeof url !== 'string' || url.indexOf('..') !== -1) return '';
@@ -42,6 +42,9 @@ export function savedPictureName (url: string): string {
 	if (m) return 'picsum-' + m[1] + '.jpg';
 	m = /^https:\/\/bing\.npanuhin\.me\/[A-Za-z]{2,3}\/[A-Za-z]{2,3}\/([0-9]{4}-[0-9]{2}-[0-9]{2})\.jpg$/.exec(url);
 	if (m) return 'bing-' + m[1] + '.jpg';
+	m = /^https:\/\/pd\.w\.org\/([0-9]{4})\/([0-9]{2})\/([A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|jpeg|png))$/.exec(url);
+	if (m) return 'wordpress-' + m[1] + '-' + m[2] + '-' + m[3];
+	if (url.indexOf(MINIMALISTIC_BASE) === 0 && MINIMALISTIC_NAME_RE.test(url.slice(MINIMALISTIC_BASE.length))) return 'minimalistic-' + url.slice(MINIMALISTIC_BASE.length);
 	return '';
 }
 /** Pictures bigger than this are skipped (a 1080p photo is usually 0.3-4 MB; a huge one decodes slowly and fills the memory). */
@@ -113,6 +116,67 @@ export function parseBing (text: string): string[] {
 	} catch { return []; }
 }
 
+/** WordPress Photo Directory (wordpress.org/photos, CC0): one page of 50 photos with featured media embedded (no separate media requests). */
+export function wordpressListUrl (page: number): string {
+	return 'https://wordpress.org/photos/wp-json/wp/v2/photos?per_page=50&page=' + Math.max(1, Math.floor(page)) + '&_embed=1';
+}
+
+const WP_URL_RE = /^https:\/\/pd\.w\.org\/[0-9]{4}\/[0-9]{2}\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|jpeg|png)$/;
+
+/** The picture addresses in a WordPress Photo Directory reply: landscape only (width > height), at least 1920x1080,
+ *  preferring the 2048px size when it qualifies, skipping files over `MAX_PICTURE_BYTES` and non-pd.w.org addresses. */
+export function parseWordpress (text: string): string[] {
+	try {
+		const data = JSON.parse(text);
+		if (!Array.isArray(data)) return [];
+		const out: string[] = [];
+		for (let i = 0; i < data.length; i++) {
+			const d = data[i];
+			const emb = d && d._embedded ? d._embedded['wp:featuredmedia'] : null;
+			const media = Array.isArray(emb) ? emb[0] : null;
+			const details = media && media.media_details ? media.media_details : null;
+			if (!details) continue;
+			let url = '';
+			const s2048 = details.sizes ? details.sizes['2048x2048'] : null;
+			if (s2048 && typeof s2048.source_url === 'string' && typeof s2048.width === 'number' && typeof s2048.height === 'number' &&
+				s2048.width > s2048.height && s2048.width >= 1920 && s2048.height >= 1080 &&
+				!(typeof s2048.filesize === 'number' && s2048.filesize > MAX_PICTURE_BYTES)) {
+				url = s2048.source_url;
+			} else if (typeof media.source_url === 'string' && typeof details.width === 'number' && typeof details.height === 'number' &&
+				details.width > details.height && details.width >= 1920 && details.height >= 1080 &&
+				!(typeof details.filesize === 'number' && details.filesize > MAX_PICTURE_BYTES)) {
+				url = media.source_url;
+			}
+			if (!url || url.indexOf('..') !== -1 || !WP_URL_RE.test(url)) continue;
+			out.push(url);
+		}
+		return out;
+	} catch { return []; }
+}
+
+/** Minimalistic Wallpaper Collection (DenverCoder1, GitHub): the file list of its `images` folder (one reply names every picture).
+ *  The pictures belong to their artists; Hearth ships none of them. */
+export const MINIMALISTIC_LIST_URL = 'https://api.github.com/repos/DenverCoder1/minimalistic-wallpaper-collection/git/trees/main%3Aimages';
+const MINIMALISTIC_BASE = 'https://raw.githubusercontent.com/DenverCoder1/minimalistic-wallpaper-collection/main/images/';
+const MINIMALISTIC_NAME_RE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|jpeg|png)$/;
+
+/** The picture addresses in the list reply (plain file names only; files over `MAX_PICTURE_BYTES` are left out). */
+export function parseMinimalistic (text: string): string[] {
+	try {
+		const tree = JSON.parse(text).tree;
+		if (!Array.isArray(tree)) return [];
+		const out: string[] = [];
+		for (let i = 0; i < tree.length; i++) {
+			const d = tree[i];
+			const path = d ? d.path : null;
+			if (typeof path !== 'string' || path.indexOf('..') !== -1 || !MINIMALISTIC_NAME_RE.test(path)) continue;
+			if (typeof d.size === 'number' && d.size > MAX_PICTURE_BYTES) continue;
+			out.push(MINIMALISTIC_BASE + path);
+		}
+		return out;
+	} catch { return []; }
+}
+
 /** A copy of the list in random order. */
 export function shuffled (list: string[]): string[] {
 	const a = list.slice();
@@ -130,6 +194,8 @@ function listFor (source: string): {url: string; parse: (text: string) => string
 		const now = new Date().getFullYear();
 		return {url: bingYearUrl(2018 + Math.floor(Math.random() * (now - 2018 + 1))), parse: parseBing, mix: true};          // 2018 on: the older ones are lower quality
 	}
+	if (source === 'wordpress') return {url: wordpressListUrl(1 + Math.floor(Math.random() * 200)), parse: parseWordpress, mix: true};
+	if (source === 'minimalistic') return {url: MINIMALISTIC_LIST_URL, parse: parseMinimalistic, mix: true};
 	if (source === 'all') {          // p59c: a random one of the categories for each list
 		const cats = ONLINE_CATEGORIES.filter((c) => c !== 'all');
 		return {url: searchUrl(cats[Math.floor(Math.random() * cats.length)]), parse: parsePhotos, mix: false};
@@ -139,7 +205,7 @@ function listFor (source: string): {url: string; parse: (text: string) => string
 
 const queues: Record<string, string[]> = {};          // p59d: one list per source (the three parts of *All (shuffled)* each keep theirs)
 
-/** The next picture address for the source (a wallhaven category, 'picsum' or 'bing'): from the list read last, or from a new random list
+/** The next picture address for the source (a wallhaven category, 'picsum', 'bing', 'wordpress' or 'minimalistic'): from the list read last, or from a new random list
  *  once that one is used up (wallhaven: one request per 24 pictures, far under its 45 per minute). */
 export function nextOnlinePhoto (source: string, fetchText: (url: string) => Promise<string>): Promise<string> {
 	const ready = queues[source] ? queues[source].shift() : undefined;

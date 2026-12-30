@@ -99,7 +99,7 @@ discover () {
     for f in $files; do discover_one "$f"; done
 }
 
-sum_of () { cksum < "$1" 2>/dev/null | tr ' ' '-'; }   # P75b: tells whether the TV's own list file is still the one the copy was made from
+sum_of () { { md5sum 2>/dev/null || cksum 2>/dev/null; } < "$1" | tr ' ' '-'; }   # webOS 7.6.0 has no cksum   # P75b: tells whether the TV's own list file is still the one the copy was made from
 
 mem_unit () {   # P70e: a .service only (the first match used to be the mount unit of our own copy, and restarting it removed the copy)
     units=$($SYSTEMCTL list-units --all --no-legend 2>/dev/null | awk '{print $1}' | grep -E '\.service$')

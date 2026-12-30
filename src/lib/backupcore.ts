@@ -200,7 +200,7 @@ export function lgHomeRestore (file: {homeApp: unknown; replaceHome: unknown; sa
 /** p56c5: the screen saver group: the saved values to put back and whether the saver is to be on. null = nothing differs (or both off). */
 export interface SaverRestore {on: boolean; values: Record<string, unknown>}
 
-export const SAVER_KEYS: readonly string[] = ['screensaverSource', 'screensaverInterval', 'screensaverShuffle', 'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive'];
+export const SAVER_KEYS: readonly string[] = ['screensaverSource', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory', 'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive'];
 
 export function saverRestore (file: Record<string, unknown>, current: Record<string, unknown>): SaverRestore | null {
 	const on = file.screensaver === true;

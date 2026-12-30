@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {LAYOUT} from '../theme/tokens';
 import {clamp} from '../hooks/useKeys';
 import {Tile, type TileModel} from './Tile';
@@ -218,7 +218,18 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		const stamp = Date.now() + Math.random();
 		moved.forEach(([el]) => { (el as any).__mv = stamp; el.style.transition = `transform ${MOVE_MS}ms linear`; el.style.transform = 'translate3d(0, 0, 0)'; });
 		window.setTimeout(() => moved.forEach(([el]) => { if ((el as any).__mv === stamp) { el.style.transition = ''; el.style.transform = ''; } }), MOVE_MS + 60);
-	});
+	}, [items, liftedKey, step]);
+
+	const cbRef = useRef({hoverSelect, onActivate, onHold});
+	cbRef.current = {hoverSelect, onActivate, onHold};
+	const handleHover = useCallback((i: number, e: MouseEvent) => {
+		if (free.current.dir) return;
+		const v = hoverGate(e);
+		if (v === 'yes') cbRef.current.hoverSelect(i, e.clientX);
+		else if (v === 'later') hoverLater(e.currentTarget as Element | null, () => { if (!free.current.dir) cbRef.current.hoverSelect(i, pointerClientX(), 'later'); });
+	}, []);
+	const handleActivate = useCallback((i: number) => { cbRef.current.onActivate(i); }, []);
+	const handleHold = useCallback((i: number) => { if (cbRef.current.onHold) cbRef.current.onHold(i); }, []);
 
 	return (
 		<section class={`row${focused ? ' row--focused' : ''}`} style={sideMargin === undefined ? undefined : {marginLeft: `${sideMargin}px`, marginRight: `${sideMargin}px`}}>
@@ -230,13 +241,14 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 						{items.map((item, i) => (
 							<Tile
 								key={item.key}
+								index={i}
 								model={item}
 								focused={focused && i === selected && !liftedKey}
 								lifted={!!liftedKey && item.key === liftedKey}
 								arrows={!!liftedKey && item.key === liftedKey ? arrows : undefined}
-								onHover={(e) => { if (free.current.dir) return; const v = hoverGate(e); if (v === 'yes') hoverSelect(i, e.clientX); else if (v === 'later') hoverLater(e.currentTarget as Element | null, () => { if (!free.current.dir) hoverSelect(i, pointerClientX(), 'later'); }); }}
-								onActivate={() => onActivate(i)}
-								onHold={onHold ? () => onHold(i) : undefined}
+								onHoverIndex={handleHover}
+								onActivateIndex={handleActivate}
+								onHoldIndex={onHold ? handleHold : undefined}
 							/>
 						))}
 					</div>}

@@ -1,19 +1,20 @@
 // Tests for src/lib/uninstall.ts: what may be uninstalled, and the real shell command against a fake TV.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, chmodSync, existsSync, readFileSync, rmSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-uninstall-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-uninstall-test.mjs', import.meta.url));
 await build({
-  entryPoints: [new URL('../src/lib/uninstall.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+  entryPoints: [fileURLToPath(new URL('../src/lib/uninstall.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub-apps', setup(b) {
     b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve("");', loader: 'js'}));
   }}]
 });
-const u = await import(out);
+const u = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const v = (app) => u.uninstallVerdict(app).ok;

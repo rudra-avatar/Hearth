@@ -38,10 +38,15 @@ interface Props {
 	checked?: boolean;
 	/** greyed out (settings picker: not on the home screen) */
 	dimmed?: boolean;
+	/** optional tile index passed back to index-based callbacks (avoids per-tile closure churn in Row) */
+	index?: number;
 	onHover?: (e: MouseEvent) => void;
 	onActivate?: () => void;
 	/** 2.3.2 p5b: the Magic Remote pointer held on the tile (home row only) */
 	onHold?: () => void;
+	onHoverIndex?: (index: number, e: MouseEvent) => void;
+	onActivateIndex?: (index: number) => void;
+	onHoldIndex?: (index: number) => void;
 }
 
 function sameArrows (a?: {left: boolean; right: boolean}, b?: {left: boolean; right: boolean}): boolean {
@@ -62,7 +67,10 @@ export class Tile extends Component<Props> {
 			a !== b && (a.key !== b.key || a.label !== b.label || a.imageUrl !== b.imageUrl || a.glyphImageUrl !== b.glyphImageUrl || a.sourceIcon !== b.sourceIcon || a.glyph !== b.glyph || a.color !== b.color || a.disconnected !== b.disconnected || a.pending !== b.pending || a.note !== b.note);
 	}
 
-	private hover = (e: MouseEvent) => { if (this.props.onHover) this.props.onHover(e); };
+	private hover = (e: MouseEvent) => {
+		if (this.props.onHoverIndex && this.props.index !== undefined) this.props.onHoverIndex(this.props.index, e);
+		else if (this.props.onHover) this.props.onHover(e);
+	};
 	// 2.3.2 p5b: pointer hold. Only a TV that reports the press when OK goes down gets it; one that sends press and release together behaves as before.
 	// The two log lines show which it is.
 	private holdTimer = 0;
@@ -72,20 +80,22 @@ export class Tile extends Component<Props> {
 	private down = (e: MouseEvent) => {
 		this.cancelHold();
 		this.held = false;
-		if (!this.props.onHold || e.button) return;
+		if ((!this.props.onHold && !this.props.onHoldIndex) || e.button) return;
 		this.downAt = Date.now();
 		this.holdTimer = window.setTimeout(() => {
 			this.held = true;
 			log('pointer: hold on a tile');
-			if (this.props.onHold) this.props.onHold();
+			if (this.props.onHoldIndex && this.props.index !== undefined) this.props.onHoldIndex(this.props.index);
+			else if (this.props.onHold) this.props.onHold();
 		}, TIMING.pointerHoldMs);
 	};
 	private activate = () => {
 		this.cancelHold();
 		if (this.held) { this.held = false; return; }          // the release after a hold does not open the app
-		if (this.props.onHold) log(`pointer: click, ${this.downAt ? Date.now() - this.downAt + ' ms after the press' : 'no press seen'}`);
+		if (this.props.onHold || this.props.onHoldIndex) log(`pointer: click, ${this.downAt ? Date.now() - this.downAt + ' ms after the press' : 'no press seen'}`);
 		this.downAt = 0;
-		if (this.props.onActivate) this.props.onActivate();
+		if (this.props.onActivateIndex && this.props.index !== undefined) this.props.onActivateIndex(this.props.index);
+		else if (this.props.onActivate) this.props.onActivate();
 	};
 	componentWillUnmount () { this.cancelHold(); }
 

@@ -68,6 +68,8 @@ METHOD="${METHOD:-$DIR/method}"                        # says "restart" once the
 BOOT_ATTEMPT="${BOOT_ATTEMPT:-$DIR/boot-attempt}"      # present while a start-up takeover has not been seen to finish
 UPTIME_FILE="${UPTIME_FILE:-/proc/uptime}"
 WATCH_PID="${WATCH_PID:-/tmp/launcher-takeover-watch.pid}"
+BOOT_PID="${BOOT_PID:-/tmp/launcher-takeover-boot.pid}"
+EARLY_MARK="${EARLY_MARK:-/tmp/launcher-takeover-early}"
 VERIFY_PID="${VERIFY_PID:-/tmp/launcher-takeover-verify.pid}"
 DEBOUNCE_S="${DEBOUNCE_S:-1}"
 FRONT_URI=luna://com.webos.applicationManager/getForegroundAppInfo
@@ -96,7 +98,7 @@ AUTO=                                                  # set where nobody presse
 BOOTING=                                               # set in the start-up job: a sam restart is guarded by boot-attempt
 DEFERRED=                                              # a restart was put off because an HDMI input is being watched
 
-log () { echo "$(date '+%H:%M:%S') takeover: $*" >> "$LOG"; }
+log () { { read _up _ < /proc/uptime; } 2>/dev/null; echo "$(date '+%H:%M:%S') up=${_up%%.*}s takeover: $*" >> "$LOG"; }
 # >>> fdclean (the same lines in every helper; checked by scripts/test-fdclean.sh) >>>
 # #54: a helper started through the Homebrew service inherits its sockets (fds 3 and up) and a stuck registration can follow.
 # fdclean closes every fd above 2 in the process that runs it (use it in the background part, before `exec`); a shell that
@@ -220,6 +222,7 @@ sam_nudge () {
 sam_reread_app () {
     force=
     grep -q '"forceBlockSystemApp"' "$BLOCK_SCHEMA" 2>/dev/null && force=',"forceBlockSystemApp":false'
+    log "sam_reread_app: calling blockSystemApp"
     reply=$(lsend luna://com.webos.applicationManager/blockSystemApp "{\"id\":\"$1\"$force}" | flat)
     log "blockSystemApp said: ${reply:-nothing}"
     if ! echo "$reply" | grep -q '"returnValue": *true'; then
@@ -492,12 +495,14 @@ reread () {   # reread web|native
     want="$1"
     [ "$(sam_type)" = "$want" ] && return 0
     if gentle_possible; then
+        log "reread($want): gentle_possible=yes, starting sam_nudge"
         if sam_nudge; then
             wait_for "$want" && return 0
             log "the blocked-app list nudge did not make sam report $want"
         else
             log "no usable blocked-app list on this TV"
         fi
+        log "reread($want): starting sam_reread_app"
         if sam_reread_app "$LG_HOME"; then
             wait_for "$want" && return 0
             log "the block and release did not make sam report $want"
@@ -530,13 +535,14 @@ reread () {   # reread web|native
 # At boot configd may not answer yet, and without its answer the gentle way looks missing. Wait for it a while; if it
 # stays silent the take goes on as before.
 wait_configd () {
-    [ -f "$BLOCK_SCHEMA" ] && return 0
+    [ -f "$BLOCK_SCHEMA" ] && { log "wait_configd: block schema present, skipped"; return 0; }
+    log "wait_configd: waiting for configd"
     n=0
     while [ "$n" -lt "$CONFIG_WAIT" ]; do
         r=$(lsend luna://com.webos.service.config/getConfigs '{"configNames":["profile.blockedAppList"]}' | tr -d '\n')
         case "$r" in
             *"does not exist"*) ;;
-            *'"returnValue"'*) return 0 ;;
+            *'"returnValue"'*) log "wait_configd: answered after $n s"; return 0 ;;
         esac
         n=$((n + 1))
         $NAP 1
@@ -556,7 +562,9 @@ probe () {
 
 # LG Home's own process(es), found before the shim exists so the shim's page can never be mistaken for it.
 lg_home_pids () {
-    for d in "$PROC"/[0-9]*; do
+    # H2: one grep picks the few processes that name LG Home; a `tr` for every process took many seconds at start-up
+    for f in $(grep -l "$LG_HOME" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
+        d="${f%/cmdline}"
         pid="${d##*/}"
         [ "$pid" = "$$" ] && continue
         cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null) || continue
@@ -641,8 +649,10 @@ take_inner () {
         echo needs-restart
         return 6
     fi
+    log "take: files staged, looking for LG Home's process"
     pids=$(lg_home_pids)
-    probe before
+    log "take: process look done (${pids:-none})"
+    [ "$BOOTING" = 1 ] || probe before
     if ! is_mounted; then
         "$MOUNT" --bind "$STAGE" "$APP_DIR" 2>>"$LOG"
         is_mounted || { log "the mount did not take"; echo failed; return 1; }
@@ -732,14 +742,17 @@ watch_report () {
     home_seen=1
     [ -f "$LAUNCHER/appinfo.json" ] || { log "watch: Hearth is not installed: switching the takeover off"; ( sh "$0" off >/dev/null 2>&1 & ); return; }
     touch "$MARK"
-    open_hearth >/dev/null
-    last_open="$now"
     if is_mounted; then
+        open_hearth >/dev/null
+        last_open="$now"
         log "watch: the stand-in is in front: asked for Hearth"
         # (only where the stand-in is in place: before that this is the helper's job, and LG Home in front is no failure)
         if [ -z "$DRY_RUN" ]; then ( { fdclean; exec nohup sh "$0" verify; } >/dev/null 2>&1 </dev/null & ); fi
     else
-        log "watch: LG Home is in front (the stand-in is not in place yet): asked for Hearth"
+        lsend luna://com.webos.applicationManager/closeByAppId "{\"id\":\"$LG_HOME\"}" >/dev/null
+        open_hearth >/dev/null
+        last_open="$now"
+        log "watch: LG Home is in front (the stand-in is not in place yet): closed LG Home and asked for Hearth"
     fi
 }
 
@@ -888,6 +901,7 @@ cmd_apply () {
     [ -f "$FLAG" ] || { echo off; return 0; }
     # at once, whatever else is decided below: from now on Home opens Hearth (with a flash of LG Home until the stand-in is in place)
     start_watcher
+    if alive "$BOOT_PID"; then echo busy; return 0; fi
     AUTO=1
     if [ -L "$LINK" ] && [ "$(cat "$METHOD" 2>/dev/null)" = restart ] && ! is_mounted; then
         up=$(cut -d. -f1 "$UPTIME_FILE" 2>/dev/null)
@@ -902,6 +916,9 @@ cmd_apply () {
 }
 
 boot_job () {
+    if alive "$BOOT_PID"; then log "boot: a boot job is already running ($other)"; return 0; fi
+    echo "$$" > "$BOOT_PID"
+    trap 'rm -f "$BOOT_PID"; exit 0' TERM INT
     log "boot job started ($(fdnote))"
     # Where this needs sam restarted, a start-up that never finishes (the TV left black and power-cycled) is not repeated:
     # the mark is only taken off once the take has come back, healthy or not.
@@ -909,16 +926,23 @@ boot_job () {
     AUTO=1
     BOOTING=1
     wait_configd
-    n=0
+    n=0; waited=0; tries=0
     while [ "$n" -lt 2 ]; do
+        tries=$((tries + 1))
         result=$(take | last_word)
-        log "boot, try $((n + 1)): $result"
+        log "boot, try $tries: $result"
         keep_log
         case "$result" in applied|launcher-missing|files-missing|needs-restart|deferred) break ;; esac
+        if [ "$result" = busy ]; then
+            [ "$waited" -ge 15 ] && break
+            waited=$((waited + 3))
+            $NAP 3
+            continue
+        fi
         n=$((n + 1))
-        $NAP 15
+        [ "$n" -lt 2 ] && $NAP 15
     done
-    rm -f "$BOOT_ATTEMPT"
+    rm -f "$BOOT_ATTEMPT" "$BOOT_PID"
     # not in place (this TV would not take it): the watcher still works as the release build's helper does
     case "$result" in applied) ;; *) [ -f "$FLAG" ] && [ -f "$LAUNCHER/appinfo.json" ] && start_watcher ;; esac
     keep_log
@@ -926,6 +950,8 @@ boot_job () {
 
 cmd_boot () {
     [ -f "$FLAG" ] || exit 0
+    # a start-up job that is still running owns boot-attempt: it must not be read as an unfinished start
+    if alive "$BOOT_PID"; then log "boot: a boot job is already running ($other)"; exit 0; fi
     if [ -f "$BOOT_ATTEMPT" ]; then
         log "boot: the last start-up takeover was not seen to finish, so it is switched off (LG Home stays)"
         rm -f "$BOOT_ATTEMPT" "$FLAG" "$LINK" "$METHOD"
@@ -937,6 +963,18 @@ cmd_boot () {
     # a block cut short in an earlier run would leave LG Home unable to launch
     lsend luna://com.webos.applicationManager/releaseBlockSystemApp "{\"id\":\"$LG_HOME\"}" >/dev/null
     if [ -n "$DRY_RUN" ]; then boot_job; else ( { fdclean; exec nohup sh "$0" bootjob; } >/dev/null 2>&1 </dev/null & ); fi
+}
+
+# Hearth's own early call (G3): once per start of the TV, only in its first two minutes, never where sam has to be restarted
+# (those TVs keep to the start-up folder and its boot-attempt guard).
+cmd_early () {
+    [ -f "$FLAG" ] || exit 0
+    up=$(cut -d. -f1 "$UPTIME_FILE" 2>/dev/null)
+    [ "${up:-999}" -lt 120 ] || exit 0
+    [ "$(cat "$METHOD" 2>/dev/null)" != restart ] || exit 0
+    is_mounted && exit 0
+    ( set -C; : > "$EARLY_MARK" ) 2>/dev/null || exit 0
+    cmd_boot
 }
 
 cmd_status () {
@@ -977,6 +1015,7 @@ case "${1:-boot}" in
     apply) cmd_apply ;;
     stock) cmd_stock ;;
     boot) cmd_boot ;;
+    early) cmd_early ;;
     bootjob) boot_job ;;
     repairjob) repair_job ;;
     guard) cmd_guard ;;

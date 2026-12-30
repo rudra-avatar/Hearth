@@ -1,21 +1,22 @@
 // Tests for src/lib/themefile.ts (P78: user theme format and validator).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import fs from 'fs';
-const out = new URL('../node_modules/.cache-themefile-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/themefile.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const t = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-themefile-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/themefile.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const t = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 
 // the dummy theme in the source is valid
-const dir = new URL('../docs/theme/theme_name/', import.meta.url).pathname;
+const dir = fileURLToPath(new URL('../docs/theme/theme_name/', import.meta.url));
 const files = {};
 const walk = (d, pre) => { for (const n of fs.readdirSync(d)) { const p = d + n; if (fs.statSync(p).isDirectory()) walk(p + '/', pre + n + '/'); else files[pre + n] = fs.statSync(p).size; } };
 walk(dir, '');
 const man = JSON.parse(fs.readFileSync(dir + 'manifest.json', 'utf8'));
 const r = t.validateTheme(man, files);
 eq(r.ok, true, 'the dummy theme (docs/theme/theme_name) is valid' + (r.ok ? '' : ' ' + r.errors.join(' | ')));
-const zip = fs.readFileSync(new URL('../docs/theme/theme_name.zip', import.meta.url).pathname).toString('latin1');
+const zip = fs.readFileSync(fileURLToPath(new URL('../docs/theme/theme_name.zip', import.meta.url))).toString('latin1');
 eq([zip.indexOf('manifest.json') !== -1, zip.indexOf('theme-guide.md') !== -1, zip.indexOf('icons/example.png') !== -1], [true, true, true], 'theme_name.zip holds the manifest, the guide and the example icon');
 
 const F = {'manifest.json': 100};

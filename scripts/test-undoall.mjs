@@ -1,4 +1,5 @@
 // U1: Undo all Hearth changes (src/lib/undoallcmd.ts): key-hook plan, script text (sh -n), step order, safety rules.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, readFileSync} from 'node:fs';
@@ -9,12 +10,12 @@ let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
 const rawPlugin = {name: 'raw', setup (b) {
-	b.onResolve({filter: /\?raw$/}, (a) => ({path: join(a.resolveDir, a.path.replace(/\?raw$/, '')), namespace: 'raw-file'}));
+	b.onResolve({filter: /\?raw(?:url)?$/}, (a) => ({path: join(a.resolveDir, a.path.replace(/\?raw(?:url)?$/, '')), namespace: 'raw-file'}));
 	b.onLoad({filter: /.*/, namespace: 'raw-file'}, (a) => ({contents: readFileSync(a.path, 'utf8'), loader: 'text'}));
 }};
-const out = new URL('../node_modules/.cache-undoall-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/undoallcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error', plugins: [rawPlugin], define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
-const u = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-undoall-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/undoallcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error', plugins: [rawPlugin], define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
+const u = await import(pathToFileURL(out).href);
 
 // key-hook plan
 const binds = {

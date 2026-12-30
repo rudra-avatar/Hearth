@@ -2,6 +2,7 @@ import {SYSTEM_APP} from '../config/constants';
 import {exec, shellQuote} from './apps';
 import {log} from './log';
 import {readRecent} from './recency';
+import {mergeSeen, readSeen, writeSeen, type BootSeen} from './recentsboot';
 import {markClosed, ownRecents, readClosed, writeClosed} from './recentsown';
 
 /** Recent apps through the TV's own services (root, via the Homebrew Channel's shell): the idea of the Back-key panel
@@ -27,16 +28,41 @@ function lunaJson (uri: string, payload: object = {}): Promise<any> {
 let lastList: RecentApp[] | null = null;
 export function cachedRecents (): RecentApp[] | null { return lastList; }
 
-/** The apps the TV lists as recent, newest first, without Hearth and LG Home. Rejects with a plain reason. */
+/** F5: apps opened through Hearth in this page (the page never outlives a boot), and the last set saved. */
+const openedHere: string[] = [];
+let kept: BootSeen | null = null;
+export function noteOpenedSinceBoot (id: string): void { if (openedHere.indexOf(id) === -1) openedHere.push(id); }
+
+type Running = {id: string; appType?: string}[];
+
+/** F5: the apps seen since this boot and the apps running now, in one shell call. `seen` is null when the boot id or the
+ *  running list cannot be read: nothing is filtered then. */
+export function seenSinceBoot (): Promise<{run: Running | null; seen: string[] | null}> {
+	const none = {run: null, seen: null};
+	return exec(`cat /proc/sys/kernel/random/boot_id; ${lunaCmd('luna://com.webos.applicationManager/running', {})}`, 8000).then((out) => {
+		const cut = out.indexOf('\n');
+		const boot = out.slice(0, Math.max(0, cut)).trim();
+		let run: Running | null = null;
+		try { const r = JSON.parse(out.slice(cut + 1)); if (r && r.returnValue !== false && Array.isArray(r.running)) run = r.running; } catch { /* no list */ }
+		if (!/^[0-9a-f-]{36}$/.test(boot) || !run) return {run, seen: null};
+		kept = mergeSeen(kept || readSeen(), boot, openedHere.concat(run.map((a) => a.id)));
+		writeSeen(kept);
+		return {run, seen: kept.ids};
+	}, () => none);
+}
+
+/** The apps the TV lists as recent, newest first, without Hearth, LG Home and apps from before a reboot. Rejects with a plain reason. */
 export function listRecents (known: RecentApp[] = []): Promise<RecentApp[]> {
+	const boot = seenSinceBoot();          // F5: read alongside the list, so the panel waits no longer
 	return lunaJson('luna://com.webos.service.recent/listRecents').then(
 		(r) => {
 			if (!r || r.returnValue === false || !Array.isArray(r.recentsAppList)) {
 				// p52j (#69): webOS 4.4 has no recent service (errorCode -1): build the list from Hearth's own history and the running apps
 				if (!known.length) throw new Error('The TV did not list its recent apps');
 				log(`recents: the TV service gave no list (${r ? 'returnValue ' + r.returnValue + ', errorCode ' + r.errorCode : 'no answer'}), using Hearth's own list`);
-				return running().then((run) => {
-					const list = ownRecents(readRecent(), run ? run.map((a) => a.id) : [], known, readClosed(), SKIP.concat([SELF]));
+				return boot.then(({run, seen}) => {
+					const history = readRecent().filter((id) => !seen || seen.indexOf(id) !== -1);
+					const list = ownRecents(history, run ? run.map((a) => a.id) : [], known, readClosed(), SKIP.concat([SELF]));
 					log(`recents: own list ${list.length} apps (history ${readRecent().length}, running ${run ? run.length : 'unknown'}, closed marks ${readClosed().length})`);
 					lastList = list;
 					return list;
@@ -50,8 +76,12 @@ export function listRecents (known: RecentApp[] = []): Promise<RecentApp[]> {
 				seen[id] = true;
 				apps.push({id, title: String(a.title || id)});
 			});
-			lastList = apps;
-			return apps;
+			return boot.then(({seen: since}) => {
+				const list = since ? apps.filter((a) => since.indexOf(a.id) !== -1) : apps;
+				log(`recents: ${apps.length} from the TV, ${since ? apps.length - list.length + ' from before this boot left out' : 'boot filter not available'}`);
+				lastList = list;
+				return list;
+			});
 		},
 		() => { lastList = null; throw new Error('Recent apps needs the Homebrew Channel (a rooted TV)'); }
 	);

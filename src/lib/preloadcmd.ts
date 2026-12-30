@@ -11,14 +11,14 @@ import {t as tt} from '../i18n';
 
 export {lastLine, withStatus};
 
-export const PRELOAD_VERSION = '3';
+export const PRELOAD_VERSION = '4';
 export const PRELOAD_KEY = 'com.webos.service.preloadmanager.supportAppList';
 export const PRELOAD_DIR = '/media/developer/launcher-preload';
 export const PRELOAD_SCRIPT = `${PRELOAD_DIR}/preload.sh`;
 export const PRELOAD_LINK = '/var/lib/webosbrew/init.d/50-launcher-preload';
 
-/** Entries the TV relies on, never offered: Home, the inputs and their guide, screen sharing, voice search, the web app container. */
-export const ESSENTIAL = /^(com\.webos\.app\.(home|livetv|livemenu|hdmi\d*|miracast(-overlay)?|voice|container|inputcommon)|airplay)$/;
+/** Entries the TV relies on, never offered: Home, the inputs (HDMI, USB-C) and their guide, screen sharing, the web app container (Glasshouse's list; voice search is offered). */
+export const ESSENTIAL = /^(com\.webos\.app\.(home|livetv|livemenu|hdmi\d*|usbc\d*|miracast(-overlay)?|container|inputcommon)|airplay)$/;
 
 /** One entry of LG's list; only these fields are read, the rest is passed through unchanged. */
 export interface LgEntry {
@@ -49,11 +49,24 @@ export interface PreloadRead {
 	list: LgEntry[] | null;
 	/** ids of the apps loaded now */
 	running: string[];
+	/** 'policy': configd has no list (webOS 11.2), so it is the preload manager's own and only setPreloadPolicy is written */
+	source: 'configd' | 'policy';
 }
 
 const MARK_LG = '@@lg';
 const MARK_LIST = '@@list';
+const MARK_POLICY = '@@policy';
 const MARK_RUNNING = '@@running';
+
+/** Every installed app with its name, hidden and system apps included (the launcher's own list leaves those out). */
+export const TITLES_COMMAND = `luna-send -n 1 luna://com.webos.applicationManager/listApps '{"properties":["id","title"]}' 2>/dev/null`;
+
+export function parseTitles (output: string): Record<string, string> {
+	const json = parseJson(output);
+	const titles: Record<string, string> = {};
+	(json && Array.isArray(json.apps) ? json.apps : []).forEach((a: any) => { if (a && typeof a.id === 'string') titles[a.id] = a.title || a.id; });
+	return titles;
+}
 
 /** One command that prints Hearth's files, LG's list now and the running apps, each after a marker line. */
 export const READ_COMMAND = withStatus([
@@ -63,6 +76,9 @@ export const READ_COMMAND = withStatus([
 	`echo`,
 	`echo '${MARK_LIST}'`,
 	`luna-send -n 1 luna://com.webos.service.config/getConfigs '{"configNames":["${PRELOAD_KEY}"]}' 2>/dev/null`,
+	`echo`,
+	`echo '${MARK_POLICY}'`,
+	`luna-send -n 1 luna://com.webos.service.preloadmanager/getPreloadPolicy '{}' 2>/dev/null`,
 	`echo`,
 	`echo '${MARK_RUNNING}'`,
 	`luna-send -n 1 luna://com.webos.applicationManager/running '{}' 2>/dev/null`
@@ -100,12 +116,15 @@ export function parseRead (output: string): PreloadRead {
 	const offText = lgAt === -1 ? '' : text.slice(0, lgAt);
 	const off = offText.split('\n').map((l) => l.trim()).filter((l) => validId(l));
 	const lg = entriesOf(parseJson(section(text, MARK_LG, MARK_LIST)));
-	const list = entriesOf(parseJson(section(text, MARK_LIST, MARK_RUNNING)));
+	const stored = entriesOf(parseJson(section(text, MARK_LIST, MARK_POLICY)));
+	const policy = parseJson(section(text, MARK_POLICY, MARK_RUNNING));
+	const live: LgEntry[] = policy && Array.isArray(policy.applications) ? policy.applications.filter((e: any) => e && typeof e.id === 'string') : [];
+	const list = stored || (live.length ? live : null);
 	const runJson = parseJson(section(text, MARK_RUNNING, null));
 	const running: string[] = runJson && Array.isArray(runJson.running)
 		? runJson.running.filter((a: any) => a && typeof a.id === 'string').map((a: any) => a.id as string)
 		: [];
-	return {state: {off, lg}, list, running};
+	return {state: {off, lg}, list, running, source: !stored && live.length ? 'policy' : 'configd'};
 }
 
 /** The apps offered: in LG's list, installed (a title is known), not essential, and preloaded by LG (or switched off by us). */
@@ -158,7 +177,7 @@ export function planChange (read: PreloadRead, id: string, off: boolean): Preloa
 		else if (e.id === id) o.isEnabled = enabled;
 		return o;
 	});
-	return {state: {off: names, lg: lgList}, want: call(want), lg: firstChange ? call(lgList) : null, ids: [id], enabled};
+	return {state: {off: names, lg: lgList}, want: read.source === 'policy' ? '' : call(want), lg: firstChange ? call(lgList) : null, ids: [id], enabled};
 }
 
 /** Every app back to LG's own setting (the files are kept until the script is told to restore). */
@@ -173,7 +192,15 @@ export function planReset (read: PreloadRead): PreloadPlan | null {
 		}
 		return o;
 	});
-	return {state: {off: [], lg: lgList}, want: call(want), lg: null, ids: read.state.off.slice(), enabled: true};
+	return {state: {off: [], lg: lgList}, want: read.source === 'policy' ? '' : call(want), lg: null, ids: read.state.off.slice(), enabled: true};
+}
+
+/** The list to write again when the TV's stored one lost a switched-off app (a firmware update can), else null. */
+export function driftedList (read: PreloadRead): string | null {
+	if (!read.list || read.source === 'policy') return null;
+	const off = read.state.off;
+	if (!read.list.some((e) => off.indexOf(e.id) !== -1 && e.isEnabled !== false)) return null;
+	return call(read.list.map((e) => (off.indexOf(e.id) !== -1 ? {...e, isEnabled: false} : e)));
 }
 
 export interface PreloadStep {
@@ -216,7 +243,7 @@ export function parseSetResult (output: string): SetResult {
 }
 
 /** At every start of Hearth while something is switched off: tell the manager again. A no-op when the script is not there. */
-export const APPLY_COMMAND = `[ -f '${PRELOAD_SCRIPT}' ] && { sh '${PRELOAD_SCRIPT}' once || sh '${PRELOAD_SCRIPT}' apply; }; true`;   // once per TV start (P52); an older script on the TV has no `once` and just applies
+export const APPLY_COMMAND = `[ -f '${PRELOAD_SCRIPT}' ] && { sh '${PRELOAD_SCRIPT}' once || sh '${PRELOAD_SCRIPT}' apply; }; true`;   // once per TV start (P52); `once` also starts the switch-on watcher
 /** LG's list back and everything of ours deleted. */
 export const RESTORE_COMMAND = `[ -f '${PRELOAD_SCRIPT}' ] && sh '${PRELOAD_SCRIPT}' restore; true`;
 

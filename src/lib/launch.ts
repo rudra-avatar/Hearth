@@ -1,6 +1,7 @@
 import {LUNA, SYSTEM_APP} from '../config/constants';
 import {lunaCall, type LunaResponse} from './luna';
 import {log} from './log';
+import {LAUNCH_FAILED_EVENT, LEAVING_EVENT} from './videowall';
 
 interface EimPeer {
 	id?: string;
@@ -63,9 +64,18 @@ function downstreamSource (list: EimPeer[], port: string): CecSource | undefined
 	return source;
 }
 
+/** Launch an app or switch to an input (HDMI inputs are apps too: com.webos.app.hdmiN). */
+export function launchApp (id: string, params: object = {}): Promise<void> {
+	if (typeof window !== 'undefined') window.dispatchEvent(new Event(LEAVING_EVENT));
+	return openApp(id, params).then(undefined, (error) => {
+		if (typeof window !== 'undefined') window.dispatchEvent(new Event(LAUNCH_FAILED_EVENT));
+		throw error;
+	});
+}
+
 /** LG's source picker passes the device ID to the HDMI app. Look it up on each
  *  selection because a device can be assigned a new ID after a reconnect. */
-export function launchApp (id: string, params: object = {}): Promise<void> {
+function openApp (id: string, params: object): Promise<void> {
 	const launch = (args: object) => lunaCall(LUNA.launch, {id, params: args}).then(() => undefined);
 	const hdmi = /^com\.webos\.app\.hdmi([1-9])$/.exec(id);
 	if (!hdmi || Object.keys(params).length) return launch(params);

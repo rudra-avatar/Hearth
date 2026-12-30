@@ -4,9 +4,11 @@
 
 export const VIDEO_DIR = '/media/developer/hearth-videos';
 export const MAKE_VIDEO_FOLDER = `mkdir -p '${VIDEO_DIR}' 2>/dev/null; echo made`;
-export const VIDEO_FILE = /\.(mp4|m4v|mov|webm)$/i;
+export const VIDEO_FILE = /\.(mp4|m4v|mov|webm|mkv)$/i;
 /** Wait after start-up before the video element is made, so the first frames of Home are not slowed (nothing runs at start-up). */
 export const VIDEO_START_MS = 1500;
+/** P2a: if the video does not reach `playing` within this time while Hearth is in front, fall back to the picture wallpaper. */
+export const VIDEO_START_TIMEOUT_MS = 15000;
 /** Wait after Hearth is visible again before a still video gets play(). */
 export const VIDEO_RESUME_MS = 500;      // p54i: was 900 (user: resume too slow); the TV moves the video 0.4-0.6 s after the return
 /** p54a: after the return the video must have moved within this time, else the element is made again (the TV drops the pipeline while the saver runs) */
@@ -38,6 +40,17 @@ export function applyVideoBlack (on: boolean): void {
 export const VIDEO_IDLE_PAUSE_MS = 180000;
 /** p47: after the video was paused for the saver, the saver is started by hand this long after (the TV's own idle timer did not start it: user 2026-12-01) */
 export const VIDEO_SAVER_AFTER_PAUSE_MS = 1500;
+
+/** G1: window events between *Show it now* (app.tsx) and the player: a playing video keeps the TV from starting the saver. */
+export const SAVER_SHOW_EVENT = 'hearth:saver-show';
+/** G4: sent just before Hearth opens another app or input, while the page can still paint: the still goes over the video. */
+export const LEAVING_EVENT = 'hearth:leaving';
+export const LEAVE_BACK_MS = 5000;          // still in front after this (launch refused or an overlay): play again
+export const LAUNCH_FAILED_EVENT = 'hearth:launch-failed';
+export const LEAVE_KEY_GRACE_MS = 500;      // the press that started the launch must not count
+export const SAVER_SHOW_FAILED_EVENT = 'hearth:saver-show-failed';
+/** G1: pointer movement is ignored this long after that pause (the Magic Remote moves while OK is pressed) */
+export const SAVER_SHOW_HOLD_MS = 15000;
 
 export function isVideoPath (path: string): boolean {
 	return path.charAt(0) === '/' && VIDEO_FILE.test(path);

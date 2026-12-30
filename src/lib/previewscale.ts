@@ -1,6 +1,7 @@
 // p38b: picker preview from a small copy made on the TV (gst-launch-1.0 scales the picture down, ONE shell call returns the
 // small JPEG as base64, the temporary file is deleted at once; nothing is kept on the TV). Pure helpers, tested in test-previewscale.mjs.
 // UNVERIFIED on a real TV: the pipeline is untested there; every failure falls back to the normal chunk reader (wallpaper.ts).
+import {timeoutPrefixSh} from './shtimeout';
 
 /** Width of the small copy (height follows the picture's shape). */
 export const PREVIEW_WIDTH = 640;
@@ -42,7 +43,7 @@ export function previewScaleCommand (path: string, quoted: string, maxBytes: num
 		`S=$(wc -c < ${quoted}); echo "size=$S"`,
 		`if [ "$S" -gt 0 ] && [ "$S" -le ${Math.floor(maxBytes)} ]; then`,
 		'if command -v gst-launch-1.0 >/dev/null 2>&1; then',
-		`T=/tmp/hearth-prev-$$.jpg; E=/tmp/hearth-prev-$$.err; R=1; TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout ${PREVIEW_TIMEOUT_S}"`,
+		`T=/tmp/hearth-prev-$$.jpg; E=/tmp/hearth-prev-$$.err; R=1; ${timeoutPrefixSh(PREVIEW_TIMEOUT_S)}`,
 		...tries,
 		GST_TAIL,
 		'else echo "gst=none"; fi',
@@ -108,7 +109,7 @@ export function videoFrameCommand (quoted: string): string {
 		`S=$(wc -c < ${quoted}); echo "size=$S"`,
 		'if [ "$S" -gt 0 ]; then',
 		'if command -v gst-launch-1.0 >/dev/null 2>&1; then',
-		`T=/tmp/hearth-frame-$$.jpg; E=/tmp/hearth-frame-$$.err; TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout ${VIDEO_FRAME_TIMEOUT_S}"`,
+		`T=/tmp/hearth-frame-$$.jpg; E=/tmp/hearth-frame-$$.err; ${timeoutPrefixSh(VIDEO_FRAME_TIMEOUT_S)}`,
 		`$TO gst-launch-1.0 -q filesrc location=${quoted} ! decodebin ! videoconvert ! videoscale ! video/x-raw,width=${PREVIEW_WIDTH} ! jpegenc snapshot=true ! filesink location=$T >/dev/null 2>$E; R=$?`,
 		GST_TAIL,
 		'else echo "gst=none"; fi',

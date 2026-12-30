@@ -91,7 +91,7 @@ export function OptionList ({options, focused, selected, onSelect, onActivate, w
 
 	return (
 		<div class="options" ref={viewRef} style={width ? {height: `${height}px`, width: typeof width === 'number' ? `${width}px` : width} : {height: `${height}px`}}>
-			<div class="options__track" ref={trackRef} style={{transform: `translateY(${-shift}px)`}}>
+			<div class="options__track" ref={trackRef} style={{transform: `translate3d(0, ${-shift}px, 0)`}}>
 				{options.map((o, i) => o.header ? (
 					<div
 						key={o.id}

@@ -33,7 +33,8 @@
 # layer over the picture, about 60% brightness), poweroff (seconds of screen saver before the TV is switched off; 0 = never), care (1 on, 0 off: a thin frame and a slow drift for one picture, GIF or video), fill (0 fit the whole picture, 1 crop to fill the screen; pictures, GIFs and videos).
 # dimlevel (10 to 80: how dark Dim is, % opacity of the black layer; default 40). driftms (4000 to 60000, default 60000; Tests tab only). overlay (0 or 1, default 0: the Q6 probe overlay; Tests tab only).
 # recursive (1: a folder's sub-folders are used too, all levels; 0: only the folder itself). There is no limit on the number of items.
-# source may also be @photos (the bundled photos), @video (the built-in video) or @photo:photo-NN (one bundled photo).
+# source may also be @photos (the bundled photos), @video (the built-in video), @photo:photo-NN (one bundled photo) or
+# @online (the pictures Hearth keeps in the folder online/ here).
 # A source under /tmp/hearth-netfolder (the network folder, see public/netfolder/netfolder.sh) is connected first, here at
 # apply and in the boot job; when the share cannot be reached the saver default is used: the built-in video (the bundled
 # photos when that file is missing).
@@ -134,7 +135,10 @@ folder_lines () {
 # Where the TV has `timeout` the connect gives up after 25 s (an unreachable NAS must not hold the apply for long).
 net_connect () {
     [ -f "$NETSH" ] || { log "network folder: its script is missing"; return 1; }
-    if command -v timeout >/dev/null 2>&1; then out=$(timeout 25 sh "$NETSH" mount 2>/dev/null); else out=$(sh "$NETSH" mount 2>/dev/null); fi
+    # BusyBox 1.24.1 (webOS 4.10) takes `timeout -t 25`, newer ones `timeout 25` (#86)
+    if ! command -v timeout >/dev/null 2>&1; then out=$(sh "$NETSH" mount 2>/dev/null)
+    elif timeout -t 1 true >/dev/null 2>&1; then out=$(timeout -t 25 sh "$NETSH" mount 2>/dev/null)
+    else out=$(timeout 25 sh "$NETSH" mount 2>/dev/null); fi
     if printf '%s\n' "$out" | grep -q '^result=ok'; then log "network folder: connected"; return 0; fi
     log "network folder: not connected ($(printf '%s\n' "$out" | sed -n 's/^result=//p' | tail -n 1))"
     return 1
@@ -145,6 +149,7 @@ list_photos () {
     case "$src" in
         @photos) src="" ;;                                  # the bundled photos
         @video) src="$LAUNCHER/saver/builtin.mp4" ;;        # the built-in video
+        @online) src="$DIR/online" ;;                       # the online pictures Hearth keeps (empty = the bundled photos)
         @probe) src="$LAUNCHER/saver/probe-light.mp4" ;;    # Q5 test only: a 1 s light video (Tests tab 49-51)
         @photo:photo-[0-9][0-9]) src="$LAUNCHER/wallpapers/${src#@photo:}.jpg" ;;   # one built-in photo (the wallpaper)
     esac
@@ -179,6 +184,8 @@ build_qml () {
     [ -s "$list" ] || { rm -f "$list"; return 2; }
     interval=$(num "$(setting interval)" 60); [ "$interval" -lt 5 ] && interval=5; [ "$interval" -gt 3600 ] && interval=3600
     shuffle=false; [ "$(setting shuffle)" = 1 ] && shuffle=true
+    # the online pictures play in slot order from the first, so the feeder knows which one has been used
+    online=false; [ "$(setting source)" = "@online" ] && { online=true; shuffle=false; }
     dim=false; [ "$(setting dim)" = 1 ] && dim=true
     care=$(num "$(setting care)" 1); [ "$care" -gt 1 ] && care=1
     fill=$(num "$(setting fill)" 0); [ "$fill" -gt 1 ] && fill=1
@@ -188,7 +195,7 @@ build_qml () {
     # Q6 test only: 1 draws the probe overlay (Tests tab 49-53); never set in normal use
     overlay=$(num "$(setting overlay)" 0); [ "$overlay" -gt 1 ] && overlay=1
     # the settings first (one sed), then the photo list in place of its marker line (no program started per line)
-    sed -e "s/__INTERVAL__/$interval/" -e "s/__SHUFFLE__/$shuffle/" -e "s/__DIM__/$dim/" -e "s/__CARE__/$care/" -e "s/__FILL__/$fill/" -e "s/__DIMLEVEL__/$dimlevel/" -e "s/__DRIFTMS__/$driftms/" -e "s/__OVERLAY__/$overlay/" -e "s/__LAUNCHERID__/$LAUNCHER_ID/" "$TEMPLATE" > "$QML.tmp" || return 1
+    sed -e "s/__INTERVAL__/$interval/" -e "s/__SHUFFLE__/$shuffle/" -e "s/__ONLINE__/$online/" -e "s/__DIM__/$dim/" -e "s/__CARE__/$care/" -e "s/__FILL__/$fill/" -e "s/__DIMLEVEL__/$dimlevel/" -e "s/__DRIFTMS__/$driftms/" -e "s/__OVERLAY__/$overlay/" -e "s/__LAUNCHERID__/$LAUNCHER_ID/" "$TEMPLATE" > "$QML.tmp" || return 1
     : > "$QML.new"
     while IFS= read -r line; do
         case "$line" in
@@ -395,6 +402,27 @@ power_off_now () {
     return 0
 }
 
+# F3: the online pictures. `feed 2` replaces slot 2 with the picture at the head of the address list; the address goes to the
+# end of the list, so the list never runs out (Hearth writes a new one when it is open). The new file replaces the old one whole.
+feed () {
+    f="$DIR/online/online-0$1.jpg"; q="$DIR/online/urls.txt"
+    url=$(head -n 1 "$q" 2>/dev/null)
+    case "$url" in https://*) ;; *) return 0 ;; esac
+    { sed 1d "$q"; printf '%s\n' "$url"; } > "$q.tmp" && mv -f "$q.tmp" "$q"
+    (curl -fsSL -m 90 -o "$f.part" "$url" || wget -qO "$f.part" -T 60 "$url") 2>/dev/null
+    s=$(wc -c < "$f.part" 2>/dev/null || echo 0)
+    if [ "$s" -gt 1000 ] && [ "$s" -lt 12000000 ]; then mv -f "$f.part" "$f"; else rm -f "$f.part"; log "online: a picture was not fetched"; fi
+}
+
+# runs the named slots in the background, one feeder at a time (the watcher keeps looking at the power state)
+feeder=""
+feed_start () {
+    [ -n "$feeder" ] && kill -0 "$feeder" 2>/dev/null && return 1
+    ( for slot in "$@"; do feed "$slot"; done ) >/dev/null 2>&1 </dev/null &
+    feeder=$!
+    return 0
+}
+
 watch_loop () {
     secs="$1"; since=0; fired=0; last="-"; loops=0; was=0
     log "power-off watcher started: $secs s"
@@ -407,12 +435,17 @@ watch_loop () {
         fi
         if in_saver "$st"; then
             t=$(now)
-            [ "$since" -eq 0 ] && since="$t"
+            [ "$since" -eq 0 ] && { since="$t"; used=0; }
+            if [ "$(setting source)" = "@online" ]; then
+                every=$(num "$(setting interval)" 60); [ "$every" -lt 5 ] && every=5
+                due=$(( (t - since) / every ))          # pictures the saver has moved past
+                if [ "$due" -gt "$used" ] && feed_start $(( (due - 1) % 3 + 1 )); then used="$due"; fi
+            fi
             if [ "$secs" -gt 0 ] && [ "$fired" -eq 0 ] && [ $((t - since)) -ge "$secs" ]; then fired=1; power_off_now "$secs"; fi
         else
             since=0; fired=0
         fi
-        if in_saver "$st"; then was=1; elif [ "$was" = 1 ]; then was=0; epl_restore; fi
+        if in_saver "$st"; then was=1; elif [ "$was" = 1 ]; then was=0; epl_restore; [ "$(setting source)" = "@online" ] && feed_start 1 2 3; fi          # 3 unseen pictures for the next time
         loops=$((loops + 1))
         [ -n "$WATCH_LOOPS" ] && [ "$loops" -ge "$WATCH_LOOPS" ] && break
         $NAP "$POLL"
@@ -455,9 +488,10 @@ start_power_watcher () {
     secs=$(num "$(setting poweroff)" 0)
     # the same watcher is already running with the same time: leave it (a restart would reset a count in progress)
     need=0; [ "$secs" -gt 0 ] && need=1
+    mode="$secs"; [ "$(setting source)" = "@online" ] && { need=1; mode="${secs}o"; }
     if [ -z "$DRY_RUN" ] && [ "$need" = 1 ]; then
         pid=$(watch_pid)
-        if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null && [ "$(watch_secs)" = "$secs" ]; then
+        if [ -n "$pid" ] && grep -q screensaver "/proc/$pid/cmdline" 2>/dev/null && [ "$(watch_secs)" = "$mode" ]; then
             log "power-off watcher already running ($secs s): kept"
             return 0
         fi
@@ -469,8 +503,9 @@ start_power_watcher () {
 
 cmd_watchjob () {
     secs=$(num "$(setting poweroff)" 0)
-    [ "$secs" -gt 0 ] || exit 0
-    echo "$$ $secs" > "$WATCH_PID"
+    mode="$secs"; [ "$(setting source)" = "@online" ] && mode="${secs}o"
+    [ "$mode" != 0 ] || exit 0
+    echo "$$ $mode" > "$WATCH_PID"
     watch_loop "$secs"
 }
 
@@ -654,6 +689,10 @@ cmd_show () {
         fi
         epl_restore_later
     fi
+    # G2: what Hearth tells the user
+    [ -z "$seen" ] && echo "unseen $st"
+    src=$(setting source)
+    case "$src" in /*) if [ -f "$NETFAIL" ]; then echo share-missing; elif [ ! -e "$src" ]; then echo source-missing; fi ;; esac
     if [ "$rc" = 0 ] || [ -n "$seen" ]; then echo shown; else echo failed; fi
 }
 

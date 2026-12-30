@@ -3,7 +3,8 @@
 // tells the guard that Hearth reached its screen, and reads the boot trace for the Debug report. The decisions are in
 // bootguardflow.ts, the commands in bootguardsh.ts, the start-up script in src/bootguard/guard.sh.
 
-import guardSh from '../bootguard/guard.sh?raw';
+import guardShUrl from '../bootguard/guard.sh?rawurl';
+import {loadRaw} from './rawasset';
 import {LEGACY} from '../config/features';
 import {exec} from './apps';
 import {guardActive, guardAllowed, type GuardChange} from './bootguardcmd';
@@ -12,7 +13,7 @@ import {installSteps, READ_MARKER_COMMAND, READ_TRACE_COMMAND, REACHED_COMMAND, 
 import {parseExit, withStatus} from './homehookcmd';
 import {isWebOS} from './luna';
 
-const lf = (text: string): string => text.replace(/\r\n?/g, '\n');      // the TV's shell reads a carriage return as part of the word
+
 const here = (): boolean => guardAllowed(LEGACY) && isWebOS();
 
 /** Runs the commands one after the other; false at the first one that does not end with exit code 0. */
@@ -30,7 +31,7 @@ export function noteGuardChange (change: GuardChange): Promise<boolean> {
 		const plan = planChange(text, change);
 		if (plan.action === 'remove') return run([REMOVE_GUARD_COMMAND]);
 		// a guard that is already on gets the current script too (an older one would not know the mark or a chosen app)
-		return run(installSteps(lf(guardSh), plan.state).map((step) => step.command)).then((ok) => {
+		return loadRaw(guardShUrl).then((guardSh) => run(installSteps(guardSh, plan.state).map((step) => step.command))).then((ok) => {
 			if (ok || plan.action === 'marker') return ok;          // never take away a guard that was already there
 			return run([REMOVE_GUARD_COMMAND]).then(() => false);
 		});

@@ -2,6 +2,7 @@
 // 18 download the release .ipk from GitHub and compare its SHA-256 with repo/apps.json (no install). Nothing is installed or changed; the only file
 // written is a temporary one in /tmp, removed at the end.
 
+import {TIMEOUT_PICK_SH} from './shtimeout';
 import {exec} from './apps';
 import type {ProbeResult, ProbeTest} from './probe';
 
@@ -23,7 +24,7 @@ const TOOLS = [
 
 const KEY_FILES = '/tmp/hearth-pk.';
 const KEY_WINDOW_S = 22;
-const KEYS_START = `rm -f ${KEY_FILES}*; for d in /dev/input/event*; do [ -e "$d" ] && (timeout ${KEY_WINDOW_S} cat "$d" > "${KEY_FILES}\${d##*/}" 2>/dev/null < /dev/null &); done; true`;
+const KEYS_START = `rm -f ${KEY_FILES}*; ${TIMEOUT_PICK_SH}; for d in /dev/input/event*; do [ -e "$d" ] && ($TMO ${KEY_WINDOW_S} cat "$d" > "${KEY_FILES}\${d##*/}" 2>/dev/null < /dev/null &); done; true`;
 // per device "#eventN", then "<hex code> <value hex>" for every key event (type 1): value 00 up, 01 down, 02 repeat
 const KEYS_READ = 'w=16; o=9; [ "$(getconf LONG_BIT 2>/dev/null)" = 64 ] && { w=24; o=17; }; ' +
 	`for f in ${KEY_FILES}event*; do [ -s "$f" ] || continue; echo "#\${f##*.}"; ` +

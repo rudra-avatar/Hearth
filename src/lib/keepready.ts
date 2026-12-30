@@ -1,15 +1,16 @@
 // "Keep Hearth ready" (experimental), the part that runs on the TV through the Homebrew Channel's root shell. See
 // keepreadycmd.ts (commands) and src/keepready/keepready.sh (what it does).
 
-import keepSh from '../keepready/keepready.sh?raw';
+import keepShUrl from '../keepready/keepready.sh?rawurl';
+import {loadRaw} from './rawasset';
 import {exec} from './apps';
 import {log} from './log';
 import {isWebOS} from './luna';
-import {LIST_COMMAND, REMOVE_COMMAND, STATUS_COMMAND, installSteps, keepProblemText, parseListAnswer, parseStatus, type KeepStatus} from './keepreadycmd';
+import {KEEP_DIR, LIST_COMMAND, REMOVE_COMMAND, STATUS_COMMAND, installSteps, keepProblemText, parseListAnswer, parseStatus, type KeepStatus} from './keepreadycmd';
 import {failureText} from './failure';
 import {t as tt} from '../i18n';
 
-const lf = (text: string): string => text.replace(/\r\n?/g, '\n');     // plain line ends even from a Windows checkout
+
 
 /** What the TV has (null when it could not be read). */
 export function readKeepStatus (): Promise<KeepStatus | null> {
@@ -43,19 +44,52 @@ function waitForOutcome (): Promise<string> {
 	return poll();
 }
 
+// p2e: one writer / switcher of the TV script at a time. Two at once shared the side file (a write failed) and could mount the
+// memory list twice (junior J5).
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<T> (job: () => Promise<T>): Promise<T> {
+	const next = last.then(job, job);
+	last = next.catch(() => undefined);
+	return next;
+}
+
+/** At start with the switch on: a copy of the script on the TV that differs in size from Hearth's is written again (no apply, so
+ *  nothing restarts; the new one runs at the next start of the TV). Never throws. */
+export function refreshKeepScript (): Promise<void> {
+	return inTurn(refreshNow);
+}
+
+function refreshNow (): Promise<void> {
+	if (!isWebOS()) return Promise.resolve();
+	return loadRaw(keepShUrl).then((text) =>
+		exec(`[ -f '${KEEP_DIR}/keepready.sh' ] && [ "$(wc -c < '${KEEP_DIR}/keepready.sh')" -ne ${text.length} ] && echo stale; true`, 5000).then((out) => {
+			if (out.indexOf('stale') === -1) return undefined;
+			const steps = installSteps(text).slice(0, -1);          // everything but `apply on`
+			const run = (i: number): Promise<void> => (i >= steps.length ? Promise.resolve() : exec(steps[i].command, 15000).then(() => run(i + 1)));
+			return run(0).then(() => log('keep: script on the TV brought up to date'));
+		})
+	).catch(() => undefined);
+}
+
 /** Turns it on or off on the TV (off removes everything). Resolves '' on success, else the reason in plain words. */
 export function applyKeepReady (on: boolean, relaunch = false): Promise<string> {
+	return inTurn(() => applyNow(on, relaunch));
+}
+
+function applyNow (on: boolean, relaunch: boolean): Promise<string> {
 	if (!isWebOS()) return Promise.resolve(tt('keepready.notRunningOnATv'));
 	if (!on) {
 		return exec(REMOVE_COMMAND, 12000).then((out) => { log('Keep ready: off'); return /result=off/.test(out) ? '' : tt('keepready.theTvDidNotConfirm'); }, (e: Error) => (e && e.message) || tt('keepready.noAnswer'));
 	}
-	const steps = installSteps(lf(keepSh), relaunch);
-	const run = (i: number): Promise<string> => {
-		if (i >= steps.length) return Promise.resolve('');
-		return exec(steps[i].command, 15000).then((out) => {
-			if (i === steps.length - 1 && !/result=ok/.test(out)) return tt('keepready.theTvDidNotConfirm');
-			return run(i + 1);
-		}, (e: Error) => failureText(e, tt('keepready.turnOnKeepHearthReady', {name: steps[i].name})));
-	};
-	return run(0).then((why) => (why ? why : waitForOutcome())).then((why) => { log(`Keep ready: on ${why ? 'failed: ' + why : 'set'}`); return why; });
+	return loadRaw(keepShUrl).then((text) => {
+		const steps = installSteps(text, relaunch);
+		const run = (i: number): Promise<string> => {
+			if (i >= steps.length) return Promise.resolve('');
+			return exec(steps[i].command, 15000).then((out) => {
+				if (i === steps.length - 1 && !/result=ok/.test(out)) return tt('keepready.theTvDidNotConfirm');
+				return run(i + 1);
+			}, (e: Error) => failureText(e, tt('keepready.turnOnKeepHearthReady', {name: steps[i].name})));
+		};
+		return run(0);
+	}).catch((error: Error) => error.message).then((why) => (why ? why : waitForOutcome())).then((why) => { log(`Keep ready: on ${why ? 'failed: ' + why : 'set'}`); return why; });
 }

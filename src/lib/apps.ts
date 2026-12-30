@@ -271,7 +271,7 @@ function loadIconsWith (points: LaunchPoint[], now: Record<string, string>): Pro
 /** The app list as last seen, for an instant first paint (empty the first time). */
 export function cachedApps (): AppEntry[] {
 	try {
-		const icons = readIconCache();
+		const icons = readIconCache(false);
 		const saved = localStorage.getItem(APPS_CACHE_KEY);
 		savedApps = saved;
 		return withKeptIcons(deserializeApps(saved, (path) => icons[path]));
@@ -293,12 +293,12 @@ export function cacheApps (apps: AppEntry[]): void {
  *  drops the stored copy: the stamps go with it, an icon is reused only while its stamp is stored (iconIsFresh), so every icon is read again and written back. */
 let iconMemo: Record<string, string> | null = null;
 
-function readIconCache (): Record<string, string> {
+function readIconCache (copy = true): Record<string, string> {
 	if (!iconMemo) {
 		try { iconMemo = JSON.parse(localStorage.getItem(ICON_CACHE_KEY) || '{}') as Record<string, string>; }
 		catch { return {}; }
 	}
-	return {...iconMemo};
+	return copy ? {...iconMemo} : iconMemo;
 }
 
 function writeIconCache (cache: Record<string, string>): void {

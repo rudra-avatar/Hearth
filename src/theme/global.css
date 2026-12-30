@@ -148,7 +148,7 @@ html, body {
 .wallpaper__layer--on { opacity: var(--wallpaper-opacity, 1); }
 /* 2.1.6 p18: the wallpaper (the container and both picture layers) sits on its own graphics layer in every bundle, so the TV does not
    redraw it when the pointer hovers over tiles (TV test 61: smoother). Prefixed first: the legacy bundle's browser (Chromium 38). */
-.wallpaper, .wallpaper__layer { -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform; }
+.wallpaper, .wallpaper__layer { -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform; contain: strict; }
 /* 2.0.2 Picture size = Fit: the whole picture is shown, the background shows where the shapes differ. */
 .wallpaper--fit { background-size: 100% 100%, contain, 100% 100%; }
 .wallpaper--fit .wallpaper__layer { background-size: contain; }
@@ -313,6 +313,8 @@ html, body {
 	flex-direction: row;
 	transition: transform var(--motion-scroll-ms) cubic-bezier(0.2, 0.7, 0.2, 1);
 	will-change: transform;
+	backface-visibility: hidden;
+	contain: layout style;
 }
 .row__track--centered { justify-content: center; }
 .row__track--left { justify-content: flex-start; }
@@ -335,6 +337,7 @@ html, body {
 	margin-right: var(--layout-tile-gap);
 	text-align: center;
 	outline: none;
+	contain: layout style;
 }
 .tile:last-child { margin-right: 0; }
 
@@ -347,6 +350,7 @@ html, body {
 	height: var(--layout-tile-size);
 	transform: scale(1);
 	transition: transform var(--motion-focus-ms) ease-out;
+	backface-visibility: hidden;
 	pointer-events: none;     /* 2.1.6 M2: the pointer hits the tile's own box, which never grows; the enlarged focused frame no longer covers its neighbour */
 }
 .tile--focused .tile__frame {
@@ -686,6 +690,9 @@ html, body {
 	position: relative;
 	padding: 8px 8px;         /* room for a focused row's border, so the window does not clip it */
 	transition: transform var(--motion-scroll-ms) cubic-bezier(0.2, 0.7, 0.2, 1);
+	will-change: transform;
+	backface-visibility: hidden;
+	contain: layout style;
 }
 
 .option {
@@ -795,7 +802,6 @@ html, body {
 	border-radius: 20px;
 	background: var(--color-picker-tile);
 	box-shadow: 0 0 0 2px var(--color-picker-edge);
-	transition: box-shadow var(--motion-focus-ms) ease-out, background var(--motion-focus-ms) ease-out;
 }
 .picker__row--focused {
 	background: var(--color-picker-tile-focus);
@@ -906,12 +912,20 @@ html, body {
 	top: 72px;
 	transform: translateX(-50%);
 	padding: 14px 28px;
-	border-radius: 999px;
+	border-radius: 32px;
 	background: var(--color-tile-bg-focus);
 	box-shadow: 0 0 0 1px var(--color-tile-border);
 	font-size: var(--font-toast);
 	color: var(--color-text-secondary);
-	white-space: nowrap;
+	/* G2: long texts wrap inside the screen */
+	box-sizing: border-box;
+	width: -webkit-max-content;
+	width: max-content;
+	max-width: 80%;
+	white-space: normal;
+	word-wrap: break-word;
+	text-align: center;
+	line-height: 1.35;
 	pointer-events: none;
 }
 .toast--error { color: var(--color-danger); }
@@ -943,7 +957,7 @@ html, body {
 @keyframes hearth-spin { to { transform: rotate(360deg); } }
 /* p54i: busy spinner while Export theme runs (fixed, centred, above the screens; the toast stays below it) */
 .busyblock { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 899; background: transparent; }          /* p54l: catches pointer clicks while a spinner is shown */
-.busyspin { position: fixed; left: 50%; top: 50%; width: 280px; margin: -70px 0 0 -140px; padding: 22px 16px 18px; box-sizing: border-box; text-align: center; border-radius: 14px; background: rgba(0,0,0,0.82); color: #fff; z-index: 900; }
+.busyspin { position: fixed; left: 50%; top: 50%; width: 280px; margin: -70px 0 0 -140px; padding: 22px 16px 18px; box-sizing: border-box; text-align: center; border-radius: 14px; background: #141414; border: 1px solid rgba(255,255,255,0.28); color: #fff; z-index: 900; }
 .busyspin__ring { width: 34px; height: 34px; margin: 0 auto 12px; box-sizing: border-box; border: 4px solid rgba(255,255,255,0.25); border-top-color: rgba(255,255,255,0.9); border-radius: 50%; -webkit-animation: hearth-spin 0.9s linear infinite; animation: hearth-spin 0.9s linear infinite; }
 .busyspin__text { font-size: 22px; }
 .homeprev__bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }
@@ -966,6 +980,22 @@ html, body {
 html.videoblack, html.videoblack body { background: #000000 !important; }          /* p41b: any theme */
 html.videoblack .wallpaper { background-image: none !important; background-color: #000000; }
 html.videoblack .wallpaper__layer { visibility: hidden; }
+/* P2b: full-size cached video frame decoded offscreen before reveal (no top-down scanline draw), then holds 1.0 s for the first decoded video frame and fades out over 1.0 s (no start-up command; matching path only) */
+html.videoblack.videoframe .wallpaper::before {
+	content: '';
+	position: absolute;
+	left: 0; top: 0; right: 0; bottom: 0;
+	z-index: 0;
+	pointer-events: none;
+	background: #000000 var(--video-frame-url, none) center/contain no-repeat;
+	opacity: 0;
+}
+html.videoblack.videoframe.videoframe-ready .wallpaper::before { opacity: 1; }
+html.videoblack.videoframe.videoframe-ready.videowall .wallpaper::before {
+	opacity: 0;
+	transition: opacity 1.0s ease-out 1.0s;
+}
+html.videoblack.videoframe .homeprev .wallpaper::before { content: none; }
 
 /* p15 video wallpaper: the video plays on the TV's video plane under the page, so while it plays the page background and the picture layers
    are see-through (class `videowall` on <html>, set by components/VideoWallpaper.tsx once the video is really playing). The shade

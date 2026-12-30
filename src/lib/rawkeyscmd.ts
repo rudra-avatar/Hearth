@@ -6,6 +6,7 @@
 // has its own devices. Every device is read (no model choice), for a short fixed window, and only while a detect screen is open.
 // Each event is 16 bytes on a 32-bit system (sec4 usec4 type2 code2 value4), 24 on a 64-bit one (unverified on a TV).
 // A key press is type 1, value 1; the code is the Linux key code (Netflix 1037, Settings 139, Volume up 115, Home 773).
+import {TIMEOUT_PICK_SH} from './shtimeout';
 
 export const RAW_PREFIX = '/tmp/hearth-keys.';
 /** How long the readers run (seconds); they stop by themselves, nothing keeps polling. */
@@ -27,7 +28,7 @@ export const RAW_KEY_DEVICES =
 /** Starts one short-lived reader per key device, each writing to its own file; returns at once. */
 export const RAW_START_COMMAND =
 	`rm -f ${RAW_PREFIX}*; id=$$-$(date +%s); echo "$id" > ${RAW_ID_FILE}; list=$(${RAW_KEY_DEVICES}); [ -n "$list" ] || list=$(ls /dev/input 2>/dev/null | grep '^event'); ` +
-	`for n in $list; do d=/dev/input/$n; [ -e "$d" ] && (timeout ${RAW_WINDOW_S} cat "$d" > "${RAW_PREFIX}$n" 2>/dev/null < /dev/null &); done; ` +
+	`${TIMEOUT_PICK_SH}; for n in $list; do d=/dev/input/$n; [ -e "$d" ] && ($TMO ${RAW_WINDOW_S} cat "$d" > "${RAW_PREFIX}$n" 2>/dev/null < /dev/null &); done; ` +
 	`(sleep ${RAW_WINDOW_S + RAW_KEEP_S}; [ "$(cat ${RAW_ID_FILE} 2>/dev/null)" = "$id" ] && rm -f ${RAW_PREFIX}* ${RAW_ID_FILE}) > /dev/null 2>&1 < /dev/null & echo "readers:" $list`;
 
 /** W1: deletes the files at once (a button was set, nothing is left to read). */

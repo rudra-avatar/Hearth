@@ -3,7 +3,6 @@
 //  - after a picture is on screen, the next one is fetched in the background (`prefetchOnline`, not during the first start-up
 //    seconds, not while Hearth is in the background) and kept in memory and in the web view's database (`onlinecache.ts`);
 //  - a restart, or coming back after being away, shows that picture at once (`takeOnline`): no network wait;
-//  - when nothing is kept yet the slideshow shows a bundled photo as a stand-in until the first online one is ready (Wallpaper.tsx);
 //  - a failed fetch keeps the picture on screen and tries again later (1, 2, 5, then every 10 minutes).
 // The picture's bytes are downloaded through the web view (needs the image host's CORS permission; Test 49 shows it). If the host
 // refuses that, the picture is loaded by its address as before (still prefetched into the browser cache, but not kept over a restart).
@@ -76,7 +75,7 @@ function preload (url: string): Promise<void> {
 	});
 }
 
-/** Provider *All (shuffled)*: a random one of the three; when it fails the other two are tried before the caller keeps the current picture. */
+/** Provider *All (shuffled)*: a random one of the providers; when it fails the others are tried before the caller keeps the current picture. */
 function fetchAny (tries: number): Promise<Ready> {
 	return tryInOrder(anyOrder(), (part) => fetchOne(part, tries), (part, e) => { log(`online: ${part} failed (${e && e.message ? e.message : 'error'}), trying another provider`); })
 		.then((r): Ready => ({category: ANY_SOURCE, url: r.url, blob: r.blob}));

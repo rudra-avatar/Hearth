@@ -1,17 +1,41 @@
 // What the screen saver shows, worked out from the config (pure, no TV calls). Used by the Options rows and by screensaver.ts.
 
 import type {UserConfig} from './storage';
+import {isVideoPath} from './videowall';
+import {ONLINE_SHOW} from './backgrounds';
 import {t as tt} from '../i18n';
 
 /** Values of `screensaverSource` that are not paths: the 25 photos that come with Hearth, and the video that comes with it. */
 export const SAVER_PHOTOS = '@photos';
 export const SAVER_VIDEO = '@video';
+/** p4a: online pictures Hearth keeps on the TV (lib/onlinesaver.ts). */
+export const SAVER_ONLINE = '@online';
 /** Prefix of one built-in photo (`@photo:photo-03`): the saver follows a single built-in wallpaper photo. */
 export const SAVER_PHOTO_PREFIX = '@photo:';
 
-/** The folder or picture the saver plays: its own choice, else the wallpaper's folder or picture, else '' (the bundled photos). */
+/** G1: the video wallpaper the saver follows, or ''. Only a name the saver's script can play (the same characters as settingsText and photo_line accept). */
+function followedVideo (c: UserConfig): string {
+	const path = c.videoWall ? c.videoWallPath || '' : '';
+	return path && isVideoPath(path) && saverCanRead(path) ? path : '';
+}
+
+/** The characters the saver's script accepts in a path (settingsText and photo_line). */
+function saverCanRead (path: string): boolean {
+	return /^[\x20-\x7e]+$/.test(path) && !/['"\\#%?]/.test(path);
+}
+
+/** G2: the saver should play a video (its own choice, or the video wallpaper) but the file's name stops it. */
+export function saverVideoNameProblem (c: UserConfig): boolean {
+	const path = c.screensaverSource || (c.videoWall ? c.videoWallPath || '' : '');
+	return isVideoPath(path) && !saverCanRead(path);
+}
+
+/** The folder or file the saver plays: its own choice, else the video wallpaper, else the online pictures when the wallpaper is the online slideshow, else the wallpaper's folder or picture, else '' (the bundled photos). */
 export function saverSource (c: UserConfig): string {
 	if (c.screensaverSource) return c.screensaverSource;
+	const video = followedVideo(c);
+	if (video) return video;
+	if (c.wallpaper.mode === 'gradient' && c.background === ONLINE_SHOW) return SAVER_ONLINE;
 	// the wallpaper is ONE built-in photo: the saver shows that photo (not the slideshow)
 	if (c.wallpaper.mode === 'gradient' && /^photo-\d\d$/.test(c.background)) return SAVER_PHOTO_PREFIX + c.background;
 	return (c.wallpaper.mode === 'folder' || c.wallpaper.mode === 'image') && c.wallpaper.path ? c.wallpaper.path : '';
@@ -19,15 +43,15 @@ export function saverSource (c: UserConfig): string {
 
 /** Whether the saver's folder also uses the folders inside it (its own choice, else the wallpaper's). */
 export function saverRecursive (c: UserConfig): boolean {
-	return c.screensaverSource ? c.screensaverRecursive : (c.wallpaper.mode === 'folder' && c.wallpaper.recursive);
+	return c.screensaverSource ? c.screensaverRecursive : (!followedVideo(c) && c.wallpaper.mode === 'folder' && c.wallpaper.recursive);
 }
 
 /** A slideshow: a folder or the bundled photos. One picture, GIF or video is not (speed and shuffle do not apply). */
 export function saverIsSlideshow (c: UserConfig): boolean {
-	if (c.screensaverSource === SAVER_VIDEO) return false;
+	if (c.screensaverSource === SAVER_VIDEO || (!c.screensaverSource && followedVideo(c))) return false;
 	const source = saverSource(c);
 	if (source.indexOf(SAVER_PHOTO_PREFIX) === 0) return false;
-	if (!source) return true;
+	if (!source || source === SAVER_ONLINE) return true;
 	return c.screensaverSource ? !/\.[a-z0-9]{2,4}$/i.test(source) : c.wallpaper.mode === 'folder';
 }
 
@@ -62,3 +86,7 @@ export function careNumber (care: boolean): number {
 export function fillNumber (fit: SaverFit): number {
 	return fit === 'fill' ? 1 : 0;
 }
+
+/** The saver's own online provider and category; '' (never chosen) = the same as the wallpaper's. */
+export const saverProvider = (c: {screensaverProvider: string; onlineProvider: string}): string => c.screensaverProvider || c.onlineProvider;
+export const saverCategory = (c: {screensaverCategory: string; onlineCategory: string}): string => c.screensaverCategory || c.onlineCategory;

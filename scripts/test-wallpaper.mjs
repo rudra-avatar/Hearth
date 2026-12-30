@@ -1,16 +1,17 @@
 // Tests for the pure helpers in src/lib/wallpaper.ts.   Run: npm test
 // Quick logic test of the pure helpers (compiled from TS on the fly with esbuild via vite's dependency)
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 // lib/apps.ts pulls in Vite-only code, so swap it for a stub: only the pure helpers are tested here.
-const out = new URL('../node_modules/.cache-wallpaper-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-wallpaper-test.mjs', import.meta.url));
 await build({
-  entryPoints: [new URL('../src/lib/wallpaper.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+  entryPoints: [fileURLToPath(new URL('../src/lib/wallpaper.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub-apps', setup(b) {
     b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: "import {execSync} from 'child_process'; export const exec = (c) => Promise.resolve(String(execSync(c, {shell: '/bin/sh', maxBuffer: 100000000}))); export const shellQuote = (v) => \"'\" + v.replace(/'/g, \"'\\\\''\") + \"'\";", loader: 'js'}));
   }}]
 });
-const w = await import(out);
+const w = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 eq(w.parseListing('Zeta/\nalpha/\n._a.jpg\n.hidden/\nb.JPG\na.png\nnotes.txt\nclip.mp4\nsea.webp\n\n'),

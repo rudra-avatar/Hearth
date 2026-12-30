@@ -2,17 +2,18 @@ import {log} from '../lib/log';
 import {exec} from '../lib/apps';
 import {QUIET_OFF_COMMAND} from '../lib/quietoff';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
-import {Clock} from '../components/Clock';
+import {HomeClock} from '../components/Clock';
 import {Row} from '../components/Row';
 import type {TileModel} from '../components/Tile';
 import {useKeys, type NavKey} from '../hooks/useKeys';
 import {useOkPress} from '../hooks/useOkPress';
-import {useClock} from '../hooks/useClock';
 import type {TimeFormat} from '../lib/clock';
 import {clampPosition, favouriteSizes, favouriteSplit, initialPosition, movePosition, positionOf, rowOffsets, splitRows, type RowsPosition} from '../lib/rows';
 import {tileSizes, rowsScope, rowsClasses, rowsStyle, rowSide} from '../lib/homelook';
 import {edgeSpeedFactor, initialStepState, stepDecision, type ScrollSpeed} from '../lib/scrollspeed';
-import {inputDelay, noteKey} from '../lib/hlstats';
+import {flushKeys, inputDelay, noteKey} from '../lib/hlstats';
+
+let bootKeysLogged = false;
 import type {ClockConfig, FavAlign} from '../lib/storage';
 import type {WeatherView} from '../lib/weather';
 import {LAYOUT} from '../theme/tokens';
@@ -91,6 +92,10 @@ interface Props {
 	wake?: number;
 	/** the tile to highlight on a wake instead of the first (Settings -> Look -> When Home is pressed: the last app opened) */
 	homeKey?: string | null;
+	/** 2.3.5 P3: true when this wake is Home pressed on the home screen: on the `homeKey` tile the highlight then goes to the first one */
+	homeAgain?: {current: boolean};
+	/** F2: set here once Home went to the first tile; the highlight then starts on it until the app clears this */
+	homeStuck?: {current: boolean};
 	/** put the highlight on the tile with this key (after it was moved); `seq` changes for each request */
 	focus?: {key: string; seq: number};
 	/** the weather line under the date, when it is on and known */
@@ -120,8 +125,7 @@ function useShift (on: boolean): {x: number; y: number} | null {
 /** The home screen: a clock and the tiles along the bottom, in one row or two.
  *  Left/Right move along a row, Up/Down change row (two rows), OK opens, holding OK opens the app's menu.
  *  Back opens the Recent apps panel. */
-export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, focus, weather, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
-	const now = useClock(paused);
+export function Home ({numberKeys, items: allItems, favourites, timeFormat, appearance, active, paused, onActivate, onLongPress, onDeadDown, onBack, wake, homeKey, homeAgain, homeStuck, focus, weather, moveMode, tileKeys, onMovePick, onMoveStep, onMoveExit}: Props) {
 	const [position, setPosition] = useState<RowsPosition>(initialPosition);
 	// Favourites: with any chosen, the first row holds them alone; Down brings up a second row with everything else, Up hides it again.
 	const favList = favourites || [];
@@ -221,6 +225,15 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 		setPosition((p) => ({row: slot.row, cols: clampPosition(sizes, p).cols.map((c, i) => (i === slot.row ? slot.col : c))}));
 	};
 	useEffect(() => hoverCancel, []);
+	useEffect(() => {
+		const onVis = () => {
+			if (!document.hidden) return;
+			const fl = flushKeys(!bootKeysLogged);
+			if (fl) { bootKeysLogged = true; log(fl); }
+		};
+		document.addEventListener('visibilitychange', onVis);
+		return () => document.removeEventListener('visibilitychange', onVis);
+	}, []);
 
 	// Quiet mode: hide the apps after quietSec without a key; the first key (or pointer move) brings them back and is used up.
 	useEffect(() => {
@@ -310,8 +323,12 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 		return positionOf(closed, items.findIndex((item) => item.key === key), initialPosition());
 	};
 	useEffect(() => {
-		const found = homePosition(homeKey);
-		if (wake && wake > 0) log(`home: shown, wanted tile ${homeKey || 'none (first)'}, ${found ? 'placed' : homeKey ? 'not in the visible row yet' : 'first'}`);   // P64: why the last-app highlight may not apply
+		const again = !!(homeAgain && homeAgain.current && homeKey && selectedItem && selectedItem.key === homeKey);
+		if (again && homeStuck) homeStuck.current = true;
+		const first = again || !!(homeKey && homeStuck && homeStuck.current);
+		const found = first ? initialPosition() : homePosition(homeKey);
+		if (first) log('home: Home again on the last app, first app');
+		else if (wake && wake > 0) log(`home: shown, wanted tile ${homeKey || 'none (first)'}, ${found ? 'placed' : homeKey ? 'not in the visible row yet' : 'first'}`);   // P64: why the last-app highlight may not apply
 		pendingKey.current = found ? null : homeKey || null;
 		setPosition(found || initialPosition());
 		setOpen(false);
@@ -364,8 +381,8 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 			// a held key repeats faster than the row can glide: thin the repeats out, gently at first
 			const d = stepDecision(stepRef.current, Date.now(), !!(event && event.repeat), speedRef.current);
 			stepRef.current = d.state;
-			const runLine = noteKey(Date.now(), !!(event && event.repeat), d.move, event ? inputDelay(event.timeStamp, performance.now(), Date.now()) : 0);          // p56a: log only
-			if (runLine) log(runLine);
+			const runLine = noteKey(Date.now(), !!(event && event.repeat), d.move, event ? inputDelay(event.timeStamp, performance.now(), Date.now()) : 0, !bootKeysLogged);          // p56a: log only; always log the first run per boot
+			if (runLine) { bootKeysLogged = true; log(runLine); }
 			if (!d.move) return true;
 		}
 		if (favN > 0 && key === 'down' && !openRef.current && items.length > favN) {       // bring up the row of all the other apps
@@ -443,7 +460,7 @@ export function Home ({numberKeys, items: allItems, favourites, timeFormat, appe
 	return (
 		<div class={`screen${active ? '' : ' screen--away'}${shift ? ' screen--shift' : ''}${shiftVars.cls ? ' ' + shiftVars.cls : ''}`} style={shiftVars.css || undefined}>
 			{moveMode && <div class="movehint"><div class="movehint__main">{tt('move.hint')}</div><div class="movehint__sub">{tt('move.hintBack')}</div></div>}
-			{appearance.clock.show && !moveMode && <Clock now={now} format={timeFormat} config={appearance.clock} weather={weather} />}
+			{appearance.clock.show && !moveMode && <HomeClock paused={paused} format={timeFormat} config={appearance.clock} weather={weather} />}
 			<div ref={rowsRef} class={classes} style={rowStyle}>
 				{sizes.map((size, r) => {
 					const start = offsets[r];

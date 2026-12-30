@@ -1,11 +1,14 @@
 import {useEffect} from 'preact/hooks';
 import {log} from '../lib/log';
+import {ensureNetFolder} from '../lib/netfolder';
+import {inNetFolder} from '../lib/netfoldercmd';
+import {applyVideoFrame, buildVideoFrame, readFramePath} from '../lib/videoframe';
 import {showSaver} from '../lib/screensaver';
 import {mediaErrorDetail} from '../lib/probevideocmd';
 import {CLIP_SETTLE_MS, clipBaseName, emptyRun, wallpaperLine} from '../lib/testclips';
 import {measureVideo} from '../lib/videoquality';
 import type {WindowHandle} from '../lib/videoquality';
-import {VIDEO_IDLE_PAUSE_MS, VIDEO_MOVING_CHECK_MS, VIDEO_REBUILD_AFTER_MS, VIDEO_RESUME_MS, VIDEO_SAVER_AFTER_PAUSE_MS, VIDEO_START_MS, isVideoPath, videoFileUrl} from '../lib/videowall';
+import {LAUNCH_FAILED_EVENT, LEAVE_BACK_MS, LEAVE_KEY_GRACE_MS, LEAVING_EVENT, SAVER_SHOW_EVENT, SAVER_SHOW_FAILED_EVENT, SAVER_SHOW_HOLD_MS, VIDEO_IDLE_PAUSE_MS, VIDEO_MOVING_CHECK_MS, VIDEO_REBUILD_AFTER_MS, VIDEO_RESUME_MS, VIDEO_SAVER_AFTER_PAUSE_MS, VIDEO_START_MS, VIDEO_START_TIMEOUT_MS, isVideoPath, videoFileUrl} from '../lib/videowall';
 
 interface Props {
 	/** Home video wallpaper on (saved `videoWall`) */
@@ -13,7 +16,7 @@ interface Props {
 	/** absolute path of the video file on the TV (saved `videoWallPath`) */
 	path: string;
 	/** called once per choice when the video cannot be played: 'play' = the file is not playable here, 'load' = it could not be loaded */
-	onProblem: (kind: 'play' | 'load') => void;
+	onProblem: (kind: 'play' | 'load', detail?: string, keep?: boolean) => void;
 	/** p42b: the custom screen saver is on: pause the video after VIDEO_IDLE_PAUSE_MS without a key so the TV's idle timer can start the saver */
 	saverOn?: boolean;
 }
@@ -28,29 +31,66 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 		const html = document.documentElement;
 		let video: HTMLVideoElement | null = null;
 		let startTimer = 0;
+		let startupTimer = 0;
 		let resumeTimer = 0;
 		let told = false;
+		let played = false;
+		let disposed = false;
 		let idleTimer = 0;
 		let idlePaused = false;
 		let saverTimer = 0;
 		let checkTimer = 0;
+		let holdUntil = 0;           // G1: pointer moves do not end the pause for Show it now before this
+		let covered = false;         // G1: the still is shown again (class `videowall` off) until the video moves after a return
+		let coveredAt = 0;
 		let hiddenAt = 0;
 		let visChanges = 0;          // p54k-1: counts hide/show, so a measuring window that spanned one is not reported
 		let measureTimer = 0;
+		let leaveTimer = 0;
+		let leftAt = 0;              // G4: time of the launch we are waiting on (0 = none)
 		let measure: WindowHandle | null = null;
 		const name = clipBaseName(path);
 		const see = (yes: boolean) => { if (yes) html.classList.add('videowall'); else html.classList.remove('videowall'); };
-		const poke = () => {
-			if (!video) return;
-			try { const p = video.play(); if (p && p.catch) p.catch(() => undefined); } catch (e) { /* the TV refused: the picture stays */ }
-		};
-		const fail = (kind: 'play' | 'load', detail = '') => {
+		const uncover = () => { covered = false; see(true); };
+		const fail = (kind: 'play' | 'load', detail = '', keep = false) => {          // keep: the setting stays on (the file was never reached)
+			window.clearTimeout(startupTimer);
 			see(false);
 			document.documentElement.classList.remove('videoblack');          // p41: the picture shows again when the video cannot play
+			applyVideoFrame(false, '');
 			log(`video wallpaper: FAILED ${name}: ${detail || (kind === 'play' ? 'file cannot be played' : 'file could not be loaded')}`);          // p54k-1: the file name and the web view's own reason
-			if (!told) { told = true; onProblem(kind); }
+			if (!told) { told = true; onProblem(kind, detail, keep); }
+		};
+		const isPauseOrAbort = (err: unknown): boolean => {
+			const n = err && typeof (err as {name?: unknown}).name === 'string' ? (err as {name: string}).name : '';
+			const m = err && typeof (err as {message?: unknown}).message === 'string' ? (err as {message: string}).message : String(err || '');
+			return n === 'AbortError' || /abort|interrupted|pause/i.test(m);
+		};
+		const armStartup = () => {
+			window.clearTimeout(startupTimer);
+			if (played || told || document.hidden) return;
+			startupTimer = window.setTimeout(() => {
+				if (disposed || played || told || document.hidden) return;
+				fail('load', `no picture after ${Math.round(VIDEO_START_TIMEOUT_MS / 1000)} s`);
+			}, VIDEO_START_TIMEOUT_MS);
+		};
+		const poke = () => {
+			if (!video) return;
+			try {
+				const p = video.play();
+				if (p && p.catch) {
+					p.catch((err: unknown) => {
+						if (disposed || document.hidden || isPauseOrAbort(err)) return;
+						const msg = err && typeof (err as {message?: unknown}).message === 'string' ? (err as {message: string}).message : String(err || 'play rejected');
+						fail('play', msg);
+					});
+				}
+			} catch (e) {
+				if (!disposed && !document.hidden && !isPauseOrAbort(e)) fail('play', String(e || 'play failed'));
+			}
 		};
 		const make = () => {
+			if (disposed) return;
+			played = false;
 			const v = document.createElement('video');
 			v.className = 'videowall__video';
 			v.muted = true;
@@ -59,8 +99,12 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 			v.setAttribute('aria-hidden', 'true');
 			const t0 = Date.now();
 			let counted = false;
+			v.addEventListener('timeupdate', () => { if (covered && video === v && !document.hidden && v.currentTime !== coveredAt) uncover(); });
 			v.addEventListener('playing', () => {
-				see(true);
+				played = true;
+				window.clearTimeout(startupTimer);
+				if (document.hidden) { covered = true; coveredAt = v.currentTime; } else uncover();
+				if (readFramePath() !== path) { buildVideoFrame(path).then((ok) => { if (ok && !disposed) applyVideoFrame(true, path, true); }); }
 				if (counted) return;          // p54k-1: ONE check per element: after a short settle, a 2 s window of frames shown / dropped, then one line in the Debug log
 				counted = true;
 				const startedMs = Date.now() - t0;
@@ -80,17 +124,30 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 					});
 				}, CLIP_SETTLE_MS);
 			});
-			v.addEventListener('error', () => { fail(v.error && v.error.code === 4 ? 'play' : 'load', mediaErrorDetail(v.error ? v.error.code : 0, v.error ? v.error.message : '')); });
+			v.addEventListener('error', () => {
+				const code = v.error ? v.error.code : 0;
+				const detail = mediaErrorDetail(code, v.error ? v.error.message : '');
+				// P2a: errors 1 (aborted) / 2 (network) or hidden page do not switch off
+				if (document.hidden || code === 1 || code === 2) {
+					window.clearTimeout(startupTimer);          // errors 1 / 2 must not switch the wallpaper off 15 s later either
+					log(`video wallpaper: error ignored (${name}): ${detail}`);
+					return;
+				}
+				// P2a: error 3 (decode) and error 4 (format) both count as 'play' and fall back
+				fail(code === 3 || code === 4 ? 'play' : 'load', detail);
+			});
 			log(`video wallpaper: starting ${name}`);
 			v.src = videoFileUrl(path);
 			if (document.body.firstChild) document.body.insertBefore(v, document.body.firstChild); else document.body.appendChild(v);
 			video = v;
+			armStartup();
 			poke();
 		};
 		// p54a (user: after the saver the video stayed black until the file was chosen again): the TV drops the video pipeline while the saver or another app has the video plane,
 		// and play() on that element does nothing. Rebuild the element (the same as choosing the file again) when the video does not move after the return.
 		const rebuild = (why: string) => {
 			log(`video wallpaper: element made again (${why})`);
+			see(false);          // G1: the still until the new element plays
 			window.clearTimeout(measureTimer);
 			if (measure) { measure.cancel(); measure = null; }
 			if (video) {
@@ -108,6 +165,7 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 				if (document.hidden || !video) return;
 				const stuck = video.readyState < 2 || video.paused || video.currentTime === before;
 				if (stuck) rebuild(`${why}: not moving (state ${video.readyState}, ${video.paused ? 'paused' : 'playing'})`);
+				else if (covered) uncover();
 			}, VIDEO_MOVING_CHECK_MS);
 		};
 		// p42b: pause after a quiet spell (only with the saver on); any key or pointer move plays it again
@@ -126,11 +184,51 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 				}, VIDEO_SAVER_AFTER_PAUSE_MS);
 			}, VIDEO_IDLE_PAUSE_MS);
 		};
-		const onActivity = () => {
+		const onActivity = (e?: Event) => {
+			if (e && e.type === 'mousemove' && Date.now() < holdUntil) return;
+			holdUntil = 0;
 			window.clearTimeout(saverTimer);
 			if (idlePaused) { idlePaused = false; log('video wallpaper: playing again after a key'); poke(); checkMoving('key after the quiet spell'); }
 			armIdle();
 		};
+		// G1: Show it now: pause at once (app.tsx asks for the saver shortly after); a key plays it again
+		const onSaverShow = () => {
+			if (!video) return;
+			window.clearTimeout(idleTimer);
+			window.clearTimeout(saverTimer);
+			window.clearTimeout(checkTimer);
+			idlePaused = true;
+			holdUntil = Date.now() + SAVER_SHOW_HOLD_MS;
+			try { video.pause(); } catch (e) { /* stays playing */ }
+			log('video wallpaper: paused for Show it now');
+		};
+		const onSaverShowFailed = () => { if (idlePaused) onActivity(); };
+		// G4: cover the video BEFORE leaving. A hidden page is not painted again, so the TV showed the last (see-through, black) page first on return.
+		const onLeaving = () => {
+			if (!video || !played || document.hidden) return;
+			covered = true;
+			see(false);
+			try { video.pause(); } catch (e) { /* stays playing */ }
+			coveredAt = video.currentTime;
+			window.clearTimeout(leaveTimer);
+			leftAt = Date.now();
+			leaveTimer = window.setTimeout(stayed, LEAVE_BACK_MS);
+		};
+		// still in front: play again (after LEAVE_BACK_MS, on a key, or when the launch was refused)
+		const stayed = () => {
+			if (!leftAt) return;
+			leftAt = 0;
+			window.clearTimeout(leaveTimer);
+			if (document.hidden || !video) return;
+			poke();
+			checkMoving('still in front after a launch');
+		};
+		const onLeaveKey = () => { if (leftAt && Date.now() - leftAt > LEAVE_KEY_GRACE_MS) stayed(); };
+		window.addEventListener(LEAVING_EVENT, onLeaving);
+		window.addEventListener(LAUNCH_FAILED_EVENT, stayed);
+		window.addEventListener('keydown', onLeaveKey, true);
+		window.addEventListener(SAVER_SHOW_EVENT, onSaverShow);
+		window.addEventListener(SAVER_SHOW_FAILED_EVENT, onSaverShowFailed);
 		if (saverOn) {
 			document.addEventListener('keydown', onActivity);
 			document.addEventListener('mousemove', onActivity);
@@ -141,20 +239,44 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 			if (!document.hidden) armIdle(); else window.clearTimeout(idleTimer);
 			window.clearTimeout(resumeTimer);
 			window.clearTimeout(checkTimer);
-			if (document.hidden) { hiddenAt = Date.now(); return; }                 // never call play() while hidden
+			window.clearTimeout(leaveTimer);
+			leftAt = 0;
+			if (document.hidden) {
+				hiddenAt = Date.now(); window.clearTimeout(startupTimer);
+				// G1: the TV takes the video plane while we are away: show the still on return, not an empty (black) see-through page
+				if (played && video) { covered = true; coveredAt = video.currentTime; see(false); }
+				return;
+			}                 // never call play() while hidden
 			const away = hiddenAt ? Date.now() - hiddenAt : 0;
 			resumeTimer = window.setTimeout(() => {
 				if (!video) return;
+				if (!played) armStartup();
+				if (covered) coveredAt = video.currentTime;
 				if (away > VIDEO_REBUILD_AFTER_MS) { rebuild(`back after ${Math.round(away / 1000)} s`); return; }
 				if (video.paused) poke();
 				checkMoving('back in front');
 			}, VIDEO_RESUME_MS);
 		};
 		document.addEventListener('visibilitychange', onVisibility);
-		startTimer = window.setTimeout(() => { make(); armIdle(); }, VIDEO_START_MS);
+		const start = () => {
+			if (inNetFolder(path)) {
+				ensureNetFolder().then(() => { if (!disposed) { make(); armIdle(); } }, (e: Error) => { if (!disposed) fail('load', e && e.message ? e.message : 'network folder unavailable', true); });
+			} else {
+				make(); armIdle();
+			}
+		};
+		startTimer = window.setTimeout(start, VIDEO_START_MS);
 		return () => {
+			disposed = true;
 			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener(LEAVING_EVENT, onLeaving);
+			window.removeEventListener(LAUNCH_FAILED_EVENT, stayed);
+			window.removeEventListener('keydown', onLeaveKey, true);
+			window.clearTimeout(leaveTimer);
+			window.removeEventListener(SAVER_SHOW_EVENT, onSaverShow);
+			window.removeEventListener(SAVER_SHOW_FAILED_EVENT, onSaverShowFailed);
 			window.clearTimeout(startTimer);
+			window.clearTimeout(startupTimer);
 			window.clearTimeout(resumeTimer);
 			window.clearTimeout(idleTimer);
 			window.clearTimeout(saverTimer);

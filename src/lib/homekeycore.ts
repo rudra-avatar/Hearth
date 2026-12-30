@@ -68,7 +68,7 @@ export function validCode (code: unknown): code is number {
 // ----- the keybinds file -----
 
 export type Keybind =
-	| {action: 'launch'; id: string}
+	| {action: 'launch'; id: string; params?: Record<string, string>}
 	| {action: 'replace'; keycode: number}
 	| {action: 'ignore'}
 	| {action: 'exec'; command: string};
@@ -103,23 +103,40 @@ export function parseKeybinds (text: string): Keybinds | null {
  *  which the hook's own `launch` action cannot do). The script lives in the key engine's folder. */
 export const OPEN_SCRIPT = '/media/developer/launcher-homekey/open.sh';
 export const OPEN_COMMAND = `sh ${OPEN_SCRIPT}`;
-export const OPEN_MARK = 'open-v2';
+export const OPEN_MARK = 'open-v5';
+/** p3e: the launch parameter that tells Hearth the Home button was pressed. The key hook takes the press, so the page never sees the key itself. */
+export const HOME_PARAMS: Record<string, string> = {hearthKey: 'home'};
+const HOME_LAUNCH = JSON.stringify({id: APP_ID, params: HOME_PARAMS});
+
+/** Were these launch parameters (object or JSON text) sent by the Home button? */
+export function isHomeLaunch (raw: unknown): boolean {
+	try {
+		const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+		return !!v && typeof v === 'object' && (v as Record<string, unknown>).hearthKey === HOME_PARAMS.hearthKey;
+	} catch (e) {
+		return false;
+	}
+}
 /** P70c: keepAlive is sent only when Hearth is not running. A relaunch of a kept page that carries launch parameters
  *  (keepAlive) made the TV load the page again on every Home press (P70b TV log); a plain launch of a kept page did not. */
 export const OPEN_SCRIPT_TEXT = [
 	'#!/bin/sh',
-	`# ${OPEN_MARK}: Home button: open Hearth. keepAlive only when Hearth is not in memory (Hearth P70c, experimental). Written by Hearth.`,
+	`# ${OPEN_MARK}: Home button: open Hearth (with the takeover on, close LG Home while its stand-in is not in place). Written by Hearth.`,
 	'PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH',
 	'U=luna://com.webos.applicationManager',
+	'closed=""',
+	'if [ -f /media/developer/launcher-takeover/enabled ] && ! grep -q " /usr/palm/applications/com.webos.app.home " /proc/mounts 2>/dev/null; then',
+	'\tluna-send -n 1 $U/closeByAppId \'{"id":"com.webos.app.home"}\' >/dev/null 2>&1; closed=" (closed LG Home)"',
+	'fi',
 	'R=$(luna-send -n 1 $U/running \'{}\' 2>/dev/null | tr -d \'\\n\')',
 	`case "$R" in`,
 	`\t*'"id":"${APP_ID}"'*)`,
-	`\t\tluna-send -n 1 $U/launch '{"id":"${APP_ID}"}' >/dev/null 2>&1; form=plain ;;`,
+	`\t\tluna-send -n 1 $U/launch '${HOME_LAUNCH}' >/dev/null 2>&1; form=plain ;;`,
 	'\t*)',
-	`\t\tluna-send -n 1 $U/launch '{"id":"${APP_ID}","keepAlive":true}' >/dev/null 2>&1 || luna-send -n 1 $U/launch '{"id":"${APP_ID}"}' >/dev/null 2>&1; form=keepAlive ;;`,
+	`\t\tluna-send -n 1 $U/launch '${JSON.stringify({id: APP_ID, keepAlive: true, params: HOME_PARAMS})}' >/dev/null 2>&1 || luna-send -n 1 $U/launch '${HOME_LAUNCH}' >/dev/null 2>&1; form=keepAlive ;;`,
 	'esac',
 	`e=$(printf '%s' "$R" | grep -o '{[^{}]*"id":"${APP_ID}"[^{}]*}' | head -n 1 | grep -o '"processid":"[0-9]*"')`,
-	'echo "$(date \'+%H:%M:%S\') up=$(cut -d. -f1 /proc/uptime)s keep: home key: asked for Hearth, $form launch (before: ${e:-not running})" >> /tmp/hearth-keep.log',
+	'echo "$(date \'+%H:%M:%S\') up=$(cut -d. -f1 /proc/uptime)s keep: home key: asked for Hearth, $form launch$closed (before: ${e:-not running})" >> /tmp/hearth-keep.log',
 	''
 ].join('\n');
 
@@ -166,7 +183,7 @@ export function bindLaunch (binds: Keybinds, code: number, appId: string = APP_I
 	if (!APP_ID_PATTERN.test(appId)) throw new Error('bad app id');
 	const next: Keybinds = {};
 	Object.keys(binds).forEach((k) => { next[k] = binds[k]; });
-	next[String(code)] = keep && appId === APP_ID ? {action: 'exec', command: OPEN_COMMAND} : {action: 'launch', id: appId};
+	next[String(code)] = keep && appId === APP_ID ? {action: 'exec', command: OPEN_COMMAND} : appId === APP_ID ? {action: 'launch', id: appId, params: HOME_PARAMS} : {action: 'launch', id: appId};
 	return next;
 }
 

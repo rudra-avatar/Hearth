@@ -1,9 +1,10 @@
 // p15 (2.2.1): video wallpaper helpers and saved keys. Written in p15, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const bundle = async (name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(`../src/lib/${name}.ts`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${name}.ts`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+	return import(pathToFileURL(out).href);
 };
 const v = await bundle('videowall');
 let fail = 0;

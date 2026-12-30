@@ -1,6 +1,7 @@
 // P97: writes the theme base zip (Settings -> Look -> Theme -> Export theme base). Rooted TVs only; run by hand, never at start-up.
 
-import guide from '../../docs/theme/theme-guide.md?raw';
+import guideUrl from '../../docs/theme/theme-guide.md?rawurl';
+import {loadRaw} from './rawasset';
 import {exec} from './apps';
 import {log} from './log';
 import {AUG_OUT, AUG_PY, AUG_SCRIPT, SMALL_PIECE_CHARS, augRunCommand, buildThemeBase, exportPath, parseWritten, writeCommands, type AugJob, type BaseApp} from './themebase';
@@ -35,6 +36,7 @@ export interface ExportResult {
 export function customFilesOf (c: UserConfig): AugJob[] {
 	const jobs: AugJob[] = [];
 	if (c.wallpaper.mode !== 'gradient' && c.wallpaper.path.charAt(0) === '/') jobs.push({kind: 'wallpaper', src: c.wallpaper.path, recursive: c.wallpaper.mode === 'folder' && !!c.wallpaper.recursive, intervalSec: c.wallpaper.intervalSec, shuffle: c.wallpaper.shuffle});
+	if (c.videoWall && c.videoWallPath.charAt(0) === '/') jobs.push({kind: 'video', src: c.videoWallPath, recursive: false, intervalSec: 0, shuffle: false});
 	if (c.screensaverSource.charAt(0) === '/') jobs.push({kind: 'saver', src: c.screensaverSource, recursive: !!c.screensaverRecursive, intervalSec: c.screensaverInterval, shuffle: c.screensaverShuffle});
 	return jobs;
 }
@@ -93,7 +95,8 @@ function addCustomFiles (zip: string, jobs: AugJob[]): Promise<{added: number; b
 		const poll = (): void => {
 			exec(`cat ${AUG_OUT} 2>/dev/null`, 10000).then((out) => {
 				const done = /@@DONE (\d+) (\d+) ?(\S*)/.exec(out);
-				if (done) { resolve(parseInt(done[1], 10) > 0 ? {added: parseInt(done[1], 10), bytes: parseInt(done[2], 10), note: ''} : none(tt('themeexport.noFilesToBundle'))); return; }
+				const big = /@@TOOBIG/.test(out) ? tt('themeexport.videoTooBig') : '';
+				if (done) { resolve(parseInt(done[1], 10) > 0 ? {added: parseInt(done[1], 10), bytes: parseInt(done[2], 10), note: big} : none(big || tt('themeexport.noFilesToBundle'))); return; }
 				const space = /@@NOSPACE (\d+) (\d+)/.exec(out);
 				if (space) { resolve(none(tt('themeexport.notEnoughSpace', {need: Math.ceil(parseInt(space[1], 10) / 1048576), free: Math.floor(parseInt(space[2], 10) / 1048576)}))); return; }
 				const err = /@@ERR (.*)/.exec(out);
@@ -109,7 +112,7 @@ function addCustomFiles (zip: string, jobs: AugJob[]): Promise<{added: number; b
 /** The theme zip (theme_base.zip, ONE file, written over the old one) into `dir` ('' = the themes folder; else a USB drive's root); `jobs` = the user's own files to bundle (see customFilesOf), added on the TV. */
 export function exportThemeBase (items: ExportItem[], dir = '', jobs: AugJob[] = []): Promise<ExportResult> {
 	const dest = exportPath(dir);
-	return pictures(items).then((apps) => {
+	return Promise.all([pictures(items), loadRaw(guideUrl)]).then(([apps, guide]) => {
 		const built = buildThemeBase(apps, guide);
 		const skipped = apps.filter((a) => !a.icon).length;
 		const result = (r: Partial<ExportResult>): ExportResult => ({ok: false, apps: built.apps, icons: built.icons, skipped, size: built.bytes.length, path: dest, ...r});
@@ -124,5 +127,5 @@ export function exportThemeBase (items: ExportItem[], dir = '', jobs: AugJob[] =
 			log(`theme base: first write failed (${e && e.message ? e.message : 'failed'}), trying small pieces`);
 			return runAll(writeCommands(built.bytes, SMALL_PIECE_CHARS, dest)).then(check).catch((e2: Error) => result({reason: tt('themeexport.couldNotWriteBasePath', {BASE_PATH: dest, v2: e2 && e2.message ? e2.message : 'failed'})}));
 		});
-	});
+	}).catch((error: Error): ExportResult => ({ok: false, apps: 0, icons: 0, skipped: 0, size: 0, path: dest, reason: error.message}));
 }

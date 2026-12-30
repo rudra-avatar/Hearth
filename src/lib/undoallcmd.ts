@@ -117,6 +117,7 @@ export function undoScript (pre: string[]): string {
 		stepLine('Home helper (non-root)', `p=$(cat /tmp/hearth-nrhome.pid 2>/dev/null); if [ -n "$p" ] && [ -d "/proc/$p" ]; then kill "$p"; echo "stopped ($p)"; else echo 'not running'; fi`),
 		// p54j: the picker preview cache (small pictures on the TV flash)
 		stepLine('picker preview cache', CACHE_REMOVE_COMMAND),
+		stepLine('video still', `rm -rf '${media}/hearth-cache'; rm -f '${media}/apps/usr/palm/applications/tld.my.customlauncher/videoframe.png'`),
 		stepLine('preload list', `${PRELOAD_RESTORE}; rm -f '${PRELOAD_LINK}'; rm -rf '${PRELOAD_DIR}'`),
 		// p6: a persistent webOS activity of the early start probe (test 71) must never outlive the app: cancelled by name
 		stepLine('early start probe activity', CANCEL_QUIET),
@@ -131,7 +132,7 @@ export function undoScript (pre: string[]): string {
 		stepLine('left-over links and folders', `if grep -q ' ${media}/launcher-' /proc/mounts; then echo 'skipped: a Hearth folder is still mounted'; else rm -f ${init}/*-launcher-*; rm -rf ${media}/launcher-* '${media}/hearth-install.ipk'; fi`),
 		// the key engine's start-up job watches the TV's input processes for about 3 minutes after a boot and keeps writing its /tmp files: stop it first
 		stepLine('key engine start-up job', `p=$(cat '${HOOK_JOB_PID}' 2>/dev/null); if [ -n "$p" ] && grep -q homehook "/proc/$p/cmdline" 2>/dev/null; then kill "$p"; echo "stopped ($p)"; sleep 1; else echo 'not running'; fi`),
-		stepLine('temporary files', `rm -f '${media}/hearth-debug.txt'; for f in /tmp/launcher-* /tmp/hearth-*; do [ -f "$f" ] && [ "$f" != '${UNDO_SCRIPT}' ] && rm -f "$f"; done; if [ ! -d '${media}/apps/usr/palm/applications/org.webosbrew.inputhook' ]; then rm -f /tmp/inputhook /tmp/lginput-hook-*.log /tmp/ezinject-*.log; fi; true`),
+		stepLine('temporary files', `rm -f '${media}/hearth-debug.txt' '${media}/hearth-media-probe.txt'; for f in /tmp/launcher-* /tmp/hearth-*; do [ -f "$f" ] && [ "$f" != '${UNDO_SCRIPT}' ] && rm -f "$f"; done; if [ ! -d '${media}/apps/usr/palm/applications/org.webosbrew.inputhook' ]; then rm -f /tmp/inputhook /tmp/lginput-hook-*.log /tmp/ezinject-*.log; fi; true`),
 		'echo "== uninstall Hearth" >> "$L"',
 		`( ${uninstallCommand(APP_ID)} ) >> "$L" 2>&1; echo "uninstall: exit $?" >> "$L"`,
 		// the uninstall's own log is added to this one, then removed

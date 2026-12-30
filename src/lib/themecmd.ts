@@ -5,8 +5,9 @@
 import type {ThemeData} from './themefile';
 
 export const THEME_FOLDER = '/media/developer/themes';
-export const THEME_WORK = '/tmp/hearth-theme';
 export const THEME_STORE = '/media/developer/launcher-theme';
+/** p4b: unpacked next to the kept theme, not in /tmp (memory): a theme can hold a large video */
+export const THEME_WORK = `${THEME_STORE}/work`;
 /** the manifest is read through exec in one piece: at most this many bytes (+1 to notice a bigger one) */
 export const MANIFEST_READ = 3 * 1024 * 1024;
 
@@ -94,6 +95,7 @@ export function themeSummary (t: ThemeData): string {
 	if (t.fonts && ((t.fonts.files && t.fonts.files.length) || t.fonts.widget || t.fonts.names)) parts.push(t.fonts.files && t.fonts.files.length ? `${t.fonts.files.length} fonts` : 'fonts');
 	if (t.iconStyle && Object.keys(t.iconStyle).length) parts.push('icon style');
 	if (t.wallpaper && (t.wallpaper.file || t.wallpaper.folder)) parts.push(t.wallpaper.folder ? 'wallpaper slideshow' : 'wallpaper');
+	if (t.video) parts.push('video wallpaper');
 	if (t.saver && (t.saver.file || t.saver.folder)) parts.push(t.saver.folder ? 'screen saver slideshow' : 'screen saver');
 	if (t.icons && t.icons.length) parts.push(`${t.icons.length} icons`);
 	if (t.apps && t.apps.length) parts.push(`${t.apps.length} apps`);

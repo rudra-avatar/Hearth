@@ -14,7 +14,7 @@ import type {ThemeName} from '../theme/tokens';
 import {t as tt} from '../i18n';
 
 /** The settings after the theme's colours, fonts and icon style are put in (the same object when nothing changes). */
-export function applyThemeParts (config: UserConfig, theme: ThemeData, avoidPath = ''): UserConfig {
+export function applyThemeParts (config: UserConfig, theme: ThemeData, avoidPath = '', avoidVideo = ''): UserConfig {
 	let c = config;
 	const set = (patch: Partial<UserConfig>) => { c = {...c, ...patch}; };
 	const col = theme.colors;
@@ -39,6 +39,12 @@ export function applyThemeParts (config: UserConfig, theme: ThemeData, avoidPath
 		const next = {...DEFAULT_WALLPAPER, mode: wp.file ? 'image' as const : 'folder' as const, path};
 		if (wp.folder) { next.intervalSec = wp.intervalSec || c.wallpaper.intervalSec; next.shuffle = wp.shuffle !== undefined ? wp.shuffle : c.wallpaper.shuffle; }
 		set({wallpaper: next});
+	}
+	// p4b: the theme's video wallpaper is chosen and switched on; the path gets the same "./" trick as the picture above
+	if (theme.video) {
+		let path = `${THEME_STORE}/current/${theme.video.file}`;
+		while (path === avoidVideo) path = path.replace('/current/', '/current/./');
+		set({videoWall: true, videoWallPath: path});
 	}
 	// p54g: the theme's own screen saver files (kept folder, like the wallpaper); the saver set-up follows the changed source by itself (app.tsx reapplySaver effect)
 	const sv = theme.saver;
@@ -71,8 +77,8 @@ export function applyThemeApps (config: UserConfig, theme: ThemeData): UserConfi
 }
 
 /** Everything a theme sets in the settings (colours, fonts, icon style, app list) and the selection shown in Current theme. */
-export function applyWholeTheme (config: UserConfig, theme: ThemeData, avoidPath = ''): UserConfig {
-	const c = applyThemeApps(applyThemeParts(config, theme, avoidPath), theme);
+export function applyWholeTheme (config: UserConfig, theme: ThemeData, avoidPath = '', avoidVideo = ''): UserConfig {
+	const c = applyThemeApps(applyThemeParts(config, theme, avoidPath, avoidVideo), theme);
 	return c.themeSel === themeSlug(theme.name) ? c : {...c, themeSel: themeSlug(theme.name)};
 }
 
@@ -89,6 +95,7 @@ export function removeThemeParts (config: UserConfig, theme: ThemeData): UserCon
 		if (theme.iconStyle.tile) c = {...c, iconLight: DEFAULT_CONFIG.iconLight};
 	}
 	if (theme.wallpaper && c.wallpaper.path.indexOf(THEME_STORE + '/') === 0) c = {...c, wallpaper: DEFAULT_WALLPAPER};     // P96: only while it is still the theme's own picture
+	if (theme.video && c.videoWallPath.indexOf(THEME_STORE + '/') === 0) c = {...c, videoWall: false, videoWallPath: ''};
 	if (theme.saver && c.screensaverSource.indexOf(THEME_STORE + '/') === 0) c = {...c, screensaverSource: DEFAULT_CONFIG.screensaverSource};     // p54g: only while it is still the theme's own file
 	if (theme.fonts) {
 		if (theme.fonts.widget) c = {...c, clock: {...c.clock, font: DEFAULT_CLOCK.font}};

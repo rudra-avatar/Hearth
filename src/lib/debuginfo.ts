@@ -40,7 +40,7 @@ const clip = (s: string, width: number = WIDTH): string => (s.length > width ? s
 const gb = (mb: number): string => (mb < 0 ? '?' : mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB');
 const yn = (v: boolean): string => (v ? 'on' : 'off');
 
-export function debugPages (s: DebugSnapshot): DebugPage[] {
+export function debugPages (s: DebugSnapshot, okLines: string[] = []): DebugPage[] {
 	const c = s.config;
 	const chrome = /Chrome\/([0-9.]+)/.exec(s.userAgent);
 	const state = [
@@ -81,12 +81,21 @@ export function debugPages (s: DebugSnapshot): DebugPage[] {
 	const wrapped = s.events.reduce((rows: string[], e) => rows.concat(e.length <= RIGHT_WIDTH ? [e] : [e.slice(0, RIGHT_WIDTH), '  ' + e.slice(RIGHT_WIDTH, RIGHT_WIDTH * 2 - 2)]), []);
 	const events = wrapped.length ? wrapped.slice(-DENSE_ROWS) : ['Nothing has happened yet.'];
 	return [
-		{title: 'Debug 1 of 2: how to share the logs', lines: help},
+		{title: 'Debug 1 of 3: how to share the logs', lines: help},
 		{
-			title: 'Debug 2 of 2: this TV and the latest events',
+			title: 'Debug 2 of 3: this TV and the latest events',
 			lines: state.map((l) => clip(l, LEFT_WIDTH)),
 			dense: true,
 			right: {title: 'Latest events', lines: events.map((l) => clip(l, RIGHT_WIDTH))}
+		},
+		{
+			title: 'Debug 3 of 3: Hold OK test',          // 2.3.5 P3
+			lines: [
+				'Hold OK on this page for 2 seconds, then let go. Do it once with the pointer hidden and once with it showing.',
+				'Then photograph this page.',
+				'',
+				...(okLines.length ? okLines : ['Nothing received yet.'])
+			]
 		}
 	];
 }

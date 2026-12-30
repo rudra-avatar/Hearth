@@ -4,7 +4,7 @@
 import {exec} from './apps';
 import {writeFileCommands} from './homehookcmd';
 import {
-	NODE_SCRIPT_TEXT, POLL_COMMAND, PREPARE_COMMAND, PU_JS, PU_LOOK, PU_MODE, PU_PY, PU_SCRIPT_TEXT, PU_SH, PY_SCRIPT_TEXT, START_COMMAND, STOP_COMMAND,
+	NODE_SCRIPT_TEXT, POLL_COMMAND, PREPARE_COMMAND, PU_CAPS, PU_JS, PU_LOOK, PU_MODE, PU_PY, PU_SCRIPT_TEXT, PU_SH, PY_SCRIPT_TEXT, START_COMMAND, STOP_COMMAND,
 	parsePhoneLog, type PhoneMode, type PhoneState
 } from './phoneupcmd';
 
@@ -33,4 +33,9 @@ export function stopPhoneUpload (): Promise<void> {
 /** p18: writes the look file the phone page's preview reads (`<address>/look`); never rejects (without it the page shows the picture alone). */
 export function writePhoneLook (json: string): Promise<void> {
 	return writeFile(PU_LOOK, json).then(() => undefined, () => undefined);
+}
+
+/** P2c: writes the TV video capability JSON the phone page reads (`<address>/caps`) in video/saver mode; never rejects. */
+export function writePhoneCaps (json: string): Promise<void> {
+	return writeFile(PU_CAPS, json).then(() => undefined, () => undefined);
 }

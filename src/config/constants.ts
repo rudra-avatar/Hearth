@@ -30,9 +30,19 @@ export const KEY = {
 	escape: 27          // handy when developing in a desktop browser
 } as const;
 
+/** F1 (user 2026-12-29): the longest a spinner blocks input. Then it closes with a message; the work itself is not cancelled and its
+ *  late result still applies, so the settings keep matching the TV. */
+export const SPINNER_LIMIT_MS = {
+	onlineShow: 10000, drives: 10000, nextPicture: 15000, savePicture: 20000, saverShow: 20000,
+	saverOnline: 30000, theme: 30000, themeExport: 60000, restore: 60000
+};
+
 export const TIMING = {
 	lunaTimeoutMs: 4000,
 	toastMs: 2200,
+	/** G2: an error stays long enough to read: 3 s + 60 ms a character, within these */
+	toastErrorMinMs: 6000,
+	toastErrorMaxMs: 12000,
 	clockTickMs: 1000,
 	longPressMs: 400,       // OK held this long opens the tile's menu
 	pointerHoldMs: 600,     // 2.3.2 p5b: the pointer held this long on a home tile (longer than the key: a click must never turn into a hold)
@@ -52,6 +62,6 @@ export const WALLPAPER = {
 	maxBytes: 8 * 1024 * 1024,    // pictures bigger than this file size are skipped
 	chunkBytes: 98304,            // read per shell call: ~128 KB of base64, safely under the service's output limit; a multiple of 3 so every chunk's base64 stands alone
 	parallelChunks: 6,
-	intervals: [60, 300, 900, 1800, 3600]   // seconds, the choices in Settings (p1): a new picture after Hearth was away this long, and after each restart. A saved 0 (the old Each visit) counts as 60; a saved 10/20/30 stays valid and works the same way (away that long)
+	intervals: [30, 60, 300, 900, 1800, 3600]   // seconds, the choices in Settings (p4a added 30): a new picture after Hearth was away this long, and after each restart. A saved 0 (the old Each visit) counts as 60; a saved 10/20/30 stays valid and works the same way (away that long)
 } as const;
 

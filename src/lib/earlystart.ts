@@ -1,5 +1,5 @@
-// Start-up work that must not wait for the first render (P35l): with the helper on, the key engine's start-up job and the
-// helper watcher are started from main.tsx before the UI is drawn. The Homebrew service may not be up yet, so each is tried
+// Start-up work that must not wait for the first render (P35l): with the helper on, the helper watcher and the
+// key engine's start-up job are started from main.tsx before the UI is drawn. The Homebrew service may not be up yet, so each is tried
 // again a few times until it answers. Never throws.
 
 import {kickEngine} from './homeengine';
@@ -24,6 +24,7 @@ function retry (delays: number[], job: () => Promise<boolean>, name: string): vo
 
 export function earlyStart (replaceHome: boolean): void {
 	if (!replaceHome || !isWebOS()) return;
-	retry(EARLY_DELAYS, kickEngine, tt('earlystart.keyEngine'));
+	// 2.3.5: the helper (it hides LG Home) is sent first and the key engine right after it; neither waits for the other.
 	retry(WATCHER_DELAYS, () => applyHomeHook().then((r) => r !== 'failed'), 'helper');
+	retry(EARLY_DELAYS, kickEngine, tt('earlystart.keyEngine'));
 }

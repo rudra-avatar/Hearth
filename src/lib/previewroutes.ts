@@ -1,5 +1,6 @@
 // p54d-1 (EXIF route removed in p54o-a, user 2026-12-05): picture and video preview routes that need no GStreamer encoder (this TV, GStreamer 1.18.2, has no jpegdec/jpegenc/pngdec/pngenc; Test 123).
 // Pure helpers, tested in test-previewroutes.mjs. UNVERIFIED on a TV: every route falls back to the next one and the Debug log says which one worked.
+import {timeoutPrefixSh} from './shtimeout';
 
 // ---- Route 2: the LG media indexer (luna://com.webos.service.mediaindexer), thumbnails the TV made itself. Call names from LG's Photo & Video sample;
 // the exact reply shape is UNKNOWN, so the reader below walks the whole JSON for objects that have a `thumbnail` and a path-like field.
@@ -79,7 +80,7 @@ export function rawFrameCommand (quoted: string): string {
 		`S=$(wc -c < ${quoted}); echo "size=$S"`,
 		'if [ "$S" -gt 0 ]; then',
 		'if command -v gst-launch-1.0 >/dev/null 2>&1; then',
-		`T=/tmp/hearth-raw-$$.b64; E=/tmp/hearth-raw-$$.err; TO=""; command -v timeout >/dev/null 2>&1 && TO="timeout ${RAW_FRAME_TIMEOUT_S}"`,
+		`T=/tmp/hearth-raw-$$.b64; E=/tmp/hearth-raw-$$.err; ${timeoutPrefixSh(RAW_FRAME_TIMEOUT_S)}`,
 		`$TO gst-launch-1.0 -q filesrc location=${quoted} ! decodebin ! videoconvert ! videoscale ! video/x-raw,format=RGB,width=${RAW_FRAME_W},height=${RAW_FRAME_H} ! fdsink fd=1 2>$E | head -c ${RAW_FRAME_BYTES} | base64 | tr -d '\\n' > $T`,
 		'echo "rc=$?"',
 		'if [ -s $E ]; then echo "err=$(head -n 2 $E | tr \'\\n\' \' \' | cut -c1-200)"; fi',

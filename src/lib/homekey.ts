@@ -217,6 +217,17 @@ export function syncKeepBind (keep: boolean): Promise<string> {
 }
 
 /** Makes button `code` open Hearth. */
+const BIND_DONE = 'hearth:homeparams';
+/** p3e: once per TV, after an update: a plain Home button entry gets the Home parameter. (With Keep Hearth ready on, the start-up
+ *  sync rewrites the script itself.) Not marked done when the TV could not be read, so the next start tries again. */
+export function upgradeHomeBind (): Promise<void> {
+	try { if (localStorage.getItem(BIND_DONE)) return Promise.resolve(); } catch (e) { return Promise.resolve(); }
+	return syncKeepBind(false).then((bad) => {
+		if (bad) { log(`Home button: not updated yet: ${bad}`); return; }
+		try { localStorage.setItem(BIND_DONE, '1'); } catch (e) { /* tried again at the next start */ }
+	});
+}
+
 export function setHomeKey (code: number): Promise<Outcome> {
 	if (!validCode(code)) return Promise.resolve(fail(tt('homekey.thatIsNotAButton')));
 	if (isProtected(code)) return Promise.resolve(fail(tt('homekey.buttonV1IsNeededTo', {v1: keyLabel(code)})));

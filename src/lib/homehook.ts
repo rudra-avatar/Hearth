@@ -2,10 +2,11 @@
 // TV brings LG Home to the front. The launcher writes the scripts itself, so there is nothing to copy
 // by hand. Nothing is replaced. See homehookcmd.ts for the commands and src/homehook for the scripts.
 
-import applySh from '../homehook/apply.sh?raw';
-import diagnoseSh from '../homehook/diagnose.sh?raw';
-import stockSh from '../homehook/stock.sh?raw';
-import watchSh from '../homehook/watch.sh?raw';
+import applyShUrl from '../homehook/apply.sh?rawurl';
+import diagnoseShUrl from '../homehook/diagnose.sh?rawurl';
+import stockShUrl from '../homehook/stock.sh?rawurl';
+import watchShUrl from '../homehook/watch.sh?rawurl';
+import {loadRaw} from './rawasset';
 import {exec} from './apps';
 import {detached} from './fdclean';
 import {classifyFailure, failureReason} from './failure';
@@ -19,10 +20,7 @@ import {
 
 export type {HookResult, HookStatus};
 
-// The TV's shell reads a carriage return as part of the word ("then\r"), so scripts from a Windows checkout would fail
-// with "syntax error". Always send them with plain line ends (idea from pull request #6, ganondorft).
-const lf = (text: string): string => text.replace(/\r\n?/g, '\n');
-const FILES = {watchSh: lf(watchSh), applySh: lf(applySh), stockSh: lf(stockSh), diagnoseSh: lf(diagnoseSh)};
+const loadFiles = () => Promise.all([loadRaw(watchShUrl), loadRaw(applyShUrl), loadRaw(stockShUrl), loadRaw(diagnoseShUrl)]).then(([watchSh, applySh, stockSh, diagnoseSh]) => ({watchSh, applySh, stockSh, diagnoseSh}));
 
 export function getHookStatus (): Promise<HookStatus | null> {
 	if (!isWebOS()) return Promise.resolve(null);
@@ -39,20 +37,23 @@ export interface HookOutcome {
  *  If it can't be done everything it added is removed again, and the outcome says why. */
 export function installHomeHook (): Promise<HookOutcome> {
 	if (!isWebOS()) return Promise.resolve({result: 'failed', detail: tt('homehook.notRunningOnATv')});
-	const steps = installSteps(FILES);
-	const run = (i: number): Promise<HookOutcome> => {
-		const step = steps[i];
-		return exec(withStatus(step.command), 15000).then(
-			(output): HookOutcome | Promise<HookOutcome> => {
-				if (i === steps.length - 1) return {result: parseHookResult(output), detail: lastLine(output)};
-				const code = parseExit(output);
-				if (code !== 0) return {result: 'failed', detail: `${step.name}: ${lastLine(output) || 'exit ' + code}`};
-				return run(i + 1);
-			},
-			(error: Error): HookOutcome => ({result: 'failed', detail: `${step.name}: ${failureReason(classifyFailure(error), error && error.message ? error.message : '')}`})
-		);
-	};
-	return run(0).then((outcome) => outcome.result === 'applied' ? outcome : removeHomeHook().then(() => outcome));
+	return loadFiles().then((files) => {
+		const steps = installSteps(files);
+		const run = (i: number): Promise<HookOutcome> => {
+			const step = steps[i];
+			return exec(withStatus(step.command), 15000).then(
+				(output): HookOutcome | Promise<HookOutcome> => {
+					if (i === steps.length - 1) return {result: parseHookResult(output), detail: lastLine(output)};
+					const code = parseExit(output);
+					if (code !== 0) return {result: 'failed', detail: `${step.name}: ${lastLine(output) || 'exit ' + code}`};
+					return run(i + 1);
+				},
+				(error: Error): HookOutcome => ({result: 'failed', detail: `${step.name}: ${failureReason(classifyFailure(error), error && error.message ? error.message : '')}`})
+			);
+		};
+		return run(0);
+	}).then((outcome) => outcome.result === 'applied' ? outcome : removeHomeHook().then(() => outcome))
+		.catch((error: Error): HookOutcome => ({result: 'failed', detail: error.message}));
 }
 
 export interface Reapplied extends HookOutcome {

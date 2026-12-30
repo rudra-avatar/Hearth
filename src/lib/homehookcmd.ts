@@ -58,7 +58,14 @@ export function writeFileCommands (path: string, text: string): string[] {
 	const pieces: string[] = [];
 	for (let i = 0; i < encoded.length; i += 4000) pieces.push(encoded.slice(i, i + 4000));
 	if (!pieces.length) pieces.push('');
-	return pieces.map((piece, n) => `echo '${piece}' | base64 -d ${n === 0 ? '>' : '>>'} '${path}'`);
+	if (pieces.length === 1) return [`echo '${pieces[0]}' | base64 -d > '${path}'`];
+	// p2d: a long file is built beside the old one and replaces it only when complete (an interrupted write left a cut-off script);
+	// a runnable old file stays runnable
+	const part = `${path}.part`;
+	return pieces.map((piece, n) => {
+		const write = `echo '${piece}' | base64 -d ${n === 0 ? '>' : '>>'} '${part}'`;
+		return n < pieces.length - 1 ? write : `${write} && [ "$(wc -c < '${part}')" -eq ${text.length} ] && { [ ! -x '${path}' ] || chmod +x '${part}'; } && mv -f '${part}' '${path}'`;
+	});
 }
 
 export interface HookFiles {

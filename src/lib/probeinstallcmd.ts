@@ -1,6 +1,7 @@
 // Probe test 37 (Tests tab only, 2.0.3 R2-b1): can Hearth install the GitHub release through root exec, and does the
 // install finish while Hearth itself is replaced? The shell script is plain text (no TV calls) so a node test can run it
 // on a fake TV (`scripts/test-probeinstall.mjs`). It runs detached from Hearth and writes /tmp/hearth-install.log.
+import {TIMEOUT_PICK_SH} from './shtimeout';
 
 export const INSTALL_LOG = '/tmp/hearth-install.log';
 export const INSTALL_SH = '/tmp/hearth-install.sh';
@@ -50,15 +51,16 @@ export function installScript (t: InstallTarget): string {
 		'say "download size=$size"',
 		`if [ "$sha" != "${t.sha}" ]; then say "STOP sha differs ($sha)"; rm -f $P1 $P2 $O; say "end"; exit 1; fi`,
 		'say "sha ok"',
+		TIMEOUT_PICK_SH,
 		'for f in $P1 $P2; do',
 		'  [ -f $f ] || cp $P1 $f 2>/dev/null',
 		'  chmod 644 $f 2>/dev/null',
 		'  say "try path=$f"',
 		'  say "ls $(ls -l $f 2>&1 | cut -c1-90)"',
 		'  rm -f $O',
-		`  (timeout 120 luna-send -i ${uri} ${json} > $O 2>&1 &)`,
+		`  ($TMO 120 luna-send -i ${uri} ${json} > $O 2>&1 &)`,
 		'  i=0',
-		`  while [ $i -lt 60 ]; do sleep 2; i=$((i+1)); grep -q -i -E 'disconnected|installed|appFile is missing|returnValue": *false' $O 2>/dev/null && break; done`,
+		`  while [ $i -lt 60 ]; do sleep 2; i=$((i+1)); grep -q -i -E 'disconnected|installed|appFile is missing|can.t execute|returnValue": *false' $O 2>/dev/null && break; done`,
 		`  while read -r line; do say "luna: $(printf '%s' "$line" | cut -c1-160)"; done < $O`,
 		'  grep -q "appFile is missing" $O 2>/dev/null && continue',
 		'  break',
@@ -95,7 +97,7 @@ export function parseInstallLog (text: string): InstallLog {
 		else if ((m = /^installed appinfo .*"version": *"([^"]*)"/.exec(body))) r.version = m[1];
 		else if (body.indexOf('luna: ') === 0) {
 			r.luna.push(body.slice(6));
-			if (/error|fail|denied|not allowed|invalid/i.test(body) && !/"returnValue": *true/.test(body)) r.problems.push(body.slice(6));
+			if (/error|fail|denied|not allowed|invalid|can't execute/i.test(body) && !/"returnValue": *true/.test(body)) r.problems.push(body.slice(6));
 		}
 	});
 	return r;

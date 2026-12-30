@@ -20,15 +20,15 @@ export function inputDelay (stamp: number, perfNow: number, dateNow: number): nu
 	return d >= 0 && d < 60000 ? Math.round(d) : 0;
 }
 
-function sum (r: Run): string | null {
-	if (r.dropped === 0 && r.lagMax < LAG_NOTE_MS) return null;
+function sum (r: Run, always: boolean = false): string | null {
+	if (!always && r.dropped === 0 && r.lagMax < LAG_NOTE_MS) return null;
 	return `keys: ${r.n} Left/Right presses in ${r.last - r.first} ms, ${r.moved} moved, ${r.dropped} dropped, ${r.repeats} auto-repeat, shortest gap ${r.minGap < 99999 ? r.minGap : '-'} ms, worst input delay ${r.lagMax} ms`;
 }
 
 /** One Left/Right press and what the thinning decided. Returns the line for the run that has just ended (or null). */
-export function noteKey (now: number, repeat: boolean, moved: boolean, lag: number): string | null {
+export function noteKey (now: number, repeat: boolean, moved: boolean, lag: number, always: boolean = false): string | null {
 	let out: string | null = null;
-	if (run && now - run.last > RUN_END_MS) { out = sum(run); run = null; }
+	if (run && now - run.last > RUN_END_MS) { out = sum(run, always); run = null; }
 	if (!run) run = {n: 0, moved: 0, dropped: 0, repeats: 0, first: now, last: now, minGap: 99999, lagMax: 0};
 	else run.minGap = Math.min(run.minGap, now - run.last);
 	run.n++;
@@ -40,8 +40,8 @@ export function noteKey (now: number, repeat: boolean, moved: boolean, lag: numb
 }
 
 /** The open run summed up now (Hearth goes to the background); the run is closed. */
-export function flushKeys (): string | null {
-	const out = run ? sum(run) : null;
+export function flushKeys (always: boolean = false): string | null {
+	const out = run ? sum(run, always) : null;
 	run = null;
 	return out;
 }

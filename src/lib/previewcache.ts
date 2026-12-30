@@ -2,6 +2,7 @@
 // is kept on the TV flash and shown at once next time. Pure helpers (shell text, parsers), tested in test-previewcache.mjs. UNVERIFIED on a TV.
 // Folder: hidden (dot name), so Hearth's pickers skip it. One file per picture: `<hash of path>-<size>-<hash of ls -ln>.jpg` (p54n-b: md5sum; this TV has no cksum) (a changed or replaced file gets a new name).
 // Size cap: the oldest-used files (by `touch` on every hit) are deleted when the folder is over the cap. Undo all removes the folder.
+import {timeoutPrefixSh} from './shtimeout';
 
 export const CACHE_DIR = '/media/developer/.hearth-cache';
 export const CACHE_MAX_KB = 65536;          // 64 MB
@@ -93,7 +94,7 @@ export function cacheFillCommand (quoted: string, key: string, decoders: string[
 		`S=$(wc -c < ${quoted}); echo "size=$S"`,
 		`if [ "$S" -gt 0 ] && [ "$S" -le ${Math.floor(maxBytes)} ]; then`,
 		'if command -v gst-launch-1.0 >/dev/null 2>&1; then',
-		`mkdir -p "$D" 2>/dev/null; rm -f "$T"; command -v timeout >/dev/null 2>&1 && TO="timeout ${CACHE_FILL_TIMEOUT_S}"`,
+		`mkdir -p "$D" 2>/dev/null; rm -f "$T"; ${timeoutPrefixSh(CACHE_FILL_TIMEOUT_S)}`,
 		...tries,
 		'if [ -s "$T" ]; then mv "$T" "$F"; echo "filled=$(wc -c < "$F")"; else rm -f "$T"; echo "fillfail=$(head -n 1 "$E" 2>/dev/null | tr \'\\n\' \' \' | cut -c1-110)"; fi',
 		'rm -f "$E"',

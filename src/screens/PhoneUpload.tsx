@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from 'preact/hooks';
 import {useKeys, type NavKey} from '../hooks/useKeys';
 import {failureText} from '../lib/failure';
-import {pollPhoneUpload, startPhoneUpload, stopPhoneUpload, writePhoneLook} from '../lib/phoneup';
+import {pollPhoneUpload, startPhoneUpload, stopPhoneUpload, writePhoneCaps, writePhoneLook} from '../lib/phoneup';
+import {capsSummary, loadVideoCaps} from '../lib/videocaps';
 import {iconPictures, lookJson, type Look} from '../lib/phonelook';
 import {progressPercent, SESSION_S, shownUrl, sizeText, type PhoneMode, type PhoneState} from '../lib/phoneupcmd';
 import {makeQr} from '../lib/qr';
@@ -91,6 +92,7 @@ export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, o
 			setState(s);
 			timer = window.setTimeout(tick, POLL_MS);
 			if (mode === 'wall') iconPictures(getLook()).then((look) => (cancelled ? undefined : writePhoneLook(lookJson(look))), () => undefined);          // p18: after the code shows; the phone asks for it only once a picture is chosen
+			if (video) loadVideoCaps().then((c) => (cancelled ? undefined : writePhoneCaps(JSON.stringify({modelName: c.modelName, sdkVersion: c.sdkVersion, source: c.source, summary: capsSummary(c), codecs: c.codecs}))), () => undefined);          // P2c: serve TV caps at /<code>/caps
 		}, (e) => { if (!cancelled) setProblem(failureText(e, tt('phoneup.cannotStart'))); });
 		return () => { cancelled = true; window.clearTimeout(timer); stopPhoneUpload(); };
 	}, []);

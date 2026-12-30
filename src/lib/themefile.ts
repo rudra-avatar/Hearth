@@ -21,7 +21,9 @@ export const THEME_FONT_EXT = ['woff2', 'woff', 'ttf', 'otf'];
 /** every file of the zip must be one of these (no scripts, pages or programs); .md and .txt are notes for people */
 /** p54g: pictures, GIFs and videos of a theme's screen saver (own files only) */
 export const THEME_SAVER_EXT = THEME_ICON_EXT.concat(['gif', 'mp4']);
-export const THEME_FILE_EXT = THEME_SAVER_EXT.concat(THEME_FONT_EXT, ['json', 'md', 'txt']);
+/** p4b: the video wallpaper of a theme (the same types the video picker offers) */
+export const THEME_VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', 'mkv'];
+export const THEME_FILE_EXT = THEME_SAVER_EXT.concat(['m4v', 'mov', 'webm', 'mkv'], THEME_FONT_EXT, ['json', 'md', 'txt']);
 
 export interface ThemeCity {name: string; lat: number; lon: number; detail?: string}
 export interface ThemeFont {id: string; label: string; file: string}
@@ -43,6 +45,8 @@ export interface ThemeData {
 	iconStyle?: {style?: string; tile?: 'dark' | 'light'};
 	wallpaper?: ThemeWallpaper;
 	saver?: ThemeSaver;
+	/** p4b: the video wallpaper (one file of the theme) */
+	video?: {file: string};
 	icons?: ThemeIcon[];
 	apps?: ThemeApp[];
 	cities?: ThemeCity[];
@@ -94,7 +98,7 @@ export function validateTheme (manifest: unknown, files: Record<string, number>)
 	if (!isObj(manifest)) { if (files[MANIFEST_FILE] !== undefined) err(tt('themefile.manifestJsonMustHoldOne')); return {ok: false, errors}; }
 
 	const m = manifest;
-	const known = ['format', 'name', 'author', 'note', 'colors', 'fonts', 'iconStyle', 'wallpaper', 'saver', 'icons', 'apps', 'cities'];
+	const known = ['format', 'name', 'author', 'note', 'colors', 'fonts', 'iconStyle', 'wallpaper', 'saver', 'video', 'icons', 'apps', 'cities'];
 	for (const k in m) if (known.indexOf(k) === -1) err(tt('themefile.unknownPartKInManifest', {k}));
 	if (m.format !== THEME_FORMAT) err(typeof m.format === 'number' ? tt('themefile.themeFormatFormatIsNot', {format: m.format, THEME_FORMAT}) : tt('themefile.manifestJsonHasNoFormat'));
 	const name = text(m.name, 40);
@@ -221,6 +225,14 @@ export function validateTheme (manifest: unknown, files: Record<string, number>)
 	};
 	mediaPart('wallpaper', THEME_ICON_EXT);
 	mediaPart('saver', THEME_SAVER_EXT);
+
+	// p4b: the video wallpaper (Hearth 2.3.5; older versions refuse a theme that has this part)
+	const video = part('video');
+	if (video) {
+		only(video, 'video', ['file']);
+		const file = fileOk(video.file, THEME_VIDEO_EXT, 'video');
+		if (file) theme.video = {file};
+	}
 
 	// icons: a picture for an app, by its id (any number)
 	const icons = list('icons');

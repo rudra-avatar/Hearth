@@ -41,6 +41,7 @@ WebOSWindow {
     ]
     property int intervalSec: __INTERVAL__
     property bool shuffle: __SHUFFLE__
+    property bool online: __ONLINE__          // online pictures: slot order from the first, the TV script replaces the used ones
     property bool dim: __DIM__
     // OLED care for a single item (picture, GIF or video): 0 off, 1 on
     property int careMode: __CARE__
@@ -84,7 +85,7 @@ WebOSWindow {
             // and the session starts at a random point of the shuffled list
             var s0 = Math.floor(Math.random() * o.length);
             o = o.slice(s0).concat(o.slice(0, s0));
-        } else if (o.length > 1) {
+        } else if (!online && o.length > 1) {
             // sequential, but not always starting at the same picture
             var s = Math.floor(Math.random() * o.length);
             o = o.slice(s).concat(o.slice(0, s));
@@ -144,6 +145,7 @@ WebOSWindow {
     // A picture that cannot be read or a video that cannot be played is skipped (not forever: at most one round of failures).
     function failed() {
         fails++;
+        if (list.length === 1 && kindOf(list[0]) === "video") note = "The screen saver cannot play this video. Choose another file in Hearth. (" + note + ")";
         if (list.length > 1 && fails <= list.length) next();
     }
 
@@ -500,7 +502,9 @@ WebOSWindow {
     Text {
         z: 20
         x: 40
-        y: 1020
+        y: 1050 - height
+        width: 1840
+        wrapMode: Text.Wrap
         visible: win.note !== ""
         text: win.note
         color: "white"

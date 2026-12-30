@@ -1,3 +1,4 @@
+import {Component} from 'preact';
 import {useLayoutEffect, useRef} from 'preact/hooks';
 import {dateFontPx, formatDate, timeParts, weatherFontPx, type TimeFormat} from '../lib/clock';
 import type {ClockConfig} from '../lib/storage';
@@ -6,14 +7,18 @@ import {CLOCK_FONT_IDS, fontFamily, nearestWeight} from '../lib/clockfont';
 import type {WeatherView} from '../lib/weather';
 import {RangeGlyph, WeatherGlyph} from './Glyph';
 import {varScope} from '../lib/cssvars';
+import {useClock} from '../hooks/useClock';
 
 /** The clock: the time (with a small AM/PM beside it in 12-hour mode) and the date.
  *  Size, thickness, colour, position and what is shown all come from the settings. */
 export function Clock ({now, format, config, weather}: {now: Date; format: TimeFormat; config: ClockConfig; weather?: WeatherView | null}) {
 	const {time, period} = timeParts(now, format);
 	const ref = useRef<HTMLDivElement>(null);
+	const dateText = config.showDate ? formatDate(now, config.dateFormat) : '';
+	const weatherKey = weather ? `${weather.city || ''}|${weather.main}|${weather.high || ''}|${weather.low || ''}` : '';
 	// p9 whole-pixel text: the position is a whole pixel (from the parent's size) and the centring is a whole-pixel margin, not translateX(-50%), which can land the text on a half pixel
 	useLayoutEffect(() => {
+		const measure = () => {
 		const el = ref.current, par = el && el.parentElement;
 		if (!el || !par) return;
 		const w = el.offsetWidth;
@@ -21,7 +26,14 @@ export function Clock ({now, format, config, weather}: {now: Date; format: TimeF
 		set('left', `${Math.round(par.clientWidth * config.left / 100)}px`);
 		set('top', `${Math.round(par.clientHeight * config.top / 100)}px`);
 		set('marginLeft', config.align === 'left' ? '0px' : `${-(config.align === 'right' ? w : Math.round(w / 2))}px`);
-	});
+		};
+		measure();
+		// F2: the width is wrong while the clock font is still loading: measure once more when it has arrived
+		const fonts = (document as unknown as {fonts?: {status: string; ready: Promise<unknown>}}).fonts;
+		let live = true;
+		if (fonts && fonts.status === 'loading') fonts.ready.then(() => { if (live) measure(); });
+		return () => { live = false; };
+	}, [time, period, dateText, weatherKey, config.left, config.top, config.align, config.size, config.font, config.weight, config.showPeriod, config.dateFont, config.dateSize, config.dateWeight, config.weatherFont, config.weatherSize, config.weatherWeight]);
 	const size = config.size;
 	const info = colorInfo(config.color);
 	const ink = validInk(config.ink);          // P100: a theme's own ink wins over the colour choice
@@ -62,7 +74,7 @@ export function Clock ({now, format, config, weather}: {now: Date; format: TimeF
 				)}
 			</div>
 			{config.showDate && (
-				<div class="clock__date" style={sideStyle(config.dateFont, config.dateSize, dateFontPx(size), config.dateWeight, Math.round(size * 0.16))}>{formatDate(now, config.dateFormat)}</div>
+				<div class="clock__date" style={sideStyle(config.dateFont, config.dateSize, dateFontPx(size), config.dateWeight, Math.round(size * 0.16))}>{dateText}</div>
 			)}
 			{weather && (
 				<div class="clock__weather" style={sideStyle(config.weatherFont, config.weatherSize, weatherFontPx(size), config.weatherWeight, Math.round(size * 0.1))}>
@@ -76,4 +88,27 @@ export function Clock ({now, format, config, weather}: {now: Date; format: TimeF
 			)}
 		</div>
 	);
+}
+
+interface HomeClockProps {
+	paused?: boolean;
+	format: TimeFormat;
+	config: ClockConfig;
+	weather?: WeatherView | null;
+}
+
+function LiveClock ({paused, format, config, weather}: HomeClockProps) {
+	const now = useClock(paused);
+	return <Clock now={now} format={format} config={config} weather={weather} />;
+}
+
+/** Isolates the clock timer from Home so minute ticks never redraw the rows and arrow keys never redraw or measure the clock. */
+export class HomeClock extends Component<HomeClockProps> {
+	shouldComponentUpdate (next: HomeClockProps): boolean {
+		return this.props.paused !== next.paused || this.props.format !== next.format || this.props.config !== next.config || this.props.weather !== next.weather;
+	}
+	render () {
+		const {paused, format, config, weather} = this.props;
+		return <LiveClock paused={paused} format={format} config={config} weather={weather} />;
+	}
 }

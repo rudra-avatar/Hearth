@@ -2,7 +2,8 @@
 // injector and library (public/homehook, from the Input Hook project) start the hook that remaps remote buttons, so no
 // other app is needed. This file writes the script to the TV and runs it. See the script's header for what it does.
 
-import engineSh from '../homehook/homehook.sh?raw';
+import engineShUrl from '../homehook/homehook.sh?rawurl';
+import {loadRaw} from './rawasset';
 import {exec, shellQuote} from './apps';
 import {failureText} from './failure';
 import {writeFileCommands} from './homehookcmd';
@@ -21,7 +22,7 @@ export interface EngineOutcome {
 	text: string;
 }
 
-const lf = (text: string): string => text.replace(/\r\n?/g, '\n');
+
 
 export function parseEngineResult (output: string): EngineResult {
 	const m = /result=(already|started|nofiles|notarget|failed)/.exec(output);
@@ -48,19 +49,28 @@ export function scriptStamp (text: string): string {
 	return `${text.length}-${h.toString(16)}`;
 }
 
-/** Writes the script to the TV (replacing an older copy) and notes its fingerprint. */
+/** Writes the script to the TV. p2c: into a side file that replaces the old script only when it is complete (a page closed or a
+ *  call lost half way left a cut-off script, and the mapped buttons stopped working). The fingerprint is written only then. */
 function installScript (): Promise<void> {
-	const text = lf(engineSh);
-	const pieces = writeFileCommands(ENGINE, text).concat([`printf '%s' '${scriptStamp(text)}' > ${shellQuote(STAMP)}`]);
-	const run = (i: number): Promise<void> => (i >= pieces.length ? Promise.resolve() : exec(`${i === 0 ? `mkdir -p ${shellQuote(ENGINE_DIR)} && ` : ''}${pieces[i]}`, 8000).then(() => run(i + 1)));
-	return run(0);
+	return loadRaw(engineShUrl).then((text) => {
+		const side = shellQuote(`${ENGINE}.new`);
+		const pieces = writeFileCommands(`${ENGINE}.new`, text).concat([`[ "$(wc -c < ${side})" -eq ${text.length} ] && mv -f ${side} ${shellQuote(ENGINE)} && printf '%s' '${scriptStamp(text)}' > ${shellQuote(STAMP)} && echo installed; true`]);
+		const run = (i: number): Promise<void> => exec(`${i === 0 ? `mkdir -p ${shellQuote(ENGINE_DIR)} && ` : ''}${pieces[i]}`, 8000).then((out) => {
+			if (i < pieces.length - 1) return run(i + 1);
+			if (out.indexOf('installed') === -1) throw new Error('the key engine script was not written completely');
+			return undefined;
+		});
+		return run(0);
+	});
 }
 
-/** One short command: is the script on the TV current and the start-up link in place? Then nothing needs writing at start. */
+/** One short command: is the script on the TV whole and current and the start-up link in place? Then nothing needs writing at
+ *  start. Rejects when the TV did not answer: that says nothing about the script, so nothing is written then. */
 function engineCurrent (): Promise<boolean> {
-	const want = scriptStamp(lf(engineSh));
-	return exec(`[ -f ${shellQuote(ENGINE)} ] && [ -e ${shellQuote(LINK)} ] && [ "$(cat ${shellQuote(STAMP)} 2>/dev/null)" = '${want}' ] && echo current; true`, 5000)
-		.then((out) => out.indexOf('current') !== -1, () => false);
+	return loadRaw(engineShUrl).then((text) =>
+		exec(`[ -e ${shellQuote(LINK)} ] && [ "$(wc -c < ${shellQuote(ENGINE)} 2>/dev/null)" -eq ${text.length} ] && [ "$(cat ${shellQuote(STAMP)} 2>/dev/null)" = '${scriptStamp(text)}' ] && echo current; true`, 5000)
+			.then((out) => out.indexOf('current') !== -1)
+	);
 }
 
 /** Starts the key engine unless it is already running in this boot. */
@@ -83,6 +93,15 @@ export function kickEngine (): Promise<boolean> {
 	const began = Date.now();
 	log('engine kick sent');
 	return exec(`[ -f ${shellQuote(ENGINE)} ] && sh ${shellQuote(ENGINE)} boot; true`, 5000).then(() => { log(`engine kick answered after ${Date.now() - began} ms`); return true; }, () => { log(`engine kick failed after ${Date.now() - began} ms`); return false; });
+}
+
+/** G3: runs `homehook.sh start` without rewriting the script (atomic claim in the script prevents double injection with init.d).
+ *  Resolves true when the Homebrew exec service answered, false when it did not answer yet. Never throws. */
+export function kickEngineStart (): Promise<boolean> {
+	if (!isWebOS()) return Promise.resolve(true);
+	const began = Date.now();
+	log('engine start sent');
+	return exec(`[ -f ${shellQuote(ENGINE)} ] && sh ${shellQuote(ENGINE)} start; true`, 12000).then((out) => { log(`engine start answered after ${Date.now() - began} ms: ${parseEngineResult(out)}`); return true; }, () => { log(`engine start failed after ${Date.now() - began} ms`); return false; });
 }
 
 /** Adds or removes the link that starts the engine at every start of the TV. Never throws. */

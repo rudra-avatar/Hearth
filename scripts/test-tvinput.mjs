@@ -1,15 +1,16 @@
 // Tests for src/lib/tvinput.ts (the command that adds the launcher as a TV input).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, chmodSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const out = new URL('../node_modules/.cache-tvinput-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-tvinput-test.mjs', import.meta.url));
 await build({
-	entryPoints: [new URL('../src/lib/tvinput.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+	entryPoints: [fileURLToPath(new URL('../src/lib/tvinput.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
 	plugins: [{name: 'stub-apps', setup (b) { b.onResolve({filter: /^\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'})); b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve("");', loader: 'js'})); }}]
 });
-const t = await import(out);
+const t = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 
@@ -33,7 +34,7 @@ eq(calls.startsWith('-n 1 '), true, 'as a one-shot call');
 eq(calls.includes('"label":"Hearth"'), true, 'with the label the input was added under');
 eq(calls.includes('"pigImage":""'), true, 'and the pigImage field the TV needs');
 eq(calls.includes('getAllInputStatus'), true, 'it also reads the TV\'s input list, for the log');
-eq(JSON.parse(readFileSync(new URL('../public/appinfo.json', import.meta.url).pathname, 'utf8')).supportGIP, true, 'appinfo.json keeps supportGIP (harmless; left alone, user P57)');
+eq(JSON.parse(readFileSync(fileURLToPath(new URL('../public/appinfo.json', import.meta.url)), 'utf8')).supportGIP, true, 'appinfo.json keeps supportGIP (harmless; left alone, user P57)');
 fake('luna-send-pub', '{"returnValue":true}');
 run(t.addInputCommand());
 eq(readFileSync(join(dir, 'calls'), 'utf8').split('\n').filter((l) => l.includes('/addDevice') && l.includes('"label":"Hearth"') && l.includes('"pigImage":""')).length, 1, '2.0.2: the add command calls addDevice with the label and pigImage');

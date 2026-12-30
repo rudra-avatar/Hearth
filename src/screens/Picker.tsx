@@ -5,6 +5,7 @@ import {exec} from '../lib/apps';
 import {MAKE_FOLDER_COMMAND, THEME_FOLDER} from '../lib/themecmd';
 import {LANGUAGE_FOLDER, MAKE_LANGUAGE_FOLDER} from '../lib/langpack';
 import {MAKE_VIDEO_FOLDER, VIDEO_DIR, VIDEO_FILE} from '../lib/videowall';
+import {capsSummary, checkTvVideoFile, loadVideoCaps, type VideoCaps} from '../lib/videocaps';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {PickerIcon} from '../components/Glyph';
 import {NetFolderForm} from './NetFolderForm';
@@ -28,7 +29,7 @@ export type WallpaperChoice =
 	| {mode: 'image'; path: string}
 	| {mode: 'folder'; path: string; recursive?: boolean}
 	| {mode: 'photos'}
-	| {mode: 'online'};          // p58a: the online photo slideshow (wallhaven), wallpaper picker only
+	| {mode: 'online'};          // p58a: the online photo slideshow (wallhaven); p4a: also in the saver picker
 
 interface Props {
 	/** choosing one picture for a source's icon: no default-background or slideshow rows */
@@ -128,7 +129,8 @@ function buildRows (path: string | null, roots: StorageRoot[], entries: DirEntry
 		: {key: 'gradient', kind: 'gradient', label: tt('picker.builtInBackground'), detail: tt('picker.noPictureChangeWhich')};
 	const top = (): PickerRow[] => theme ? [] : saver ? [first,
 		{key: 'photos', kind: 'photos', label: tt('picker.photosSlideshowBuiltIn'), detail: tt('picker.the25PhotosThat')},
-		{key: 'video', kind: 'video', label: tt('picker.builtInVideoScreen'), detail: tt('picker.aVideoThatComes')}
+		{key: 'video', kind: 'video', label: tt('picker.builtInVideoScreen'), detail: tt('picker.aVideoThatComes')},
+		{key: 'online', kind: 'online', label: tt('picker.onlinePhotosSlideshow'), detail: tt('picker.onlineSaverDetail')}
 	] : [first, {key: 'photos', kind: 'photos', label: tt('picker.photosSlideshow'), detail: tt('picker.the25PhotosThat2')},
 		{key: 'online', kind: 'online', label: tt('picker.onlinePhotosSlideshow'), detail: tt('picker.onlinePhotosDetail')}];          // p58a (user 2026-12-08): own row under the built-in photos
 	if (failed) {
@@ -214,6 +216,8 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 	const previewCache = useRef<Map<string, PreviewItem>>(new Map());
 	const [frameUrl, setFrameUrl] = useState<string | null>(null);          // p42: one still frame of the highlighted video file
 	const [frameState, setFrameState] = useState<'' | 'loading' | 'none'>('');
+	const [videoCaps, setVideoCaps] = useState<VideoCaps | null>(null);     // P2c: loaded once when video picker opens
+	const [videoWarn, setVideoWarn] = useState<string[]>([]);
 
 	const rows = buildRows(path, roots, entries, !loading && error !== '', !!forSaver, forIcon ? null : forVideo ? videosFolderRow() : forLanguage ? languagesFolderRow() : forTheme ? themesFolderRow() : forSaver ? SAVER_FOLDER : WALLPAPER_FOLDER, !!forTheme || !!forLanguage || !!forVideo, !!forLanguage, net, showNet, !!forVideo, !!onPhoneUpload && showNet && !forTheme && !forLanguage, !!forIcon).filter((r) => !forIcon || (r.kind !== 'gradient' && r.kind !== 'photos' && r.kind !== 'online' && r.kind !== 'video' && r.kind !== 'slideshow'));
 	const pathKey = path === null ? '' : path;
@@ -270,8 +274,15 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 	}, [currentPicPath, homePreview]);
 
 	const videoPath = forVideo && rows[index] && rows[index].kind === 'theme' && rows[index].path ? (rows[index].path as string) : null;
+	useEffect(() => {          // P2c: read TV video caps once per model|fw|sdk, only when video picker opens
+		if (!forVideo) return undefined;
+		let cancelled = false;
+		loadVideoCaps().then((c) => { if (!cancelled) setVideoCaps(c); }, () => undefined);
+		return () => { cancelled = true; };
+	}, [forVideo]);
 	useEffect(() => {          // p42: a still frame of the highlighted video (made on the TV by gst, one call, not kept); none when the TV cannot make one
 		setFrameUrl((was) => { if (was) releasePicture(was); return null; });
+		setVideoWarn([]);
 		if (!videoPath) { setFrameState(''); return undefined; }
 		setFrameState('loading');
 		let cancelled = false;
@@ -280,9 +291,10 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 				(url) => { if (cancelled) { releasePicture(url); return; } setFrameUrl(url); setFrameState(''); },
 				() => { if (!cancelled) setFrameState('none'); }
 			);
+			if (videoCaps) checkTvVideoFile(videoPath, videoCaps).then((chk) => { if (!cancelled && !chk.ok) setVideoWarn(chk.warnings); }, () => undefined);
 		}, 300);
 		return () => { cancelled = true; clearTimeout(timer); };
-	}, [videoPath]);
+	}, [videoPath, videoCaps]);
 	useEffect(() => () => { setFrameUrl((was) => { if (was) releasePicture(was); return null; }); }, []);
 
 	useEffect(() => {
@@ -447,6 +459,15 @@ export function Picker ({forIcon, forSaver, forTheme, onTheme, forLanguage, onLa
 						<div class="picker__note-title">{tt('picker.beforeYouChoose2')}</div>
 						<div class="picker__note-para">{WALLPAPER_NOTE().map((line) => <div key={line} class="picker__note-line">{line}</div>)}</div>
 					</div>
+				)}
+				{path === null && forVideo && videoCaps && (
+					<div class="picker__note">
+						<div class="picker__note-title">{tt('picker.videoLimits', {model: videoCaps.modelName})}</div>
+						<div class="picker__note-para"><div class="picker__note-line">{tt('picker.videoLimitsText', {caps: capsSummary(videoCaps)})}</div></div>
+					</div>
+				)}
+				{videoWarn.length > 0 && path !== null && (
+					<div class="picker__status picker__status--error">{videoWarn.join(' ')}</div>
 				)}
 				<div class="picker__path">{path === null ? tt('picker.locations') : shortPath(path)}</div>
 				{message && <div class={`picker__status${message.error ? ' picker__status--error' : ''}`}>{message.text}</div>}

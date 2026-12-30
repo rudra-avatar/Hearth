@@ -220,7 +220,7 @@ export interface UserConfig {
 	samHome: boolean;
 	/** the TV's screen saver plays the wallpaper photos (experimental, rooted TVs) */
 	screensaver: boolean;
-	/** folder, picture, GIF or video chosen for the screen saver; '' = follow the wallpaper; '@photos' = the built-in photos; '@video' = the built-in video */
+	/** folder, picture, GIF or video chosen for the screen saver; '' = follow the wallpaper; '@photos' = the built-in photos; '@video' = the built-in video; '@online' = online pictures kept on the TV */
 	screensaverSource: string;
 	/** seconds between pictures in the saver's own slideshow (own setting, not the wallpaper's) */
 	screensaverInterval: number;
@@ -250,6 +250,9 @@ export interface UserConfig {
 	onlineCategory: string;
 	/** p59: where the online photos come from: 'wallhaven' (default, uses the category), 'picsum' or 'bing' (onlinephotos.ts); a new key, old saves read as wallhaven */
 	onlineProvider: string;
+	/** the screen saver's own online provider and category; '' = the same as the wallpaper's */
+	screensaverProvider: string;
+	screensaverCategory: string;
 	iconScale: number;
 	/** how solid the home row's icons are, % */
 	iconOpacity: number;
@@ -308,6 +311,8 @@ export interface UserConfig {
 	showSystem: boolean;
 	/** R10: the Hearth Settings tile is hidden (hold OK on an app opens Settings; Down x5 on Home shows the tile until the next start) */
 	hideSettings: boolean;
+	/** p3c (#89): navigation sounds in all of Hearth (additive, default off) */
+	navSound: boolean;
 	/** 2.3.2 p5a: the Essentials tab is left out of Settings (the chosen rows stay saved) */
 	hideEssentials: boolean;
 	/** w1: also change the wallpaper slideshow while Hearth is in front (off: only after being away and at a restart) */
@@ -432,6 +437,8 @@ export const DEFAULT_CONFIG: UserConfig = {
 	theme: 'black',
 	onlineCategory: DEFAULT_ONLINE_CATEGORY,
 	onlineProvider: DEFAULT_ONLINE_PROVIDER,
+	screensaverProvider: '',
+	screensaverCategory: '',
 	background: 'photo-17',           // P41f/P113: the default photo (fish); shown as "Photo: 1" (P107, P113: labels and list order swapped, ids and files unchanged; photo-20 is now "Photo: 17")
 	iconScale: RANGES.iconScale.def,
 	iconOpacity: RANGES.iconOpacity.def,
@@ -464,6 +471,7 @@ export const DEFAULT_CONFIG: UserConfig = {
 	inputStatus: true,
 	showSystem: false,                // P41c: same
 	hideSettings: false,              // R10: additive, off
+	navSound: false,                  // p3c (#89): additive, off
 	hideEssentials: false,            // 2.3.2 p5a: additive, off (the tab shows)
 	wallpaperInFront: false,          // 2.3.2 w1: additive, off (no change while in front)
 	orderByRecent: false,
@@ -502,12 +510,12 @@ function ranged (value: unknown, name: RangeName): number {
 
 /** p27: switches and values that describe what is installed or set up on THIS TV (helper, Home key, power-on app, saver, keep-ready, remote, video wallpaper): an import never copies them, and the P41f reset leaves them alone. */
 export const TV_STATE_KEYS: readonly (keyof UserConfig)[] = [
-	'replaceHome', 'backReopen', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'passiveHome', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle',
+	'replaceHome', 'backReopen', 'homeApp', 'homeAppPrevious', 'preloadOff', 'keepReady', 'keepRelaunch', 'passiveHome', 'takeoverHome', 'samHome', 'screensaver', 'screensaverSource', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory',
 	'screensaverCare', 'screensaverPowerOff', 'screensaverDim', 'screensaverDimLevel', 'screensaverFit', 'screensaverRecursive', 'powerOnApp', 'powerOnNetwork', 'remoteModel', 'remap', 'remapKept', 'videoWall', 'videoWallPath', 'defaultsV'];
 
 /** Fields left alone by the P41f reset: the user's own apps, order, names and favourites, and everything installed on the TV (TV_STATE_KEYS). p28 (W-J): `favAlign` is a Look row, so the reset now resets it too; `textSize` (System) stays. */
 const KEPT_ON_RESET: readonly (keyof UserConfig)[] = (['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'links', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings', 'hideEssentials'] as (keyof UserConfig)[])
-	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize']);
+	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize', 'navSound']);          // p3c: Reset look leaves navigation sounds as they are
 
 /** P41f: the saved settings with every look, widget, wallpaper, home-row and quiet-mode value at its default. */
 export function withDefaultLook (c: UserConfig): UserConfig {
@@ -523,7 +531,7 @@ export function withImportedSettings (current: UserConfig, imported: unknown): U
 	if (!imported || typeof imported !== 'object' || Array.isArray(imported)) return null;
 	const out = sanitiseConfig(imported as ParsedConfig) as unknown as Record<string, unknown>;
 	const cur = current as unknown as Record<string, unknown>;
-	TV_STATE_KEYS.forEach((k) => { out[k] = cur[k]; });
+	TV_STATE_KEYS.forEach((k) => { if (k !== 'backReopen') out[k] = cur[k]; });          // backReopen is a plain choice (it does nothing without the helper): an import takes it
 	out.defaultsV = DEFAULTS_VERSION;
 	return out as unknown as UserConfig;
 }
@@ -632,7 +640,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		takeoverHome: parsed.takeoverHome === true,
 		samHome: parsed.samHome === true,
 		screensaver: parsed.screensaver !== false,        // P41c: a saved setting without the field (updaters) reads as On
-		screensaverSource: typeof parsed.screensaverSource !== 'string' ? DEFAULT_CONFIG.screensaverSource : (parsed.screensaverSource.charAt(0) === '/' || /^@(photos|video|photo:photo-[0-9][0-9])$/.test(parsed.screensaverSource)) && parsed.screensaverSource.length < 400 ? parsed.screensaverSource : '',   // P41c: the built-in choices (@photos, @video) were dropped on reload before
+		screensaverSource: typeof parsed.screensaverSource !== 'string' ? DEFAULT_CONFIG.screensaverSource : (parsed.screensaverSource.charAt(0) === '/' || /^@(photos|video|online|photo:photo-[0-9][0-9])$/.test(parsed.screensaverSource)) && parsed.screensaverSource.length < 400 ? parsed.screensaverSource : '',   // P41c: the built-in choices (@photos, @video) were dropped on reload before
 		screensaverInterval: typeof parsed.screensaverInterval === 'number' && parsed.screensaverInterval >= 5 && parsed.screensaverInterval <= 3600 ? Math.round(parsed.screensaverInterval) : 60,
 		screensaverShuffle: parsed.screensaverShuffle !== false,
 		screensaverPowerOff: typeof parsed.screensaverPowerOff === 'number' && parsed.screensaverPowerOff >= 0 && parsed.screensaverPowerOff <= 86400 ? (parsed.screensaverPowerOff === 30 ? 60 : Math.round(parsed.screensaverPowerOff)) : (parsed.screensaverPowerOff === undefined ? DEFAULT_CONFIG.screensaverPowerOff : 0),
@@ -644,6 +652,8 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		background: BACKGROUND_IDS.indexOf(parsed.background as string) !== -1 ? (parsed.background as string) : 'theme',
 		onlineCategory: ONLINE_CATEGORIES.indexOf(parsed.onlineCategory as string) !== -1 ? (parsed.onlineCategory as string) : DEFAULT_ONLINE_CATEGORY,
 		onlineProvider: ONLINE_PROVIDERS.indexOf(parsed.onlineProvider as string) !== -1 ? (parsed.onlineProvider as string) : DEFAULT_ONLINE_PROVIDER,
+		screensaverProvider: ONLINE_PROVIDERS.indexOf(parsed.screensaverProvider as string) !== -1 ? (parsed.screensaverProvider as string) : '',
+		screensaverCategory: ONLINE_CATEGORIES.indexOf(parsed.screensaverCategory as string) !== -1 ? (parsed.screensaverCategory as string) : '',
 		iconScale: ranged(parsed.iconScale, 'iconScale'),
 		iconOpacity: ranged(parsed.iconOpacity, 'iconOpacity'),
 		iconGap: ranged(parsed.iconGap, 'iconGap'),
@@ -676,6 +686,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		inputStatus: parsed.inputStatus !== false,   // P41c: a saved setting without the field (updaters) reads as On; an explicit Off stays
 		showSystem: parsed.showSystem !== false,
 		hideSettings: parsed.hideSettings === true,
+		navSound: parsed.navSound === true,
 		hideEssentials: parsed.hideEssentials === true,
 		wallpaperInFront: parsed.wallpaperInFront === true,
 		orderByRecent: parsed.orderByRecent === true,

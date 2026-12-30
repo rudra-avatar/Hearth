@@ -1,8 +1,9 @@
 // Tests for the dark mono icon conversion (src/lib/monoicon.ts).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-monoicon-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/monoicon.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const {monoPixels, smoothAlpha} = await import(out + '?' + Date.now());
+const out = fileURLToPath(new URL('../node_modules/.cache-monoicon-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/monoicon.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const {monoPixels, smoothAlpha} = await import(pathToFileURL(out).href + '?' + Date.now());
 let bad = 0;
 const check = (name, ok) => { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) bad++; };
 const W = 32;

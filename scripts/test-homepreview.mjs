@@ -1,13 +1,14 @@
 // Tests for the Settings home preview (p23b): which rows show it (src/lib/homepreview.ts) and the shared row look (src/lib/homelook.ts).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const stub = {name: 'stub-apps', setup (b) {
 	b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
 	b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v;', loader: 'js'}));
 }};
 const load = async (entry, name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(entry, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error', plugins: [stub]});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(entry, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error', plugins: [stub]});
+	return import(pathToFileURL(out).href);
 };
 const hp = await load('../src/lib/homepreview.ts', 'homepreview');
 const prefs = await load('../src/lib/prefs.ts', 'homepreview-prefs');

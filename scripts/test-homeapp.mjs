@@ -1,13 +1,14 @@
 // Tests for "Set Hearth as the TV's Home app": reading the TV's replies, the messages, and the start-up check's install
 // commands run against a fake TV folder.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, lstatSync, readlinkSync} from 'fs';
 import {tmpdir} from 'os';
 
-const out = new URL('../node_modules/.cache-homeappcmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/homeappcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-homeappcmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/homeappcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 
@@ -36,7 +37,7 @@ let rejected = 0; for (const bad of ["x'; reboot; '", 'a b', '', '$(id)']) { try
 eq(rejected, 4, 'only a plain app id is ever saved (no shell injection)');
 const root = mkdtempSync(tmpdir() + '/homeapp-');
 const onTv = (cmd) => cmd.split(h.HOME_APP_DIR).join(root + '/dir').split(h.HOME_APP_LINK).join(root + '/46-launcher-homeapp');
-const guardSh = readFileSync(new URL('../src/homeapp/guard.sh', import.meta.url).pathname, 'utf8');
+const guardSh = readFileSync(fileURLToPath(new URL('../src/homeapp/guard.sh', import.meta.url)), 'utf8');
 const steps = h.guardSteps(guardSh, 'com.webos.app.fullhome');
 eq(steps[steps.length - 1].name, 'add the start-up link', 'the start-up link is added last, so a half-written check never runs');
 for (const step of steps) execSync(onTv(step.command), {shell: '/bin/sh'});

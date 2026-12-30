@@ -1,13 +1,14 @@
 // Test 122 (src/lib/saverviewcmd.ts, p47): syntax of the command, a run on this machine (reads only; must print view=<file> and write it), the parser and the text.
 // Run: node scripts/test-saverview.mjs (also in npm test). Written in p47, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const out = new URL('../node_modules/.cache-saverview-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/saverviewcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-saverview-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/saverviewcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m, d = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : d); };
 const dir = mkdtempSync(join(tmpdir(), 'sv-'));

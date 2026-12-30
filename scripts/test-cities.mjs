@@ -1,8 +1,9 @@
 // Tests for the city presets (W3): grouped by country, only shipped-language countries, at most 50 per country, Italy and Thailand have 50, data well formed.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const dir = new URL('../node_modules/', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/cities.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: dir + '.cache-cities-test.mjs', platform: 'node', logLevel: 'error'});
-const c = await import(dir + '.cache-cities-test.mjs');
+const dir = fileURLToPath(new URL('../node_modules/', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/cities.ts', import.meta.url))], bundle: true, format: 'esm', outfile: dir + '.cache-cities-test.mjs', platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(dir + '.cache-cities-test.mjs').href);
 let fail = 0;
 const ok = (cond, m) => { if (!cond) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
 

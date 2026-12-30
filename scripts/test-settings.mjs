@@ -1,16 +1,17 @@
 // Tests for the settings model (src/lib/storage.ts, src/lib/prefs.ts).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 
-const out = new URL('../node_modules/.cache-settings-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-settings-test.mjs', import.meta.url));
 await build({
-  entryPoints: [new URL('../src/lib/prefs.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+  entryPoints: [fileURLToPath(new URL('../src/lib/prefs.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub-apps', setup(b) {
     b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
     b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v;', loader: 'js'}));
   }}]
 });
-const storage = await build({entryPoints: [new URL('../src/lib/storage.ts', import.meta.url).pathname], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
-const storageOut = new URL('../node_modules/.cache-storage-test.mjs', import.meta.url).pathname;
+const storage = await build({entryPoints: [fileURLToPath(new URL('../src/lib/storage.ts', import.meta.url))], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
+const storageOut = fileURLToPath(new URL('../node_modules/.cache-storage-test.mjs', import.meta.url));
 (await import('fs')).writeFileSync(storageOut, storage.outputFiles[0].text);
 
 globalThis.window = globalThis.window || {};
@@ -18,8 +19,8 @@ globalThis.window = globalThis.window || {};
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};
 
-const p = await import(out);
-const s = await import(storageOut);
+const p = await import(pathToFileURL(out).href);
+const s = await import(pathToFileURL(storageOut).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const KEY = 'customlauncher-config-v1';
@@ -116,6 +117,15 @@ for (const tab of ['look', 'clock', 'wallpaper', 'system']) {
 }
 const look = p.optionsFor('look', c0);
 eq(look.map((o) => o.id).join(','), 'theme,iconScale,tileShape,iconStyle,iconGap,iconOpacity,rows,scrollSpeed,homeFocus,sideMargin,bottomMargin,homeAlign,inputStatus,showLgHome,showSystem,hideSettings,showLabels,labelColor,labelFont,labelSize,labelWeight,quietSec,quietDimSec,quietDimLevel,quietPowerOff,oledShift,recentsSize,resetLook', 'P35b: the Look tab lists its rows in group order');
+eq(s.DEFAULT_CONFIG.navSound, false, 'p3c: navSound defaults to off');
+eq(p.applyPref(c0, 'navSound', 'ok').navSound, true, 'p3c: navSound toggles on');
+eq(p.applyPref({...c0, navSound: true}, 'navSound', 'ok').navSound, false, 'p3c: navSound toggles off');
+eq(p.resetLook({...c0, navSound: true}).navSound, true, 'p3c: Reset look leaves navSound alone');
+store[KEY] = JSON.stringify({defaultsV: 1, navSound: 'yes'});
+eq(s.loadConfig().navSound, false, 'p3c: invalid navSound falls back to off');
+store[KEY] = JSON.stringify({defaultsV: 1, navSound: true});
+eq(s.loadConfig().navSound, true, 'p3c: navSound true is loaded');
+store[KEY] = '{not json';
 eq(p.applyPref(c0, 'rows', 'ok').rows, 2, 'Rows of apps: 1 -> 2');
 eq(p.applyPref(p.applyPref(c0, 'rows', 'ok'), 'rows', 'ok').rows, 1, 'and 2 -> 1');
 eq(p.applyPref(c0, 'showLabels', 'ok').showLabels, false, 'Show app names switches off');
@@ -138,7 +148,7 @@ store[KEY] = JSON.stringify({defaultsV: 1, iconLight: true}); eq(s.loadConfig().
 store[KEY] = JSON.stringify({defaultsV: 1, iconStyle: 'nope'}); eq([s.loadConfig().iconStyle, s.DEFAULT_CONFIG.iconStyle], ['original', 'original'], 'an unknown icon style falls back to original');
 store[KEY] = JSON.stringify({defaultsV: 1, minimal: true}); eq(s.loadConfig().minimal, true, 'the minimalist choice is read back');
 store[KEY] = JSON.stringify({defaultsV: 1, appEdits: {'a.b': {label: 'X'}, 'c.d': {icon: 'nope'}}}); eq(s.loadConfig().appEdits, {'a.b': {label: 'X'}}, 'app edits are read back and cleaned');
-eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'textSize,settingsExport,settingsImport,updates,updateNotify,language,showEssentials,showDebug,homeKey,remap,numberKeys,passiveHome,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,undoAll', 'the System tab (p55-T5: the undo row is last again, outside every group; p39: it was the last row of group Hearth) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
+eq(p.optionsFor('system', c0).map((o) => o.id).join(','), 'settingsExport,settingsImport,updates,updateNotify,textSize,language,navSound,showEssentials,showDebug,homeKey,remap,numberKeys,passiveHome,tvInput,replaceHome,samHome,powerOnApp,lgLogo,homeApp,preload,keepReady,keepRelaunch,undoAll', 'the System tab (p55-T5: the undo row is last again, outside every group; p39: it was the last row of group Hearth) (P61b2: the Home button row moved to the Remote group): the TV app list first (shown only when not rooted), the helper script, the Home button, the power-on app, the LG logo, the experimental Home app row (P58c) and last the Debug tab switch (the TV-input row, 2.0.2, is one On/Off toggle)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: true}).find((o) => o.id === 'tvInput').valueText, 'On', 'the TV-input row reads On when the TV lists Hearth (2.0.2)');
 eq(p.optionsFor('system', c0, {homeApp: null, homeHook: null, tvInput: false}).find((o) => o.id === 'tvInput').valueText, 'Off', 'and Off when it is not listed');
 eq(p.optionsFor('system', c0).some((o) => o.id === 'tvInput'), true, 'and is shown while the TV has not been asked')
@@ -154,12 +164,12 @@ eq(p.applyPref({...c0, wallpaper: {...c0.wallpaper, intervalSec: 900}}, 'interva
 eq(p.applyPref({...c0, wallpaper: {...c0.wallpaper, intervalSec: 1800}}, 'interval', 'ok').wallpaper.intervalSec, 3600, 'and 30 minutes -> 1 hour');
 eq(p.intervalText(1800), '30 minutes', 'the 30-minute interval reads "30 minutes"');
 // p1: the slideshow interval is "new picture after being away this long"; the old Each visit (0) counts as 1 minute and nothing saved is rewritten
-const aw = await import(await (async () => { const o = new URL('../node_modules/.cache-wallpaperaway-test.mjs', import.meta.url).pathname; await build({entryPoints: [new URL('../src/lib/wallpaperaway.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: o, platform: 'node', logLevel: 'error'}); return o; })());
+const aw = await import(pathToFileURL(await (async () => { const o = fileURLToPath(new URL('../node_modules/.cache-wallpaperaway-test.mjs', import.meta.url)); await build({entryPoints: [fileURLToPath(new URL('../src/lib/wallpaperaway.ts', import.meta.url))], bundle: true, format: 'esm', outfile: o, platform: 'node', logLevel: 'error'}); return o; })()).href);
 eq([0, 10, 60, 300, 3600].map(aw.awayChangeMs), [60000, 10000, 60000, 300000, 3600000], 'away time: saved 0 (old Each visit) = 1 minute, others as saved');
-eq(s.INTERVAL_VALUES.slice(), [60, 300, 900, 1800, 3600], 'the interval choices are 1 min, 5 min, 15 min, 30 min, 1 hour');
+eq(s.INTERVAL_VALUES.slice(), [30, 60, 300, 900, 1800, 3600], 'the interval choices are 30 s, 1 min, 5 min, 15 min, 30 min, 1 hour');
 const ev = {...c0, wallpaper: {...c0.wallpaper, mode: 'folder', path: '/media/x', intervalSec: 0}};
 eq(p.applyPref(ev, 'interval', 'ok').wallpaper.intervalSec, 300, 'a saved Each visit (0) steps like 1 minute: next is 5 minutes');
-eq(p.applyPref(ev, 'interval', 'left').wallpaper.intervalSec, 60, 'a saved Each visit (0) steps back to 1 minute');
+eq(p.applyPref(ev, 'interval', 'left').wallpaper.intervalSec, 30, 'a saved Each visit (0) steps back to 30 seconds');
 eq(ev.wallpaper.intervalSec, 0, 'the saved 0 itself is untouched until the row is changed');
 eq(p.intervalText(60), '1 minute', 'interval text');
 eq(p.intervalText(3600), '1 hour', 'interval text hour');
@@ -303,19 +313,19 @@ eq(p.resetLook({...c0, clock: {...c0.clock, color: 'black', opacity: 30}}).clock
 
 // P83: while root has failed, System keeps only the SSAP row and the Debug switch, with no group header
 {
-  const both = new URL('../node_modules/.cache-settings-p83.mjs', import.meta.url).pathname;
-  await build({stdin: {contents: "export * from './src/lib/prefs'; export {noteExec, resetRootState} from './src/lib/failure';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts'},
+  const both = fileURLToPath(new URL('../node_modules/.cache-settings-p83.mjs', import.meta.url));
+  await build({stdin: {contents: "export * from './src/lib/prefs'; export {noteExec, resetRootState} from './src/lib/failure';", resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'ts'},
     bundle: true, format: 'esm', outfile: both, platform: 'node', logLevel: 'error',
     plugins: [{name: 'stub-apps', setup(b) {
       b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
       b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v;', loader: 'js'}));
     }}]});
-  const q = await import(both);
+  const q = await import(pathToFileURL(both).href);
   const ids = (info) => q.optionsFor('system', c0, info, '').map((o) => o.id).join(',');
   q.resetRootState();
   eq(ids().includes('keepReady') || ids().includes('group:system:Memory'), true, 'P83: root unknown: the root groups show');
   q.noteExec(new Error('Service does not exist'));
-  eq(ids(), 'textSize,updates,updateNotify,language,showEssentials,showDebug,numberKeys,tvApps,noRootGuide', 'P83/T0/P92 (p21, p3): root failed: the text size, the update rows, language, the Debug switch, number keys, the SSAP row and the no-root guide, no group headers');
+  eq(ids(), 'updates,updateNotify,textSize,language,navSound,showEssentials,showDebug,numberKeys,tvApps,noRootGuide', 'P83/T0/P92 (p21, p3): root failed: the text size, the update rows, language, the Debug switch, number keys, the SSAP row and the no-root guide, no group headers');
   q.noteExec();
   eq(ids().includes('group:system:Memory'), true, 'P83: root works again: the groups return');
   q.resetRootState();

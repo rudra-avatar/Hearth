@@ -1,9 +1,10 @@
 // p24: the pointer edge-scroll factor follows the row scroll speed (Medium = 1, the old speed).   Run: node scripts/test-scrollspeed.mjs
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-scrollspeed-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/scrollspeed.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+const out = fileURLToPath(new URL('../node_modules/.cache-scrollspeed-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/scrollspeed.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub', setup(b) { b.onResolve({filter: /\.\.\/i18n$/}, (a) => ({path: a.path, namespace: 'stub'})); b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const td = (k) => k;'}))}}]});
-const {edgeSpeedFactor, repeatInterval, SCROLL_SPEED_IDS} = await import(out);
+const {edgeSpeedFactor, repeatInterval, SCROLL_SPEED_IDS} = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m) => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m); };
 ok(edgeSpeedFactor('medium') === 1, 'Medium keeps the old pointer speed (factor 1)');

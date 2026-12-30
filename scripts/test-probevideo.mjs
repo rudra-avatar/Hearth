@@ -1,14 +1,15 @@
 // Tests 88-93 (src/lib/probevideocmd.ts): CPU command (sh -n and a fake /proc/stat run is not possible, so syntax and parser), file name
 // parser, summaries. Run: node scripts/test-probevideo.mjs (also in npm test). Written in p8, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, rmSync, existsSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probevideocmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probevideocmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const v = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probevideocmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probevideocmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const v = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
 const has = (t, re, m) => { const ok = re.test(t); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${String(t).slice(0, 300)})`); };

@@ -1,14 +1,15 @@
 // Test 99 (src/lib/probesaverreportcmd.ts): syntax of the command, a run on a machine without the saver (must print shown=none and write the report), the parser and the text.
 // Run: node scripts/test-probesaverreport.mjs (also in npm test). Written in p13, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probesaverreport-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probesaverreportcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probesaverreport-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probesaverreportcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m, d = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : d); };
 const dir = mkdtempSync(join(tmpdir(), 'psr-'));

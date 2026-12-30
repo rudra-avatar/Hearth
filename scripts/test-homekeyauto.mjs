@@ -1,8 +1,9 @@
 // Tests for K1 (src/lib/homekeycore.ts): automatic Home button mapping pick.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-homekeyauto-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/homekeycore.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-homekeyauto-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/homekeycore.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const seen = (...codes) => codes.map((code) => ({code, count: 2}));

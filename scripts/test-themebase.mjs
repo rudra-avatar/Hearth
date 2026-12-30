@@ -1,11 +1,12 @@
 // Tests for src/lib/zipwrite.ts and src/lib/themebase.ts (P97: theme base zip).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {execSync} from 'child_process';
-const root = new URL('..', import.meta.url).pathname;
-const bundle = async (entry, name) => { const out = path.join(root, 'node_modules', name); await build({entryPoints: [path.join(root, entry)], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'}); return import(out); };
+const root = fileURLToPath(new URL('..', import.meta.url));
+const bundle = async (entry, name) => { const out = path.join(root, 'node_modules', name); await build({entryPoints: [path.join(root, entry)], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'}); return import(pathToFileURL(out).href); };
 const z = await bundle('src/lib/zipwrite.ts', '.cache-zipwrite-test.mjs');
 const b = await bundle('src/lib/themebase.ts', '.cache-themebase-test.mjs');
 const f = await bundle('src/lib/themefile.ts', '.cache-themefile-test2.mjs');

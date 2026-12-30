@@ -1,14 +1,15 @@
 // Tests for the string table (src/i18n, T1): t/td lookups, placeholders, language merge with English fallback,
 // and that every Settings row in src/lib/prefs.ts has its label and description in en.ts.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const bundle = async (entry, name) => {
-  const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-  await build({stdin: {contents: entry, resolveDir: new URL('../src/', import.meta.url).pathname, loader: 'ts'}, bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+  const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+  await build({stdin: {contents: entry, resolveDir: fileURLToPath(new URL('../src/', import.meta.url)), loader: 'ts'}, bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
     plugins: [{name: 'stub-apps', setup(b) {
       b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
       b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v;', loader: 'js'}));
     }}]});
-  return import(out);
+  return import(pathToFileURL(out).href);
 };
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }};
@@ -33,7 +34,7 @@ eq(p.PREFS.map((x) => x.group).filter((g, i, a) => g && a.indexOf(g) === i && !(
 eq(Object.keys(e.en).filter((k) => (e.en[k].match(/\{(\w+)\}/g) || []).length === 0 && /\{|\}/.test(e.en[k])), [], 'no stray braces in texts');
 eq(Object.keys(e.en).filter((k) => !/^[a-zA-Z0-9. -]+$/.test(k)), [], 'keys use letters, digits, dots, spaces and hyphens only (group and background ids)');
 import {readdirSync, readFileSync} from 'node:fs';
-const files = []; (function walk (d) { readdirSync(d, {withFileTypes: true}).forEach((x) => { const f = d + '/' + x.name; if (x.isDirectory()) walk(f); else if (/\.tsx?$/.test(x.name) && !/i18n\/en\.ts$/.test(f)) files.push(f); }); })(new URL('../src', import.meta.url).pathname);
+const files = []; (function walk (d) { readdirSync(d, {withFileTypes: true}).forEach((x) => { const f = d + '/' + x.name; if (x.isDirectory()) walk(f); else if (/\.tsx?$/.test(x.name) && !/i18n\/en\.ts$/.test(f)) files.push(f); }); })(fileURLToPath(new URL('../src', import.meta.url)));
 const missing = [];
 files.forEach((f) => { const src = readFileSync(f, 'utf8'); for (const m of src.matchAll(/\btt\('([^']+)'/g)) if (!(m[1] in e.en)) missing.push(f.split('/src/')[1] + ': ' + m[1]); });
 eq(missing, [], 'every tt(key) used in the source exists in en.ts');

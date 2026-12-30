@@ -101,3 +101,12 @@ The folder `homehook` of the install holds two unmodified programs taken from th
 
 The source code of the GPL-3.0 library is at https://github.com/sundermann/inputhookpp and, with the changes made for Input Hook, at https://github.com/Simon34545/lginputhook (the same programs this install carries). Anyone may ask the Hearth maintainer for a copy as well. The original idea of the hook is by Informatic (the `inputhook` script).
 
+## Online photo sources (fetched when you choose them, none are shipped)
+
+- [WordPress Photo Directory](https://wordpress.org/photos/): photos published under CC0.
+- [Minimalistic Wallpaper Collection](https://github.com/DenverCoder1/minimalistic-wallpaper-collection), kept by DenverCoder1: its README claims no rights to the pictures, which belong to their artists.
+
+## Navigation sounds (optional, off by default)
+
+`src/lib/navsound.ts` embeds two unmodified UI sound effects from the Android Open Source Project (`platform/frameworks/base/data/sounds/effects/ogg/`): `Effect_Tick_48k.ogg` (move/back) and `KeypressReturn.ogg` (select/open). Licensed under Apache-2.0, Copyright The Android Open Source Project. Decoded lazily only when *Navigation sounds* is turned on.
+

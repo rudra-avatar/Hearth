@@ -1,4 +1,5 @@
 // K1: the button action script (src/lib/keyactcmd.ts) run on a fake luna-send, and the bind command round trip.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
@@ -8,9 +9,9 @@ import {join} from 'node:path';
 let fail = 0;
 const eq = (a, b, name) => { const x = JSON.stringify(a); const y = JSON.stringify(b); if (x === y) console.log('ok   ' + name); else { fail++; console.log(`FAIL ${name}\n  got  ${x}\n  want ${y}`); } };
 
-const out = new URL('../node_modules/.cache-keyact-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/keyactcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const k = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-keyact-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/keyactcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const k = await import(pathToFileURL(out).href);
 
 eq(k.keyActionId(k.keyActionCommand('energy')), 'energy', 'a bind command reads back as its action');
 eq(k.keyActionId('sh /tmp/other.sh energy'), null, 'a foreign command is no action');

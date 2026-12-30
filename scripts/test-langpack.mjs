@@ -1,13 +1,14 @@
 // Tests for language files (T2b): validation against the English table, the shell read, keeping/applying/removing a pack,
 // and that docs/languages/en.json is the current English table.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {readFileSync} from 'node:fs';
 import {baseFileText} from './gen-language-base.mjs';
 import {readBundled, indexText} from './gen-bundled-languages.mjs';
 
-const out = new URL('../node_modules/.cache-langpack-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-langpack-test.mjs', import.meta.url));
 await build({
-  stdin: {contents: "export * from './lib/langpack'; export * from './i18n/pack'; export * from './i18n'; export {en} from './i18n/en';", resolveDir: new URL('../src', import.meta.url).pathname, loader: 'ts'},
+  stdin: {contents: "export * from './lib/langpack'; export * from './i18n/pack'; export * from './i18n'; export {en} from './i18n/en';", resolveDir: fileURLToPath(new URL('../src', import.meta.url)), loader: 'ts'},
   bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub-apps', setup(b) {
     b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
@@ -16,7 +17,7 @@ await build({
 });
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};
-const m = await import(out);
+const m = await import(pathToFileURL(out).href);
 let fails = 0;
 const eq = (a, b, msg) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.log('FAIL', msg, JSON.stringify(a), '!==', JSON.stringify(b)); } else console.log('ok  ', msg); };
 const pack = (o) => JSON.stringify({format: 1, language: 'Testsprache', code: 'de', strings: {'pref.theme.label': 'Thema'}, ...o});

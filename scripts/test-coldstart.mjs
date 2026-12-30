@@ -1,7 +1,8 @@
 // Tests for H3a (src/lib/coldstart.ts): the marker file that says an app was opened since the TV started.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-coldstart-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/coldstart.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+const out = fileURLToPath(new URL('../node_modules/.cache-coldstart-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/coldstart.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stubs', setup(b) {
     b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps', namespace: 'stub'}));
     b.onResolve({filter: /\.\/luna$/}, () => ({path: 'luna', namespace: 'stub'}));
@@ -10,7 +11,7 @@ await build({entryPoints: [new URL('../src/lib/coldstart.ts', import.meta.url).p
     b.onLoad({filter: /^apps$/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve("");', loader: 'js'}));
     b.onLoad({filter: /^luna$/, namespace: 'stub'}, () => ({contents: 'export const isWebOS = () => false;', loader: 'js'}));
   }}]});
-const c = await import(out);
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 eq(c.parseMarker('1\n'), true, 'marker found');

@@ -1,13 +1,14 @@
 // Test 144 (src/lib/samrepaircmd.ts): syntax of the command, a run against a fake takeover folder, the parser and the text. Run: node scripts/test-samrepaircmd.mjs (also in npm test). Written in p52b-3.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, mkdirSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-samrepair-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/samrepaircmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-samrepair-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/samrepaircmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m, d = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : d); };
 const dir = mkdtempSync(join(tmpdir(), 'srl-'));

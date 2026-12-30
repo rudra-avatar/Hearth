@@ -1,11 +1,12 @@
 // Tests for src/lib/themeapply.ts and the theme fonts in src/lib/clockfont.ts (P80).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-themeapply-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/themeapply.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const outFont = new URL('../node_modules/.cache-themeapply-font.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/clockfont.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: outFont, platform: 'node', logLevel: 'error'});
-const t = await import(out);
-const f = await import(outFont);   // note: a second bundle, so it has its own font lists; the apply bundle has its own too
+const out = fileURLToPath(new URL('../node_modules/.cache-themeapply-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/themeapply.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const outFont = fileURLToPath(new URL('../node_modules/.cache-themeapply-font.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/clockfont.ts', import.meta.url))], bundle: true, format: 'esm', outfile: outFont, platform: 'node', logLevel: 'error'});
+const t = await import(pathToFileURL(out).href);
+const f = await import(pathToFileURL(outFont).href);   // note: a second bundle, so it has its own font lists; the apply bundle has its own too
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 

@@ -1,12 +1,13 @@
 // p38b: picker preview small-copy helpers (src/lib/previewscale.ts). Written in p38b, NOT run yet (uses a fake gst-launch-1.0).
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, chmodSync, mkdirSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const out = new URL('../node_modules/.cache-previewscale-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/previewscale.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-previewscale-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/previewscale.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
 eq([c.decoderFor('/a/b.JPG'), c.decoderFor('x.jpeg'), c.decoderFor('x.png'), c.decoderFor('x.webp'), c.decoderFor('x')], ['jpegdec', 'jpegdec', 'pngdec ! videoconvert', null, null], 'decoders');

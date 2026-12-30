@@ -1,14 +1,15 @@
 // Debug phase (2.2.1): random garbage in every saved setting must never throw in loadConfig / withImportedSettings, and the result
 // must keep the type of every default (a launcher that cannot read its own saved settings does not start).   Run: node scripts/test-fuzzconfig.mjs
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {writeFileSync} from 'fs';
 
-const r = await build({entryPoints: [new URL('../src/lib/storage.ts', import.meta.url).pathname], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
-const outFile = new URL('../node_modules/.cache-fuzzconfig-test.mjs', import.meta.url).pathname;
+const r = await build({entryPoints: [fileURLToPath(new URL('../src/lib/storage.ts', import.meta.url))], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
+const outFile = fileURLToPath(new URL('../node_modules/.cache-fuzzconfig-test.mjs', import.meta.url));
 writeFileSync(outFile, r.outputFiles[0].text);
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};
-const s = await import(outFile);
+const s = await import(pathToFileURL(outFile).href);
 const KEY = 'customlauncher-config-v1';
 let seed = 12345;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

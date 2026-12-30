@@ -1,12 +1,13 @@
 // p29: every weight a bundled font offers in the thickness rows has a font file for it, and no file is left unused.   Run: node scripts/test-fontweights.mjs
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {readFileSync, writeFileSync, existsSync} from 'fs';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const r = await build({entryPoints: [root + 'src/lib/clockfont.ts'], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
 const outFile = root + 'node_modules/.cache-fontweights-test.mjs';
 writeFileSync(outFile, r.outputFiles[0].text);
-const f = await import(outFile);
+const f = await import(pathToFileURL(outFile).href);
 let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
 

@@ -1,11 +1,12 @@
 // L4: no visible English text may be written directly in the code (it would stay English in a translated language), and every
 // literal key given to t()/td()/tt() must exist in src/i18n/en.ts.   Run: npm test   (list: node scripts/lang-scan.mjs --list)
+import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 let fail = 0;
-const root = new URL('../src/', import.meta.url).pathname;
-try { execFileSync('node', [new URL('./lang-scan.mjs', import.meta.url).pathname], {stdio: 'pipe'}); console.log('ok   no unlisted English text in the code'); }
+const root = fileURLToPath(new URL('../src/', import.meta.url));
+try { execFileSync('node', [fileURLToPath(new URL('./lang-scan.mjs', import.meta.url))], {stdio: 'pipe'}); console.log('ok   no unlisted English text in the code'); }
 catch (e) { fail++; console.log('FAIL texts in the code that bypass the string table (run: node scripts/lang-scan.mjs --list):\n' + String(e.stdout || e.message).slice(0, 2000)); }
 const body = readFileSync(root + 'i18n/en.ts', 'utf8');
 const en = new Function('return (' + body.slice(body.indexOf('export const en = ') + 18, body.indexOf('} as const;') + 1) + ');')();

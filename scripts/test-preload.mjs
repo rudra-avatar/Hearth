@@ -1,13 +1,14 @@
 // "LG preloaded apps" (P38b): the pure helpers and the script replayed on a fake TV folder.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {existsSync, mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, chmodSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-preload-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/preloadcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-preload-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/preloadcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(b)})`); };
 
@@ -21,11 +22,14 @@ const list = [
 	{id: 'ghost.app', isEnabled: true, requiredMemory: 10}
 ];
 const call = (l) => JSON.stringify({configs: {[p.PRELOAD_KEY]: l}});
-const output = (offText, lgList, nowList, running) => `${offText}\n@@lg\n${lgList ? call(lgList) : ''}\n@@list\n${JSON.stringify({configs: {[p.PRELOAD_KEY]: nowList}, returnValue: true})}\n@@running\n${JSON.stringify({running: running.map((id) => ({id})), returnValue: true})}\n[exit 0]\n`;
+const output = (offText, lgList, nowList, running) => `${offText}\n@@lg\n${lgList ? call(lgList) : ''}\n@@list\n${JSON.stringify({configs: {[p.PRELOAD_KEY]: nowList}, returnValue: true})}\n@@policy\n\n@@running\n${JSON.stringify({running: running.map((id) => ({id})), returnValue: true})}\n[exit 0]\n`;
 const titles = {'youtube.leanback.v4': 'YouTube', netflix: 'Netflix', amazon: 'Prime Video', 'com.webos.app.home': 'Home', airplay: 'AirPlay'};
 
 const r0 = p.parseRead(output('', null, list, ['netflix']));
 eq([r0.state.off, r0.state.lg, r0.list.length, r0.running], [[], null, 6, ['netflix']], 'a fresh read: nothing off, no saved LG list, six entries, one running');
+eq([r0.source, p.driftedList(r0), p.parseTitles(JSON.stringify({apps: [{id: 'google.assistant', title: 'Google Assistant'}]}))['google.assistant']], ['configd', null, 'Google Assistant'], 'configd is the source, nothing drifted, names from the TV list');
+const r11 = p.parseRead(`\n@@lg\n\n@@list\n{"returnValue":false}\n@@policy\n${JSON.stringify({applications: list, returnValue: true})}\n@@running\n{}\n`);
+eq([r11.source, r11.list.length, p.planChange(r11, 'netflix', true).want], ['policy', 6, ''], 'no configd list: the manager\'s own is read and no list is written');
 eq(p.offeredApps(r0, titles).map((a) => [a.id, a.memoryMb, a.off, a.loaded]), [['netflix', 150, false, true], ['youtube.leanback.v4', 180, false, false]], 'offered: installed, preloaded by LG, not essential (Home, AirPlay), sorted by name; Prime Video (LG does not preload) and the app with no title are left out');
 eq(p.parseRead('nonsense').list, null, 'garbage reads as no list');
 eq(p.parseRead('\n@@lg\n\n@@list\n{"returnValue": false}\n@@running\n{}\n').list, null, 'a TV with no such list reads as unsupported');
@@ -66,12 +70,12 @@ const root = mkdtempSync(join(tmpdir(), 'pl-'));
 const dir = join(root, 'dir'), link = join(root, 'init', '50-launcher-preload'), app = join(root, 'app');
 mkdirSync(dir); mkdirSync(app);
 writeFileSync(join(app, 'appinfo.json'), '{}');
-const script = new URL('../src/preload/preload.sh', import.meta.url).pathname;
+const script = fileURLToPath(new URL('../src/preload/preload.sh', import.meta.url));
 execSync(`cp '${script}' '${dir}/preload.sh'`);
 const calls = join(root, 'calls');
 writeFileSync(join(root, 'luna'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\nif [ -f '${root}/refuse' ]; then echo '{"returnValue": false}'; else echo '{"returnValue": true}'; fi\n`);
 chmodSync(join(root, 'luna'), 0o755);
-const env = `DIR='${dir}' LINK='${link}' LAUNCHER='${app}' LOG='${root}/log' LUNA_SEND='${root}/luna' NAP=true`;
+const env = `DRY_RUN=1 WATCH_PID='${root}/watch.pid' DONE='${root}/done' DIR='${dir}' LINK='${link}' LAUNCHER='${app}' LOG='${root}/log' LUNA_SEND='${root}/luna' NAP=true`;
 const sh = (args) => execSync(`${env} sh '${dir}/preload.sh' ${args}`, {shell: '/bin/sh'}).toString();
 const stage = (pl) => {
 	writeFileSync(join(dir, 'want.json.new'), pl.want);

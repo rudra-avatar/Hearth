@@ -1,8 +1,9 @@
 // Tests for src/lib/backupcore.ts (p56c1: settings backup format 2 and its extras file).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-backup-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/backupcore.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const b = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-backup-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/backupcore.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const b = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, c, m) => { const ok = JSON.stringify(a) === JSON.stringify(c); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(c)); } else console.log('ok  ', m); };
 

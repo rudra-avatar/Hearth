@@ -1,8 +1,9 @@
 // Boot guard S3a (src/lib/bootguardcmd.ts): state, decisions, revert plan, marker text. S3c (src/lib/bootguardflow.ts): what the page does with the marker.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-bootguard-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/bootguardcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-bootguard-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/bootguardcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const E = c.EMPTY_GUARD;
@@ -40,9 +41,9 @@ eq(c.parseGuard(''), E, 'empty marker gives the empty state');
 eq(c.serializeGuard(round), 'input=1\npowerOn=0\ntries=2\nreverted=0\n', 'marker text is plain key=value lines');
 
 // ----- S3c: bootguardflow.ts -----
-const outFlow = new URL('../node_modules/.cache-bootguardflow-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/bootguardflow.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: outFlow, platform: 'node', logLevel: 'error'});
-const f = await import(outFlow);
+const outFlow = fileURLToPath(new URL('../node_modules/.cache-bootguardflow-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/bootguardflow.ts', import.meta.url))], bundle: true, format: 'esm', outfile: outFlow, platform: 'node', logLevel: 'error'});
+const f = await import(pathToFileURL(outFlow).href);
 const none = '';
 const inOn = c.serializeGuard({input: true, powerOn: false, tries: 0, reverted: false});
 const bothOn = c.serializeGuard({input: true, powerOn: true, tries: 0, reverted: false});

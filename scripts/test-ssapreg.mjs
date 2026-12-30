@@ -1,9 +1,10 @@
 // S1: the SSAP register messages (new and old form) and the close-error marker.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 
-const out = new URL('../node_modules/.cache-ssapreg-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/ssapreg.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const s = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-ssapreg-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/ssapreg.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const s = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 

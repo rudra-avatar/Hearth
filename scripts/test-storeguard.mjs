@@ -1,6 +1,7 @@
 // Tests for 2.0.3 I2 (src/lib/storeguard.ts + saveConfig/loadConfig in storage.ts): a full store frees rebuildable caches in order, never settings.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = (n) => new URL('../node_modules/.cache-storeguard-' + n + '.mjs', import.meta.url).pathname;
+const out = (n) => fileURLToPath(new URL('../node_modules/.cache-storeguard-' + n + '.mjs', import.meta.url));
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 // fake localStorage with a quota in characters (key + value)
@@ -16,8 +17,8 @@ function fake (quota) {
 		_m: m
 	};
 }
-await build({entryPoints: [new URL('../src/lib/storeguard.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out('g'), platform: 'node', logLevel: 'error'});
-const g = await import(out('g'));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/storeguard.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out('g'), platform: 'node', logLevel: 'error'});
+const g = await import(pathToFileURL(out('g')).href);
 const fill = (s, k, n) => s.setItem(k, 'x'.repeat(n));
 { // fits at once: nothing freed
 	const s = fake(1000); fill(s, 'hearth-mono-v3', 300);
@@ -50,8 +51,8 @@ const fill = (s, k, n) => s.setItem(k, 'x'.repeat(n));
 	const rep = g.storeReport(s); eq(rep.length, 2, 'report: two lines'); eq(rep[0].indexOf('3 keys') !== -1, true, 'report: key count'); eq(rep[1].indexOf('mono:3k') !== -1, true, 'report: largest key first, short name'); }
 // storage.ts: saveConfig / loadConfig with a fake global localStorage
 const ls = fake(3000); globalThis.localStorage = ls;
-await build({entryPoints: [new URL('../src/lib/storage.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out('s'), platform: 'node', logLevel: 'error', define: {__LEGACY__: 'false', __WEATHER__: 'true'}});
-const st = await import(out('s'));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/storage.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out('s'), platform: 'node', logLevel: 'error', define: {__LEGACY__: 'false', __WEATHER__: 'true'}});
+const st = await import(pathToFileURL(out('s')).href);
 fill(ls, 'hearth-mono-v3', 2900);
 const cfg = {...st.DEFAULT_CONFIG};
 let told = 0; st.setSaveFailHandler(() => { told++; });

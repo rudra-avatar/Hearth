@@ -15,5 +15,7 @@ ok(resets.length === 1, 'exactly one setHomeResets call in the relaunch handler 
 ok(resets.every((l) => /inFront && homeKey\b/.test(l) && !/twice/.test(l)), 'that call is gated on a seen Home key (inFront && homeKey), never on `twice`');
 ok(/const homePress = inFront && screenRef\.current !== 'home' && \(homeKey \|\| twice\)/.test(body), 'leaving a screen still accepts key or twice (p33e)');
 ok(/home: relaunch while in front, highlight kept/.test(body), 'the "highlight kept" log line exists');
+ok(resets.every((l) => /!sameKey/.test(l)), '2.3.5 P3: one restart per Home key press (a second relaunch must not move back)');
+ok(/RETURN_PRESS_MS\) \{ usedHomeKey\.current/.test(body), 'F2: the press that brought Hearth back is not counted again');
 console.log(bad ? `test-homerelaunch: ${bad} of ${n} FAILED` : `test-homerelaunch: ${n} ok`);
 process.exit(bad ? 1 : 0);

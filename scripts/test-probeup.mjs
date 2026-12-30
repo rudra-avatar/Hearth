@@ -1,15 +1,16 @@
 // Tests 94-96 (src/lib/probeupcmd.ts): syntax of every script, parsers, and a real run of both listeners on 127.0.0.1 (node and python3,
 // when present): page GET, wrong token, non-JPEG refused, JPEG saved, second upload refused. Run: node scripts/test-probeup.mjs (also in
 // npm test). Written in p9, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync, spawn} from 'child_process';
 import {mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync, existsSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probeupcmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probeupcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const u = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probeupcmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probeupcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const u = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
 const has = (t, re, m) => { const ok = re.test(t); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${String(t).slice(0, 300)})`); };

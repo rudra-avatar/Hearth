@@ -1,13 +1,14 @@
 // Tests for "When the TV turns on, open…": the start-up file it builds, reading the TV's status, the messages, and the
 // install / remove commands run against a fake TV folder.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync} from 'fs';
 import {tmpdir} from 'os';
 
-const out = new URL('../node_modules/.cache-poweroncmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/poweroncmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-poweroncmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/poweroncmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 
@@ -122,7 +123,7 @@ const sh = (cmd) => execSync(onTv(cmd), {shell: '/bin/sh'}).toString();
 mkdirSync(root + '/init.d'); mkdirSync(root + '/prefs'); mkdirSync(root + '/etc');
 writeFileSync(root + '/etc/bootd.json', stock);
 writeFileSync(root + '/bootd', `ELF ... ${root}/prefs/bootd.json ...`);     // the path as onTv() rewrites it
-const guardSh = readFileSync(new URL('../src/poweron/guard.sh', import.meta.url).pathname, 'utf8');
+const guardSh = readFileSync(fileURLToPath(new URL('../src/poweron/guard.sh', import.meta.url)), 'utf8');
 const read = () => h.parseStatus(sh(h.STATUS_COMMAND));
 
 eq(read().supported, true, 'the fake TV has it');

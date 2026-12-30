@@ -1,14 +1,15 @@
 // Tests 68-70 (src/lib/probelinkcmd.ts): the page/icon parser, the picture sniffer and the scripts on a fake TV
 // (fake curl, base64 binary). Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probelink-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probelinkcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probelink-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probelinkcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(b)})`); };
 const has = (text, re, m) => { const ok = re.test(text); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${String(text).slice(0, 300)})`); };

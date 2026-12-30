@@ -21,6 +21,8 @@ A fast, calm home screen for LG webOS TVs (webOS 3 to 26): a clock, the weather 
 
 No Homebrew Channel, or not rooted? [Install the file yourself](https://rudra-avatar.github.io/Hearth/guide/install/).
 
+**webOS 4.10:** if an update stops at 75 %, install the new version [once by hand](https://rudra-avatar.github.io/Hearth/guide/install/#webos-410-update-stuck-at-75) (rooted).
+
 ## What you get
 
 | Feature | Needs root? |
@@ -108,7 +110,10 @@ Follow [Replace LG Home](https://rudra-avatar.github.io/Hearth/features/replace-
 - **itsempty77**, issue #47: the report and photos of Hearth drawn too large on a 1280x720 TV, which led to the screen fit in 2.1.5.
 - **James18232**, issue #36: the debugging on a webOS 3.4.3 TV that found how the LG Home tile and button job can work there (sending the Home key) and which remote device takes it.
 - **simbasjungles**, free-my-tv pull request #285: the fix for the "1008" error that newer LG firmware gives a web page's connection to the TV's remote-control service (SSAP): a small packaged service connects with the right origin. Hearth's helper service `tld.my.customlauncher.ssap` follows that idea and is written in Hearth's own code; it is what makes the app list work without root on webOS 11.2.
-- **nhsqr**, pull request #85: *When the TV turns on, open…* on webOS 3 TVs without a list of power-on reasons.
+- **nhsqr**, pull requests #85 and #87: *When the TV turns on, open…* on webOS 3 TVs without a list of power-on reasons (#85), and HDMI-CEC device names on webOS 3 (#87).
+- **Tiaguituh05**, issue #90 and pull request #91: HDMI shortcuts that wake a player behind a soundbar or receiver.
+- **JuhaFIN1**, issue #86: the cause of the update stuck at 75 % on webOS 4.10.
+- **Adorald**, issues #88 and #89: the request for navigation sounds.
 - **maxxaminternet**, issue #84: the report about the wallpaper slideshow.
 - **kitsuned**, issue #81: the request to keep *TV input* and *SAM takeover* away from webOS 3.
 - **Chralekin**, issue #83: the request for a remote button that opens Hearth's Settings.
@@ -131,6 +136,8 @@ Follow [Replace LG Home](https://rudra-avatar.github.io/Hearth/features/replace-
 - **[Lightkeeper](https://github.com/chiotas/lightkeeper)** by Francesco Gola (MIT): the ideas for *Back from the last app opens Hearth* and for scaling the screen up on webOS 3. Hearth's code is its own.
 - **[Home Chooser](https://repo.webosbrew.org/apps/org.webosbrew.homechooser/)** (webOS Brew): another way to make Hearth open on the Home button.
 - **Clean Your TV:** the idea of reading the app list through LG's remote-control service.
+- **Online photos:** [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing-Wallpaper-Archive](https://github.com/npanuhin/Bing-Wallpaper-Archive), [WordPress Photo Directory](https://wordpress.org/photos/) and DenverCoder1's [Minimalistic Wallpaper Collection](https://github.com/DenverCoder1/minimalistic-wallpaper-collection). The pictures belong to their authors.
+- **Navigation sounds:** Android Open Source Project (Apache-2.0).
 - **Photos:** the 25 bundled photos are public-domain photos supplied by the maintainer, resized to 1920x1080.
 - **[Night Stock Videos by Vecteezy](https://www.vecteezy.com/free-videos/night):** the short fireplace clip used by the built-in video screen saver.
 - Weather data: [Open-Meteo](https://open-meteo.com) (free for non-commercial use, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

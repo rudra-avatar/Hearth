@@ -1,13 +1,14 @@
 // p27 (W-C, W-F): settings import goes through the loadConfig sanitiser and never copies TV-state values.   Run: node scripts/test-settingsexport.mjs
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {writeFileSync} from 'fs';
 
-const r = await build({entryPoints: [new URL('../src/lib/storage.ts', import.meta.url).pathname], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
-const outFile = new URL('../node_modules/.cache-settingsexport-test.mjs', import.meta.url).pathname;
+const r = await build({entryPoints: [fileURLToPath(new URL('../src/lib/storage.ts', import.meta.url))], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
+const outFile = fileURLToPath(new URL('../node_modules/.cache-settingsexport-test.mjs', import.meta.url));
 writeFileSync(outFile, r.outputFiles[0].text);
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};
-const s = await import(outFile);
+const s = await import(pathToFileURL(outFile).href);
 const KEY = 'customlauncher-config-v1';
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };

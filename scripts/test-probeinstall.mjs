@@ -1,14 +1,15 @@
 // Tests for the install probe (src/lib/probeinstallcmd.ts, test 37): the target reader, the log reader and the install
 // script run on a fake TV (fake wget, sha256sum, luna-send, timeout).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probeinstall-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probeinstallcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probeinstall-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probeinstallcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(b)})`); };
 

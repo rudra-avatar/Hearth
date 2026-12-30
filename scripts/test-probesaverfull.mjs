@@ -1,14 +1,15 @@
 // Test 143 (src/lib/probesaverfullcmd.ts): syntax of the command, a run on a fake TV (fake luna-send, ls-monitor, sleep first on PATH), the report file,
 // the parser and the text. Run: node scripts/test-probesaverfull.mjs (also in npm test). Written in p52c-2.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, chmodSync, mkdirSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probesaverfull-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probesaverfullcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probesaverfull-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probesaverfullcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m, d = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : d); };
 const dir = mkdtempSync(join(tmpdir(), 'psf-'));

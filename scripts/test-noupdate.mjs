@@ -1,13 +1,14 @@
 // Tests for src/lib/noupdatecmd.ts (one-time clean-up of the removed update-block row and pop-up probes, 2.1.6).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readdirSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const dir = new URL('../node_modules/', import.meta.url).pathname;
-const src = new URL('../src/lib/', import.meta.url).pathname;
+const dir = fileURLToPath(new URL('../node_modules/', import.meta.url));
+const src = fileURLToPath(new URL('../src/lib/', import.meta.url));
 await build({define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}, bundle: true, format: 'esm', platform: 'node', logLevel: 'error', stdin: {contents: `export * from './noupdatecmd';`, resolveDir: src, loader: 'ts'}, outfile: dir + '.cache-noupdate-test.mjs'});
-const n = await import(dir + '.cache-noupdate-test.mjs');
+const n = await import(pathToFileURL(dir + '.cache-noupdate-test.mjs').href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 eq(n.cleanupFinished('cleanup=none\n'), true, 'nothing there: finished');

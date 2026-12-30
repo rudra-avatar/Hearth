@@ -1,13 +1,14 @@
 // Z (src/lib/rawkeyscmd.ts): key device filter, capped and tail-limited reads, the combined poll and its split.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync, mkdtempSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const dir = new URL('../node_modules/', import.meta.url).pathname;
+const dir = fileURLToPath(new URL('../node_modules/', import.meta.url));
 const out = dir + '.cache-rawkeys-test.mjs';
-await build({entryPoints: [new URL('../src/lib/rawkeyscmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const c = await import(out);
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/rawkeyscmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const sh = (cmd, env) => execFileSync('sh', ['-c', cmd], {encoding: 'utf8', env: {...process.env, ...env}, timeout: 20000});

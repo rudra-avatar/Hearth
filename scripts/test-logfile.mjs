@@ -1,9 +1,10 @@
 // The single report file: old tail kept, new events appended, Debug tab overwrite. Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'child_process';
 import {readFileSync, writeFileSync, existsSync, rmSync} from 'fs';
-const out = new URL('../node_modules/.cache-logfile-test.mjs', import.meta.url).pathname;
-await build({stdin: {contents: `export * from './lib/logfile'; export {log, allLogLines} from './lib/log';`, resolveDir: new URL('../src', import.meta.url).pathname, loader: 'ts'}, bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+const out = fileURLToPath(new URL('../node_modules/.cache-logfile-test.mjs', import.meta.url));
+await build({stdin: {contents: `export * from './lib/logfile'; export {log, allLogLines} from './lib/log';`, resolveDir: fileURLToPath(new URL('../src', import.meta.url)), loader: 'ts'}, bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub', setup (b) {
     b.onResolve({filter: /^\.\/apps$/}, (a) => ({path: a.path, namespace: 'stub'}));
     b.onResolve({filter: /^\.\/failure$/}, (a) => ({path: a.path, namespace: 'stub2'}));
@@ -11,7 +12,7 @@ await build({stdin: {contents: `export * from './lib/logfile'; export {log, allL
     b.onLoad({filter: /.*/, namespace: 'stub2'}, () => ({contents: `export const rootState = () => 'yes';`, loader: 'js'}));
   }}]});
 globalThis.window = globalThis;
-const m = await import(out);
+const m = await import(pathToFileURL(out).href);
 const F = '/tmp/hearth-debug.txt';
 let fail = 0;
 const eq = (a, b, msg) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', msg, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(b)})`); };

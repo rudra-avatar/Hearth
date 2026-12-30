@@ -114,13 +114,13 @@ rm -f "$T/state/netcalls"; run apply >/dev/null
 check "a source outside the share never asks the share" "$([ -f "$T/state/netcalls" ] && echo asked || echo not)" not
 unset NETSH NETMNT
 
-check "show says shown" "$(run show)" shown
+check "show says shown" "$(run show | tail -n 1)" shown
 check "show asks the TV's power service" "$(grep -c 'turnOnScreenSaver' "$T/lunalog")" 1
 # p52d (#66): a late or failed answer is not "the TV didn't start its saver"
 echo Active > "$T/state/power"; rm -f "$T/state/power_seq"
-check "show: accepted call, power stays Active (webOS 9.2.2): shown" "$(NAP=true run show)" shown
+check "show: accepted call, power stays Active (webOS 9.2.2): shown" "$(NAP=true run show | tail -n 1)" shown
 printf 'Active\nActive\nScreen Saver\n' > "$T/state/power_seq"; : > "$T/log"
-check "show: call exit 1 but the TV enters Screen Saver a moment later: shown (the #66 false warning)" "$(FAIL_SHOW=1 NAP=true run show)" shown
+check "show: call exit 1 but the TV enters Screen Saver a moment later: shown (the #66 false warning)" "$(FAIL_SHOW=1 NAP=true run show | tail -n 1)" shown
 check "show: the start latency is logged" "$(grep -c "power state 'Screen Saver' read at up=" "$T/log")" 1
 echo Active > "$T/state/power"; rm -f "$T/state/power_seq"
 check "show: call fails and the TV never enters the saver: failed" "$(FAIL_SHOW=1 NAP=true run show)" failed

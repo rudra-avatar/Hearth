@@ -1,14 +1,15 @@
 // Tests for Settings → Look → "When Home is pressed" (src/lib/homefocus.ts, positionOf in src/lib/rows.ts,
 // the row in src/lib/prefs.ts and the saved setting in src/lib/storage.ts).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const bundle = async (entry, name) => {
-  const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-  await build({entryPoints: [new URL(`../src/lib/${entry}`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+  const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+  await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${entry}`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
     plugins: [{name: 'stub-apps', setup(b) {
       b.onResolve({filter: /\.\/apps$/}, () => ({path: 'apps-stub', namespace: 'stub'}));
       b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v;', loader: 'js'}));
     }}]});
-  return import(out);
+  return import(pathToFileURL(out).href);
 };
 
 // a tiny localStorage, which can also be made to fail like a blocked or full one

@@ -23,6 +23,7 @@ for (const file of files) {
   const rel = relative(root, file);
   const add = (node, s, why) => {
     const v = s.replace(/\s+/g, ' ').trim();
+    if (v.length > 80 && !/ /.test(v)) return;                              // embedded data (sounds), not text
     if (!/[A-Za-z]{3,}/.test(v)) return;
     if (!/[ ]/.test(v) && !/^[A-Z][a-z]{2,}/.test(v)) return;                 // one lower-case word: a code value
     if (/^[a-z0-9_.:\/#-]+$/i.test(v) && !/^[A-Z][a-z]/.test(v)) return;         // ids, paths, css

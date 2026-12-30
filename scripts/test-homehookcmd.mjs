@@ -1,14 +1,15 @@
 // Runs the launcher's real install/boot-link/remove commands against a fake TV filesystem.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync, spawn} from 'child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-homehookcmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/homehookcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
-const here = (p) => new URL(p, import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-homehookcmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/homehookcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 

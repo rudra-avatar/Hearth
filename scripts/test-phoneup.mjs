@@ -1,14 +1,15 @@
 // p17/p18/p28 (2.2.1): phone upload and its phone-side preview (QR encoder, listener scripts, log parser) and the picker's delete rule. NOT run since p26b/p28.
 // The QR code is checked for size and fixed patterns only: a real phone scan is still to be done.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const bundle = async (name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(`../src/lib/${name}.ts`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent', define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${name}.ts`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent', define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
+	return import(pathToFileURL(out).href);
 };
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
@@ -186,25 +187,25 @@ eq(['bf', 'bt', 'setwall', 'cv', 'nx', 'pv2'].every((id) => c.PHONE_PAGE.indexOf
 	};
 	for (const [mode, btn] of [['video', 'Set as video wallpaper'], ['saver', 'Set as screensaver']]) {
 		const {els, reqs} = run(mode);
-		eq([els.pics.style.display, els.vid.style.display, els.setvid.textContent, reqs.length], ['none', 'block', btn, 0], `page (${mode}): picture part hidden, video part shown, button "${btn}", no look request`);
+		eq([els.pics.style.display, els.vid.style.display, els.setvid.textContent, reqs.length, reqs[0] && reqs[0].m, reqs[0] && reqs[0].u], ['none', 'block', btn, 1, 'GET', '/Tok12345/caps'], `page (${mode}): picture part hidden, video part shown, button "${btn}", asks /caps (no /look)`);
 		els.vf.files = [{name: 'a b.mp4', size: 5 * 1048576}]; els.vf.onchange();
 		eq([els.vinfo.textContent, els.setvid.style.display], ['a b.mp4 (5 MB)', 'block'], `page (${mode}): name and size shown, button appears`);
 		els.setvid.onclick();
-		eq([reqs.length, reqs[0].m, reqs[0].u], [1, 'GET', '/Tok12345/room?size=5242880'], `page (${mode}): asks /room first`);
-		reqs[0].status = 200; reqs[0].onload();
-		eq([reqs.length, reqs[1].m, reqs[1].u, reqs[1].body.size], [2, 'POST', '/Tok12345/video?n=a%20b.mp4', 5 * 1048576], `page (${mode}): then posts the file (name encoded)`);
-		reqs[1].upload.onprogress({lengthComputable: true, loaded: 2621440, total: 5242880});
-		eq([els.barf.style.width, els.bar.style.display, /Sending 50%/.test(els.m.textContent)], ['50%', 'block', true], `page (${mode}): progress bar 50%`);
+		eq([reqs.length, reqs[1].m, reqs[1].u], [2, 'GET', '/Tok12345/room?size=5242880'], `page (${mode}): asks /room first`);
 		reqs[1].status = 200; reqs[1].onload();
+		eq([reqs.length, reqs[2].m, reqs[2].u, reqs[2].body.size], [3, 'POST', '/Tok12345/video?n=a%20b.mp4', 5 * 1048576], `page (${mode}): then posts the file (name encoded)`);
+		reqs[2].upload.onprogress({lengthComputable: true, loaded: 2621440, total: 5242880});
+		eq([els.barf.style.width, els.bar.style.display, /Sending 50%/.test(els.m.textContent)], ['50%', 'block', true], `page (${mode}): progress bar 50%`);
+		reqs[2].status = 200; reqs[2].onload();
 		eq([els.bar.style.display, els.setvid.style.display, /^Sent/.test(els.m.textContent)], ['none', 'none', true], `page (${mode}): done: bar hidden, button hidden`);
 	}
 	{
 		const {els, reqs} = run('video');
 		els.vf.files = [{name: 'b.mp4', size: 100}]; els.vf.onchange(); els.setvid.onclick();
-		reqs[0].status = 507; reqs[0].responseText = 'Not enough space on the TV (10 MB free)'; reqs[0].onload();
-		eq([reqs.length, els.m.textContent, els.bar.style.display], [1, 'Not enough space on the TV (10 MB free)', 'none'], 'page (video): no room: the TV text shows, nothing is sent');
+		reqs[1].status = 507; reqs[1].responseText = 'Not enough space on the TV (10 MB free)'; reqs[1].onload();
+		eq([reqs.length, els.m.textContent, els.bar.style.display], [2, 'Not enough space on the TV (10 MB free)', 'none'], 'page (video): no room: the TV text shows, nothing is sent');
 		els.setvid.onclick();
-		eq(reqs.length, 2, 'page (video): after a refusal the button works again');
+		eq(reqs.length, 3, 'page (video): after a refusal the button works again');
 	}
 	{
 		const {els, reqs} = run('wall');

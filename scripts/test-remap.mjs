@@ -1,12 +1,13 @@
 // Tests for "Reassign remote buttons": the map and commands (remapcmd.ts), and the TV key filter (src/remap/keyfilter.js)
 // run against a fake surface-manager.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build, transformSync} from 'esbuild';
 import {readFileSync} from 'fs';
 import vm from 'vm';
 
-const out = new URL('../node_modules/.cache-remapcmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/remapcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const r = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-remapcmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/remapcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const r = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 

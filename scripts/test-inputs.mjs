@@ -1,4 +1,5 @@
 // Tests for the input status in src/lib/inputs.ts and src/lib/tiles.ts (HDMI-CEC names, unplugged inputs).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 
 const stub = (filter, contents) => ({name: 'stub-' + filter, setup (b) {
@@ -6,13 +7,13 @@ const stub = (filter, contents) => ({name: 'stub-' + filter, setup (b) {
 	b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents, loader: 'js'}));
 }});
 const stubs = 'export const exec = () => Promise.resolve(""); export const shellQuote = (v) => v; export const lunaCall = () => Promise.resolve({}); export const appExists = () => Promise.resolve(false); export const isWebOS = () => false;';
-const out = new URL('../node_modules/.cache-inputs-test.mjs', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-inputs-test.mjs', import.meta.url));
 await build({
-	stdin: {contents: 'export * from "./src/lib/inputs"; export {inputTile} from "./src/lib/tiles";', resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts'},
+	stdin: {contents: 'export * from "./src/lib/inputs"; export {inputTile} from "./src/lib/tiles";', resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'ts'},
 	bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
 	plugins: [stub(/^\.\/(apps|luna|launch)$/, stubs)]
 });
-const t = await import(out);
+const t = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 

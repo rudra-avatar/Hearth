@@ -14,7 +14,7 @@ const fake = {calls: [], state: {}, replies: []};
 const timeout = Symbol('no reply');
 globalThis.window = {
   // Replies below are synchronous. If the bridge stays silent, fire the real timeout handler next tick.
-  setTimeout: fn => setTimeout(fn, 0), clearTimeout,
+  setTimeout: fn => setTimeout(fn, 0), clearTimeout, dispatchEvent: () => true,
   PalmServiceBridge: class {
     call (uri, payload) {
       const params = JSON.parse(payload);

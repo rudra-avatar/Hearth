@@ -1,8 +1,9 @@
 // p54o: header reader + cover size of the faster picker preview (src/lib/previewbitmap.ts). Written in p54o, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-previewbitmap-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/previewbitmap.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-previewbitmap-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/previewbitmap.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
 const sof = (w, h) => [0xFF, 0xC0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1];

@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.3.5
+
+A release about online pictures, the video wallpaper and screen saver, navigation sounds, and fixes for updating and HDMI.
+
+**webOS 4.10:** older versions cannot update themselves on some of these TVs. Install 2.3.5 once by hand: see the [install guide](https://rudra-avatar.github.io/Hearth/guide/install/#webos-410-update-stuck-at-75).
+
+### Changes
+
+- **Online photos.** Two more providers: **WordPress Photo Directory** and **Minimalistic Collection** (GitHub). *All (shuffled)* includes both, so it now shows their pictures too.
+- **Screen saver.** New source *Photos slideshow (online)* with its own provider and category. *Same as the wallpaper* also plays your video wallpaper or your online slideshow.
+- **Video wallpaper.** The TV and the phone page warn when a video is beyond the TV's limits. A still picture shows until the video plays again. A passing error or an unreachable network folder no longer switches it off.
+- **Themes.** An exported theme includes the video wallpaper (up to 100 MB). Versions 2.3.2 and older cannot load such a theme.
+- **Navigation sounds** (System, off by default), using Android TV sound effects (issues #88, #89).
+- **Home key.** With *The last app opened*, pressing Home again on that app goes to the first app.
+- **LG preloaded apps** lists more apps and applies your choice again after standby.
+- **Waiting screens** now have a time limit and then say what to do.
+- All new texts are in the twelve included languages (machine translated).
+
+### Fixes
+
+- **Update stuck at 75 %** on webOS 4.10 (issue #86).
+- **HDMI shortcuts** can wake a single HDMI-CEC player behind a soundbar or receiver (issue #90, pull request #91 by Tiaguituh05).
+- **webOS 3:** HDMI-CEC device names show (pull request #87 by nhsqr).
+- **Online slideshow** no longer shows a bundled photo first; a spinner shows until the first online picture. Stepping quickly through providers fetches only the last one.
+- **Recent apps** no longer lists apps from before a restart of the TV.
+- **Start-up:** the Home button is set up first; other background work waits. Cut-off helper scripts are repaired, and *Keep Hearth ready* starts faster.
+- **Settings import** also restores *Back from the last app opens Hearth* and the online screen saver. *Reset visual settings* keeps navigation sounds. Backups from earlier versions still import; settings they do not have go to their defaults.
+- **Clock** is placed correctly when its font loads late.
+
 ## 2.3.2
 
 A release about the screen saver and video, safer LG Home replacement, webOS 3 and more jobs for remote buttons.

@@ -1,8 +1,9 @@
 // Tests for src/lib/hlstats.ts (p56a highlight diagnostics: key runs, input delay, relaunch count, reset totals).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-hlstats-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/hlstats.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-hlstats-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/hlstats.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 

@@ -1,5 +1,6 @@
 // Tests 26-28 (src/lib/probebootcmd.ts, early start): parsers, `sh -n` on every command, and the activity list/cancel on a fake TV (fake luna-send).
 // Run: node scripts/test-probeboot.mjs (also in npm test). Edited in p54 (native Home, preload, reboot and guard parts removed), NOT run since.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, chmodSync, readFileSync, rmSync} from 'fs';
@@ -7,9 +8,9 @@ import {tmpdir} from 'os';
 import {join} from 'path';
 
 const bundle = async (name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(`../src/lib/${name}.ts`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${name}.ts`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+	return import(pathToFileURL(out).href);
 };
 const b = await bundle('probebootcmd');
 let fail = 0;

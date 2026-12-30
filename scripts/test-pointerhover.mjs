@@ -1,7 +1,8 @@
 // Tests for the hover gate in src/lib/pointer.ts (2.1.6 M2).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
-const out = new URL('../node_modules/.cache-pointerhover-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/pointer.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const out = fileURLToPath(new URL('../node_modules/.cache-pointerhover-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/pointer.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
 let now = 100000; let tid = 0; const q = new Map(); const handlers = {};
 Date.now = () => now;
 globalThis.window = {
@@ -21,7 +22,7 @@ const tick = (ms) => {
 	}
 	now = to;
 };
-const g = await import(out);
+const g = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 const ev = (x, y) => ({screenX: x, screenY: y});

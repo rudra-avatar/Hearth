@@ -1,5 +1,6 @@
 // Test 118 (src/lib/probevideofilecmd.ts + mediaErrorDetail in probevideocmd.ts): path check, shell syntax and a run of the info command with fake tools, parser, fps, texts.
 // Run: node scripts/test-probevideofile.mjs (also in npm test). Written in p43, NOT run yet.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync} from 'fs';
@@ -7,9 +8,9 @@ import {tmpdir} from 'os';
 import {join} from 'path';
 
 const bundle = async (file, name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(`../src/lib/${file}`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${file}`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+	return import(pathToFileURL(out).href);
 };
 const p = await bundle('probevideofilecmd.ts', 'probevideofile');
 const c = await bundle('probevideocmd.ts', 'probevideocmd2');

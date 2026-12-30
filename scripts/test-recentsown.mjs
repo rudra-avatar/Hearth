@@ -1,11 +1,12 @@
 // p52j (#69) recents fallback list + p52i (#71) Test 145 pure parts. Run: node scripts/test-recentsown.mjs
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 const fail = [];
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fail.push(m); };
 const load = async (name) => {
-	const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
-	await build({entryPoints: [new URL(`../src/lib/${name}.ts`, import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-	return import(out);
+	const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
+	await build({entryPoints: [fileURLToPath(new URL(`../src/lib/${name}.ts`, import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+	return import(pathToFileURL(out).href);
 };
 const r = await load('recentsown');
 const known = [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}, {id: 'c', title: 'C'}, {id: 'me', title: 'Hearth'}, {id: 'home', title: 'Home'}];
@@ -22,6 +23,10 @@ const many = Array.from({length: 15}, (_, i) => ({id: 'x' + i, title: 'X' + i}))
 ok(r.ownRecents(many.map((m) => m.id), [], many, [], []).length === 10, 'at most 10');
 ok(r.markClosed(['a'], ['b', 'a']).join() === 'b,a', 'markClosed: no duplicates, newest first');
 ok(r.markOpenedAgain(['a', 'b'], 'a').join() === 'b' && r.markOpenedAgain(['a'], 'z').join() === 'a', 'markOpenedAgain');
+const b = await load('recentsboot');
+ok(b.mergeSeen({boot: 'x', ids: ['a']}, 'x', ['b', 'a']).ids.join() === 'a,b', 'same boot: the set grows, no doubles');
+ok(b.mergeSeen({boot: 'x', ids: ['a']}, 'y', ['b']).ids.join() === 'b', 'new boot: the set starts empty');
+ok(b.mergeSeen(null, 'y', many.map((m) => m.id).concat(Array.from({length: 80}, (_, i) => 'n' + i))).ids.length === b.BOOT_MAX, 'the set is capped');
 const w = await load('probewallcmd');
 ok(w.sniffType('ff d8 ff e0') === 'JPEG' && w.sniffType('89504e47') === 'PNG' && w.sniffType('424d3600') === 'BMP', 'sniff jpeg png bmp');
 ok(w.sniffType('52494646aabbccdd57454250') === 'WebP', 'sniff webp');

@@ -1,10 +1,11 @@
 // Runs the real CLOSE_HOME_COMMAND against look-alike processes.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync, spawn} from 'child_process';
-const out = new URL('../node_modules/.cache-system-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/system.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
+const out = fileURLToPath(new URL('../node_modules/.cache-system-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/system.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error',
   plugins: [{name: 'stub', setup(b) { b.onResolve({filter: /\.\/(apps|luna)$/}, (a) => ({path: a.path, namespace: 'stub'})); b.onLoad({filter: /.*/, namespace: 'stub'}, () => ({contents: 'export const exec = () => Promise.resolve(""); export const isWebOS = () => false;', loader: 'js'})); }}]});
-const {CLOSE_HOME_COMMAND, homeSettingCommand, parseHomeApp} = await import(out);
+const {CLOSE_HOME_COMMAND, homeSettingCommand, parseHomeApp} = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 const start = (name) => { const p = spawn('bash', ['-c', `exec -a "${name}" sleep 60`], {stdio: 'ignore', detached: true}); p.unref(); return p; };

@@ -30,7 +30,10 @@ conf () { sed -n "s/^$1=//p" "$NETCONF" 2>/dev/null | head -n 1; }
 net_mounted () { awk -v m="$NETMNT" '$2 == m {f = 1} END {exit !f}' "$MOUNTS" 2>/dev/null; }
 # a mount whose server went away makes ls wait for ever: give it 5 seconds where the TV has `timeout`
 answers () {
-	if command -v timeout >/dev/null 2>&1; then timeout 5 ls "$NETMNT" >/dev/null 2>&1; else ls "$NETMNT" >/dev/null 2>&1; fi
+	# BusyBox 1.24.1 (webOS 4.10) takes `timeout -t 5`, newer ones `timeout 5` (#86)
+	if ! command -v timeout >/dev/null 2>&1; then ls "$NETMNT" >/dev/null 2>&1
+	elif timeout -t 1 true >/dev/null 2>&1; then timeout -t 5 ls "$NETMNT" >/dev/null 2>&1
+	else timeout 5 ls "$NETMNT" >/dev/null 2>&1; fi
 }
 unmount () { umount "$NETMNT" 2>/dev/null || umount -l "$NETMNT" 2>/dev/null; }
 

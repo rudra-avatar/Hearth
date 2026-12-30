@@ -1,14 +1,15 @@
 // Test 43 (src/lib/probevideopathcmd.ts; the guard, emulation and repair tests 139-142 were removed in p54): shell syntax, the commands run against a fake `bin` (luna-send, systemctl, pidof, killall, sleep FIRST on PATH), parsers, guards and texts.
 // Run: node scripts/test-probevideopath.mjs (also in npm test). Written in p52a-2, NOT run by the agent unless the user commands it.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, writeFileSync, readFileSync, mkdirSync, chmodSync, existsSync, rmSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-probevideopath-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/probevideopathcmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const p = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-probevideopath-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/probevideopathcmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const p = await import(pathToFileURL(out).href);
 let fail = 0;
 const ok = (c, m, d = '') => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : d); };
 const dir = mkdtempSync(join(tmpdir(), 'pvp-'));

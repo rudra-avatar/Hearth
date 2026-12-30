@@ -1,14 +1,14 @@
 // Phase 10g: bundled app icons, softer light themes, icon opacity, Debug row limit.   Run: npm test
 import {build} from 'esbuild';
 import {readdirSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import path from 'node:path';
 const dir = path.dirname(fileURLToPath(import.meta.url)) + '/';
 const src = path.resolve(dir, '../src') + '/';
 const out = path.resolve(dir, '../node_modules/.cache-p10g-test.mjs');
 await build({stdin: {contents: `export * from './config/appicons'; export * from './lib/sourceicons'; export {appTile} from './lib/tiles'; export * from './lib/backgrounds'; export {THEMES} from './theme/tokens'; export {DEFAULT_CONFIG, loadConfig, RANGES} from './lib/storage'; export {DENSE_ROWS, debugPages} from './lib/debuginfo'; export {PREFS, applyPref} from './lib/prefs';`, resolveDir: src, loader: 'ts'},
 	bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
-const a = await import(out);
+const a = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (got, want, name) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n   got  ${JSON.stringify(got)}\n   want ${JSON.stringify(want)}`)); if (!ok) fail++; };
 

@@ -1,13 +1,14 @@
 // Tests for opening LG Home (src/lib/lghomecmd.ts): the script is RUN on a fake TV (fake luna-send, fake /proc list, fake key device files).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-lghome-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/lghomecmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-lghome-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/lghomecmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 

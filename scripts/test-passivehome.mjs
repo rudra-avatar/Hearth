@@ -2,6 +2,7 @@
 // the status parser and install steps, the script on this machine in a scratch folder with a fake `python` (apply on / status / apply off,
 // no python, Hearth gone) and the Python file's syntax (when python3 exists). Run: node scripts/test-passivehome.mjs (also in npm test).
 // Written in p35; run and fixed in p32.
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, chmodSync, symlinkSync, existsSync, lstatSync} from 'fs';
@@ -9,11 +10,11 @@ const linkExists = (p) => { try { lstatSync(p); return true; } catch (e) { retur
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-passivehomecmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/passivehomecmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const m = await import(out);
-const script = new URL('../src/passivehome/passivehome.sh', import.meta.url).pathname;
-const pyFile = new URL('../public/tools/homekeybridge.py', import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-passivehomecmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/passivehomecmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const m = await import(pathToFileURL(out).href);
+const script = fileURLToPath(new URL('../src/passivehome/passivehome.sh', import.meta.url));
+const pyFile = fileURLToPath(new URL('../public/tools/homekeybridge.py', import.meta.url));
 let fail = 0;
 const ok = (c, msg) => { if (!c) fail++; console.log(c ? 'ok  ' : 'FAIL', msg); };
 const sh = (cmd, env = {}) => { try { return execSync(cmd, {stdio: 'pipe', env: {...process.env, ...env}}).toString(); } catch (e) { return 'ERR ' + String(e.stdout || '') + String(e.stderr || e); } };

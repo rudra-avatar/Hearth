@@ -1,11 +1,12 @@
 // Tests for p3 (date formats, number keys switch) and p4 (update notice helpers).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {writeFileSync} from 'node:fs';
 const mk = async (src, name) => {
-  const r = await build({entryPoints: [new URL(src, import.meta.url).pathname], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
-  const out = new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url).pathname;
+  const r = await build({entryPoints: [fileURLToPath(new URL(src, import.meta.url))], bundle: true, format: 'esm', write: false, platform: 'node', logLevel: 'error'});
+  const out = fileURLToPath(new URL(`../node_modules/.cache-${name}-test.mjs`, import.meta.url));
   writeFileSync(out, r.outputFiles[0].text);
-  return import(out);
+  return import(pathToFileURL(out).href);
 };
 const store = {};
 globalThis.localStorage = {getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};

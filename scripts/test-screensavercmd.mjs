@@ -1,22 +1,27 @@
 // The screen saver's command builders, plus a replay of the real install steps on a fake TV folder.   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import {existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
 
-const out = new URL('../node_modules/.cache-screensavercmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/screensavercmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const h = await import(out);
-const out2 = new URL('../node_modules/.cache-saverconfig-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/saverconfig.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out2, platform: 'node', logLevel: 'error'});
-const sc = await import(out2);
-const here = (p) => new URL(p, import.meta.url).pathname;
+const out = fileURLToPath(new URL('../node_modules/.cache-screensavercmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/screensavercmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const h = await import(pathToFileURL(out).href);
+const out2 = fileURLToPath(new URL('../node_modules/.cache-saverconfig-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/saverconfig.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out2, platform: 'node', logLevel: 'error'});
+const sc = await import(pathToFileURL(out2).href);
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 let fail = 0;
 const eq = (a, b, m) => { const ok = a === b; if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${a} != ${b})`); };
 
 eq(['applied\n[exit 0]', 'x\nunsupported', 'no-photos', 'garbage', ''].map(h.parseSaverResult).join(','), 'applied,unsupported,no-photos,failed,failed', 'the result word is found in the output');
 eq(h.parseShown('shown\n[exit 0]') && !h.parseShown('failed'), true, 'show: shown or not');
+eq(h.parseShow('shown\n[exit 0]').result, 'ok', 'show: seen');
+eq(h.parseShow('unseen Active\nshown').result, 'unseen', 'show: accepted but not seen');
+eq(h.parseShow('unseen Active\nshown').state, 'Active', 'show: the power state');
+eq(h.parseShow('source-missing\nshown').result, 'source-missing', 'show: the file is gone');
 const s = {source: '/media/internal/Pictures', interval: 20, shuffle: true, dim: false, care: 1, powerOff: 0};
 eq(h.settingsText(s), 'source=/media/internal/Pictures\ninterval=20\nshuffle=1\ndim=0\ncare=1\nfill=0\npoweroff=0\nrecursive=0\ndimlevel=40\n', 'the settings file text');
 eq(h.settingsText({...s, source: '/media/internal/Bilder/ä.jpg'}).split('\n')[0], 'source=', 'a path with non-ASCII letters is left out (bundled photos are used)');
@@ -38,6 +43,13 @@ eq(sc.saverIsSlideshow(cfg('/media/x/Pics', {mode: 'gradient'})), true, 'a folde
 eq(sc.saverIsSlideshow(cfg('/media/x/a.mp4', {mode: 'folder', path: '/media/y'})), false, 'one video is not');
 eq(sc.saverIsSlideshow(cfg('', {mode: 'image', path: '/media/y/a.jpg'})), false, 'following a single wallpaper picture is not');
 eq(sc.saverSource(cfg('', {mode: 'folder', path: '/media/y'})), '/media/y', 'the saver follows the wallpaper folder');
+const onlineWp = {screensaverSource: '', background: 'online-show', wallpaper: {mode: 'gradient', path: ''}};
+eq(sc.saverSource(onlineWp), '@online', 'the saver follows the online slideshow');
+eq(sc.saverIsSlideshow(onlineWp), true, 'a followed online slideshow is a slideshow');
+const withVideo = (path) => ({...cfg('', {mode: 'folder', path: '/media/y'}), videoWall: true, videoWallPath: path});
+eq(sc.saverSource(withVideo('/media/v/a b.mp4')), '/media/v/a b.mp4', 'the saver follows the video wallpaper');
+eq(sc.saverIsSlideshow(withVideo('/media/v/a.mp4')), false, 'a followed video is not a slideshow');
+eq(sc.saverSource(withVideo('/media/v/a#1.mp4')), '/media/y', 'a name the saver cannot play: the picture wallpaper');
 for (const r of ['applied', 'launcher-missing', 'files-missing', 'unsupported', 'no-target', 'no-photos', 'no-video', 'not-taken', 'off', 'failed']) eq(h.saverMessage(r, 'x').length > 10, true, `a message for ${r}`);
 
 // replay the install on a fake folder: the steps write the real script and QML, and the last one mounts

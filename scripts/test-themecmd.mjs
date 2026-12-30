@@ -1,13 +1,14 @@
 // Tests for src/lib/themecmd.ts (P79: loading a theme zip: commands and parsers).   Run: npm test
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execSync} from 'child_process';
 import fs from 'fs';
-const out = new URL('../node_modules/.cache-themecmd-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/themecmd.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
-const c = await import(out);
-const vout = new URL('../node_modules/.cache-themefile-test2.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/themefile.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: vout, platform: 'node', logLevel: 'error'});
-const v = await import(vout);
+const out = fileURLToPath(new URL('../node_modules/.cache-themecmd-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/themecmd.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'error'});
+const c = await import(pathToFileURL(out).href);
+const vout = fileURLToPath(new URL('../node_modules/.cache-themefile-test2.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/themefile.ts', import.meta.url))], bundle: true, format: 'esm', outfile: vout, platform: 'node', logLevel: 'error'});
+const v = await import(pathToFileURL(vout).href);
 let fail = 0;
 const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fail++; console.log('FAIL', m, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', m); };
 
@@ -34,7 +35,7 @@ eq(c.themeSummary({name: 'x'}), 'no parts (the theme changes nothing)', 'summary
 eq(c.themeSummary({name: 'x', colors: {theme: 'teal'}, icons: [{app: 'a', file: 'a.png'}], apps: [{id: 'a'}, {id: 'b'}], cities: [{name: 'D', lat: 1, lon: 1}]}), 'colours, 1 icons, 2 apps, 1 cities', 'summary lists the parts');
 
 // run the real commands with the sandbox's unzip on the dummy theme (store step is not run: it writes to /media)
-const zip = new URL('../docs/theme/theme_name.zip', import.meta.url).pathname;
+const zip = fileURLToPath(new URL('../docs/theme/theme_name.zip', import.meta.url));
 const sh = (cmd) => execSync(cmd, {shell: '/bin/sh', encoding: 'utf8', timeout: 20000});
 try {
 	const i1 = c.parseInspect(sh(c.inspectCommand(zip)));

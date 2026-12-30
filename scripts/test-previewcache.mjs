@@ -1,13 +1,14 @@
 // p54j: picker preview disk cache (src/lib/previewcache.ts). Written in p54j, NOT run yet. Uses a fake gst-launch-1.0 and a temporary cache folder
 // (the real folder name in the command text is replaced by a temp one).
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, chmodSync, mkdirSync, existsSync, readdirSync, utimesSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const out = new URL('../node_modules/.cache-previewcache-test.mjs', import.meta.url).pathname;
-await build({entryPoints: [new URL('../src/lib/previewcache.ts', import.meta.url).pathname], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
-const c = await import(out);
+const out = fileURLToPath(new URL('../node_modules/.cache-previewcache-test.mjs', import.meta.url));
+await build({entryPoints: [fileURLToPath(new URL('../src/lib/previewcache.ts', import.meta.url))], bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent'});
+const c = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (a, e, m) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', m, ok ? '' : `(${JSON.stringify(a)} != ${JSON.stringify(e)})`); };
 eq(c.parseCacheLookup('hit=123-456-789\nok\nRkFLRQ==\n'), {state: 'hit', key: '123-456-789', data: 'RkFLRQ=='}, 'parse hit');

@@ -1,19 +1,19 @@
 // Phase 10k: removed Options rows, Debug tab switch.   Run: npm test
 import {build} from 'esbuild';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import path from 'node:path';
 const dir = path.dirname(fileURLToPath(import.meta.url)) + '/';
 const src = path.resolve(dir, '../src') + '/';
 const out = path.resolve(dir, '../node_modules/.cache-p10k-test.mjs');
 await build({stdin: {contents: `export {THEMES} from './theme/tokens'; export {optionsFor, applyPref, PREFS, ROOT_OPTIONS} from './lib/prefs'; export {DEFAULT_CONFIG, loadConfig} from './lib/storage';`, resolveDir: src, loader: 'ts'},
 	bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', define: {'import.meta.glob': '__glob'}, banner: {js: 'const __glob = () => ({});'}});
-const a = await import(out);
+const a = await import(pathToFileURL(out).href);
 let fail = 0;
 const eq = (got, want, name) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n   got  ${JSON.stringify(got)}\n   want ${JSON.stringify(want)}`)); if (!ok) fail++; };
 const ids = a.PREFS.map((p) => p.id);
 eq(['useHomebrew', 'closeHomeNow', 'useAsHome'].filter((i) => ids.indexOf(i) !== -1), [], 'live-list, close-now and alternative-method rows are gone');
 eq(ids.indexOf('closeHome'), -1, 'the "Close LG Home" row is gone');
-eq(a.ROOT_OPTIONS.slice().sort(), ['backReopen', 'homeApp', 'homeKey', 'keepReady', 'keepRelaunch', 'lgLogo', 'passiveHome', 'powerOnApp', 'preload', 'quietPowerOff', 'remap', 'replaceHome', 'samHome', 'screensaver', 'screensaverCare', 'screensaverDim', 'screensaverFit', 'screensaverInterval', 'screensaverPictures', 'screensaverPowerOff', 'screensaverShow', 'screensaverShuffle', 'tvInput', 'undoAll'], 'root-only rows (the SAM stand-in row is back (2.0.3))');
+eq(a.ROOT_OPTIONS.slice().sort(), ['backReopen', 'homeApp', 'homeKey', 'keepReady', 'keepRelaunch', 'lgLogo', 'passiveHome', 'powerOnApp', 'preload', 'quietPowerOff', 'remap', 'replaceHome', 'samHome', 'screensaver', 'screensaverCare', 'screensaverCategory', 'screensaverDim', 'screensaverFit', 'screensaverInterval', 'screensaverPictures', 'screensaverPowerOff', 'screensaverProvider', 'screensaverShow', 'screensaverShuffle', 'tvInput', 'undoAll'], 'root-only rows (the SAM stand-in row is back (2.0.3))');
 eq(a.DEFAULT_CONFIG.showDebug, false, 'the Debug tab is off by default');
 const sysRows = a.optionsFor('system', a.DEFAULT_CONFIG);
 const undoRow = sysRows.splice(sysRows.findIndex((o) => o.id === 'undoAll'), 1)[0];

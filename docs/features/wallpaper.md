@@ -20,7 +20,7 @@ Open **Settings, Wallpaper**.
 Needs internet, but no account and no root.
 
 1. On the **Wallpaper** row choose **Photos slideshow (online)**.
-2. **Wallpaper: online provider:** All (shuffled), Wallhaven, Picsum or Bing.
+2. **Wallpaper: online provider:** All (shuffled), Wallhaven, Picsum, Bing, WordPress Photo Directory or Minimalistic Collection.
 3. **Wallpaper: online photos category:** Wallhaven only.
 4. **Wallpaper: next picture now** shows the next one.
 5. **Wallpaper: save current online wallpaper to the TV** (rooted) keeps the picture.
@@ -28,7 +28,7 @@ Needs internet, but no account and no root.
 The current picture stays until the next one has loaded. Without internet Hearth keeps it and tries again later.
 
 ??? note "Where the pictures come from"
-    [Wallhaven](https://wallhaven.cc) (safe-for-work, General category), [Picsum](https://picsum.photos) (photos from [Unsplash](https://unsplash.com)) and Bing daily pictures from [Bing-Wallpaper-Archive](https://github.com/npanuhin/Bing-Wallpaper-Archive). Pictures belong to their authors. Bing's may be used as wallpaper only.
+    [Wallhaven](https://wallhaven.cc) (safe-for-work, General category), [Picsum](https://picsum.photos) (photos from [Unsplash](https://unsplash.com)) and Bing daily pictures from [Bing-Wallpaper-Archive](https://github.com/npanuhin/Bing-Wallpaper-Archive), the [WordPress Photo Directory](https://wordpress.org/photos/) (CC0) and the [Minimalistic Wallpaper Collection](https://github.com/DenverCoder1/minimalistic-wallpaper-collection) kept by DenverCoder1. Pictures belong to their authors. Bing's may be used as wallpaper only. The Minimalistic Collection says it holds no rights to its pictures; Hearth ships none of them.
 
 ## Your own pictures (rooted)
 

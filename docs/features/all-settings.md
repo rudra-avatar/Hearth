@@ -138,8 +138,8 @@ Every setting with a short explanation, as the TV shows it. Some rows appear onl
     | Setting | What it does |
     |---|---|
     | **Wallpaper** | A built-in background, your own picture or a slideshow. The preview shows it behind your home screen. |
-    | **Wallpaper: online provider** | Where the online photos come from; the TV needs the internet. If it does not answer, the picture you have stays. All (shuffled) mixes the three. |
-    | **Wallpaper: online photos category** | What the Wallhaven photos show (the other providers have no categories). |
+    | **Wallpaper: online provider** | Where the online photos come from; the TV needs the internet. If it does not answer, the picture you have stays. All (shuffled) mixes them all. |
+    | **Wallpaper: online photos category** | What the online photos show (only for providers with categories). |
     | **Wallpaper: next picture now** | OK shows the next online picture at once. |
     | **Wallpaper: save current online wallpaper to the TV** | OK saves the picture on screen to the Wallpapers folder, to use later as a still wallpaper. |
     | **Wallpaper: picture size** | Fill crops the picture to the screen; Fit shows all of it. |
@@ -165,6 +165,8 @@ Every setting with a short explanation, as the TV shows it. Some rows appear onl
     | **Screensaver file or folder** | Chooses what the saver plays: the built-in photos or video, one of your own pictures, GIFs or videos, or a whole folder as a slideshow. Rooted TVs only. |
     | **Screensaver: change picture every** | How long each picture stays on screen in a slideshow before the next one comes. Shown only for a slideshow. |
     | **Screensaver: shuffle** | Plays the slideshow in random order. Off plays the pictures in name order, A to Z. Shown only for a slideshow. |
+    | **Screensaver: online provider** | Where the saver's online photos come from. Starts as the wallpaper's choice. Shown only for the online slideshow. |
+    | **Screensaver: online photos category** | What the saver's online photos show. Shown only for providers with categories. |
     | **Screensaver: picture size** | Fit shows the whole picture, with black bars where it does not match the screen. Fill covers the whole screen and crops what does not fit. |
     | **Screensaver: OLED care** | Moves a thin frame slowly around the picture so a still image does not burn into an OLED screen. Best left on for a single picture. |
     | **Screensaver: brightness** | Darkens the saver pictures by the chosen amount, which is gentler on an OLED screen and in a dark room. Bright shows them unchanged. |
@@ -179,6 +181,7 @@ Every setting with a short explanation, as the TV shows it. Some rows appear onl
     | Setting | What it does |
     |---|---|
     | **Settings text size** | Makes the text and options in Settings smaller or larger. |
+    | **Navigation sounds** | Short Android TV sounds when you move and select in Hearth. Off by default. |
     | **Export settings** | Writes all Hearth preferences to /media/developer/hearth-settings.json on the TV, which can be restored later or imported by Hearth Native. |
     | **Import settings** | Reads and applies preferences from /media/developer/hearth-settings.json on the TV. |
     | **Check for updates** | Looks for a newer Hearth and offers to install it. It runs only when you press OK; nothing checks in the background. |

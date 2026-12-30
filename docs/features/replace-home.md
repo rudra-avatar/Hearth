@@ -18,7 +18,7 @@ Everything is in **Settings, System**. Read each warning before you accept it.
 
 1. **TV start:** switch on **Replace LG Home with SAM** or **Replace LG Home (helper)**.
 2. **Remote control:** open **Map home button** and press Home when asked.
-3. **TV start:** open **When the TV turns on, open...** and choose Hearth. On some webOS 3 TVs this also applies when the TV is woken by HDMI-CEC or the network.
+3. **TV start:** open **When the TV turns on, open...** and choose Hearth. On some webOS 3 TVs this also applies when the TV is woken by HDMI-CEC or the network. If the TV still starts on something else, open the TV's own settings and set its power-on screen to the last input used (on some TVs: *Power On Screen*, *Recent Input*).
 4. **Memory:** switch on **Keep Hearth ready** (experimental), so Hearth appears at once.
 5. **Restart the TV** once.
 

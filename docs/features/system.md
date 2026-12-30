@@ -14,6 +14,7 @@
 | **Check and notify when a new update is released** | Off by default. Checks once a day and tells you once per version |
 | **Hearth language** | English, the included languages, or your own [language file](../language_packs.md) |
 | **Show the Essentials tab** | Off hides the tab. Your chosen rows are kept |
+| **Navigation sounds** | Off by default. Short Android TV sounds when you move and select |
 | **Show the Debug tab** | Adds the **Debug** and **Tests** tabs |
 
 ### Updating

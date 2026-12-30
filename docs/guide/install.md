@@ -54,6 +54,22 @@ luna-send -n 1 luna://com.webos.applicationManager/launch '{"id":"tld.my.customl
 
 Only needed for way C and some fixes. Switch the SSH server on in the Homebrew Channel, then type `ssh root@<TV address>` (password `alpine` unless changed). A Developer Mode TV uses port 9922 and user `prisoner` instead; Dev Manager handles this for you.
 
+## webOS 3
+
+Hearth installs the same way on webOS 3; one file serves every TV.
+
+- **Home button:** use the *helper* or **Map home button**. The SAM and *TV input* choices are not shown, because they can stop these TVs from starting.
+- **Opening at switch-on** is experimental. On some webOS 3 TVs opening an app at switch-on makes the TV hang at the logo.
+- What users have reported: [What works on your TV](../tv-support.md).
+
+## webOS 4.10: update stuck at 75 %
+
+Older Hearth versions cannot update themselves on some webOS 4.10 TVs. Install the newer version once by hand on a rooted TV: copy the `.ipk` to `/tmp/hearth.ipk`, then run over SSH:
+
+```
+luna-send -w 60000 -i -f luna://com.webos.appInstallService/dev/install '{"id":"tld.my.customlauncher","ipkUrl":"/tmp/hearth.ipk","subscribe":true}'
+```
+
 ## Updating and removing
 
 - **Update:** press **Update** in the Homebrew Channel, use **Settings, System, Check for updates** in Hearth, or install the newer `.ipk`. Your apps, order, names and favourites stay.

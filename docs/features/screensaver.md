@@ -9,8 +9,9 @@ Replaces the TV's saver with your pictures, GIFs, videos or a slideshow. It is *
 | Row | What it does |
 |---|---|
 | **Custom Screen Saver** | Main switch |
-| **Screensaver file or folder** | A photo, GIF, video (mp4, mkv, webm; silent), folder, the bundled photos, or same as the wallpaper |
+| **Screensaver file or folder** | A photo, GIF, video (mp4, mkv, webm; silent), folder, the bundled photos, **Photos slideshow (online)** (3 pictures kept on the TV and replaced while the saver runs; needs internet), or same as the wallpaper (also plays your video wallpaper or your online slideshow) |
 | **Change picture every**, **shuffle** | For slideshows |
+| **Online provider**, **online photos category** | For the online slideshow; they start as the wallpaper's choice |
 | **Picture size** | Fit or Fill |
 | **OLED care** | A thin moving frame against burn-in |
 | **Brightness** | Bright, or dim by 10 to 80 percent |

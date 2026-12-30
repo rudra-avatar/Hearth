@@ -2,6 +2,18 @@
   "format": 1,
   "versions": [
     {
+      "version": "2.3.5",
+      "date": "2026-12-30",
+      "summary": [
+        "Online photos from WordPress and a minimalist collection; the screen saver can play online photos; video wallpaper warnings.",
+        "Navigation sounds (off by default), Home again goes to the first app, themes carry the video wallpaper.",
+        "Fixes: update stuck at 75 % on webOS 4.10 (install this one by hand there), HDMI players behind a soundbar, Recent apps."
+      ],
+      "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.5/tld.my.customlauncher_2.3.5_all.ipk",
+      "sha256": "dcb5b68e7a01afe7ae22502b5284aa1f80d6672fa7b62df96ccd1bcb6102cc6d",
+      "size": 20762930
+    },
+    {
       "version": "2.3.2",
       "date": "2026-12-24",
       "summary": [

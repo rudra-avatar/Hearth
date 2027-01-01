@@ -230,7 +230,6 @@ html, body {
 	text-shadow: var(--clock-shadow);
 }
 .clock__period {
-	font-weight: 300;
 	letter-spacing: 0.1em;
 	opacity: 0.75;
 	text-shadow: var(--clock-shadow);

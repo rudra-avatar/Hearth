@@ -67,7 +67,7 @@ import {homeAppMessage, readHomeApp, restoreHomeApp, setHearthAsHome} from './li
 import {clearPowerOnApp, powerOnMessage, readPowerOn, restartTv, setPowerOnApp} from './lib/poweron';
 import {needsRestart, powerOnName} from './lib/poweroncmd';
 import {applyPreload} from './lib/preload';
-import {applyKeepReady, refreshKeepScript, readKeepList, readKeepStatus} from './lib/keepready';
+import {applyKeepReady, readKeepReport, refreshKeepScript, readKeepList, readKeepStatus} from './lib/keepready';
 import {applyPassiveHome} from './lib/passivehome';
 import {passiveMessage} from './lib/passivehomecmd';
 import {cleanupDone, cleanupOldBlock} from './lib/noupdate';
@@ -125,6 +125,8 @@ import {orderTiles, orderUpdate, stepKeys} from './lib/tileorder';
 import {SPINNER_LIMIT_MS, APP_ID, TIMING} from './config/constants';
 import {useSpinnerLimit} from './hooks/useSpinnerLimit';
 import {LEGACY, PROBE_ENABLED, WEATHER_ENABLED} from './config/features';
+import {VIDEO_TRIALS_ID} from './lib/probevideo';
+import {runVideoTrials} from './lib/probevideotrials';
 import {PROBE_TESTS, RUN_ALL_ID, bad as probeBad, probeOptions, runAll, withLimit, type ProbeState} from './lib/probe';
 import {fetchWeather} from './lib/weathernet';
 import {FRESH_MS, isFresh, readWeatherCache, usableCached, weatherView, writeWeatherCache, type City, type WeatherData} from './lib/weather';
@@ -154,6 +156,7 @@ const MISC_TILES: TileModel[] = [
 
 export function App () {
 	// W2: Hearth was left while listening for buttons (the user pressed Home) and starts again within the window: back to the button screen, which finishes the mapping and shows its pop-up
+	const [videoTrial, setVideoTrial] = useState(false);          // Test 148: the video picker chooses a file to try, not the wallpaper
 	const [screen, setScreen] = useState<Screen>(() => (listening(resumeListening()) ? (listenOwner() === 'extrakeys' ? 'extrakeys' : 'homekey') : 'home'));
 	const [phoneMode, setPhoneMode] = useState<PhoneMode>('wall');          // p60b: what the phone upload screen sends (pictures, video wallpaper, saver video)
 	const settingsOpen = screen !== 'home';   // Settings stays open under its sub-screens (editor, pickers)
@@ -249,6 +252,7 @@ export function App () {
 	weatherRef.current = weather;
 	const [toast, setToast] = useState<ToastMessage | null>(null);
 	const [restoring, setRestoring] = useState(false);          // p56c2: spinner (and no input) while an import turns system settings on one by one
+	const [videoSearch, setVideoSearch] = useState(false);          // 2.3.6 S4: spinner (and no input) while the first video method is found
 	const [exporting, setExporting] = useState(false);          // p54i: spinner while Export theme runs
 	const [themeBusy, setThemeBusy] = useState(false);          // spinner (and no input) while a theme zip is loaded
 	const [saverBusy, setSaverBusy] = useState('');          // G2: spinner text (and no input) while the screen saver is started or set to online pictures
@@ -397,6 +401,7 @@ export function App () {
 	useSpinnerLimit(saving, SPINNER_LIMIT_MS.savePicture, () => setSaving(false), tooLong);
 	useSpinnerLimit(locBusy, SPINNER_LIMIT_MS.drives, () => setLocBusy(false), tooLong);
 	useSpinnerLimit(themeBusy, SPINNER_LIMIT_MS.theme, () => setThemeBusy(false), tooLong);
+	useSpinnerLimit(videoSearch, SPINNER_LIMIT_MS.videoSearch, () => setVideoSearch(false), tooLong);
 	useSpinnerLimit(exporting, SPINNER_LIMIT_MS.themeExport, () => setExporting(false), tooLong);
 	useSpinnerLimit(restoring, SPINNER_LIMIT_MS.restore, () => setRestoring(false), tooLong);
 	useSpinnerLimit(saverBusy, saverBusy === tt('app.saverGettingPicture') ? SPINNER_LIMIT_MS.saverOnline : SPINNER_LIMIT_MS.saverShow, () => setSaverBusy(''), tooLong);
@@ -545,7 +550,7 @@ export function App () {
 	// front. Shaking the remote still brings it back.
 	useEffect(() => hidePointerOnForeground(), []);
 	// p3c (#89): global navigation sounds across all of Hearth (off = zero listener, zero AudioContext).
-	useEffect(() => startNavSounds(config.navSound), [config.navSound]);
+	useEffect(() => startNavSounds(config.navSound, config.navSoundLevel), [config.navSound, config.navSoundLevel]);
 	useEffect(() => { startPointerGuard(); }, []);
 	// 2.1.6: once per TV, take away what the removed update-block row and the pop-up probes left behind (nothing runs when it is already done)
 	useEffect(() => {
@@ -1261,7 +1266,7 @@ export function App () {
 		if (id !== TAB.debug) return;
 		setDebugTick((n) => n + 1);
 		if (rootState() !== 'yes') return;
-		const save = () => (LEGACY ? readBootTrace() : Promise.resolve([] as string[])).then((trace) => writeReport(reportText(buildDebug(), allLogLines(), previousRunLines(), trace)));
+		const save = () => (LEGACY ? readBootTrace() : Promise.resolve([] as string[])).then((trace) => readKeepReport().then((keep) => writeReport(reportText(buildDebug(), allLogLines(), previousRunLines(), trace, keep))));
 		readStats().then((st) => { statsRef.current = st; setDebugTick((n) => n + 1); save(); });
 	}, [config, versions]);                                                  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1580,6 +1585,7 @@ export function App () {
 			if (optionId === RUN_ALL_ID) { runAll(PROBE_TESTS, start, done); return; }
 			const test = PROBE_TESTS.filter((t) => 'probe:' + t.id === optionId)[0];
 			if (!test) return;
+			if (test.id === VIDEO_TRIALS_ID) { setVideoTrial(true); setScreen('videopicker'); return; }          // Test 148: the picker first
 			start(test.id);
 			withLimit(test).then((r) => done(test.id, r), (e) => done(test.id, probeBad(e)));
 			return;
@@ -2000,12 +2006,12 @@ export function App () {
 	const onRecent = useCallback(() => { updateConfig({...config, orderByRecent: !config.orderByRecent}); }, [config]);          // eslint-disable-line react-hooks/exhaustive-deps
 	const onAdjust = useCallback((optionId: string, direction: -1 | 1) => changeOption(optionId, direction < 0 ? 'left' : 'right'), [changeOption]);
 
-	const onChooseWallpaper = useCallback((choice: WallpaperChoice) => {
+	const onChooseWallpaper = useCallback((choice: WallpaperChoice, stopVideo?: boolean) => {
 		const keep = {intervalSec: config.wallpaper.intervalSec, shuffle: config.wallpaper.shuffle, fit: config.wallpaper.fit};
 		const wallpaper = choice.mode === 'gradient' || choice.mode === 'photos' || choice.mode === 'online'
 			? {...DEFAULT_WALLPAPER, ...keep}
 			: {mode: choice.mode, path: choice.path, ...keep, recursive: choice.mode === 'folder' && !!choice.recursive};
-		updateConfig({...config, wallpaper, background: choice.mode === 'photos' ? PHOTO_SHOW : choice.mode === 'online' ? ONLINE_SHOW : config.background});
+		updateConfig({...config, ...(stopVideo ? {videoWall: false} : {}), wallpaper, background: choice.mode === 'photos' ? PHOTO_SHOW : choice.mode === 'online' ? ONLINE_SHOW : config.background});
 		setScreen('settings');
 		showToast(choice.mode === 'online' ? tt('app.startingTheOnlineSlideshow') : choice.mode === 'photos' ? tt('app.startingThePhotoSlideshow') : choice.mode === 'gradient' ? tt('app.builtInBackgroundRestored') : choice.mode === 'image' ? tt('app.loadingWallpaper') : tt('app.startingSlideshow'));
 	}, [config, showToast]);
@@ -2289,13 +2295,13 @@ export function App () {
 	return (
 		<>
 			{photoShow && <PhotoShow fit={config.wallpaper.fit === 'fit'} opacity={config.wallpaperOpacity} intervalSec={config.wallpaper.intervalSec} inFront={config.wallpaperInFront} shuffle={config.wallpaper.shuffle} paused={asleep} online={onlineShow ? onlineSourceKey(config.onlineProvider, config.onlineCategory) : ''} onOnlineBusy={setOnlineBusy} />}
-			<VideoWallpaper on={config.videoWall} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind, detail, keep) => { setConfig((c) => { if (keep || !c.videoWall) return c; const next = {...c, videoWall: false}; saveConfig(next); return next; }); showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded') + (detail ? ` (${detail})` : ''), 'error'); }} />
+			<VideoWallpaper on={config.videoWall && !videoTrial} onSearch={setVideoSearch} path={config.videoWallPath} saverOn={config.screensaver} onProblem={(kind, detail, keep) => { setConfig((c) => { if (keep || !c.videoWall) return c; const next = {...c, videoWall: false}; saveConfig(next); return next; }); showToast(tt(kind === 'play' ? 'app.videoCannotPlay' : 'app.videoNotLoaded') + (detail ? ` (${detail})` : ''), 'error'); }} />
 			{!photoShow && <Wallpaper config={config.wallpaper} inFront={config.wallpaperInFront && !(config.videoWall && config.videoWallPath)} opacity={config.wallpaperOpacity} onProblem={(text) => showToast(text, 'error')} />}
 			{/* Home stays mounted under the other screens so it keeps its focus position. */}
-			<Home homeAgain={homeAgain} homeStuck={homeStuck} numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice && !showOnlineBusy} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
+			<Home homeAgain={homeAgain} homeStuck={homeStuck} numberKeys={config.numberKeys && !config.orderByRecent} items={homeItems} favourites={config.favourites} timeFormat={timeFormat} appearance={appearance} active={screen === 'home' && !menu && !recents && !notice && !showOnlineBusy && !videoSearch} paused={asleep} onActivate={onActivate} onLongPress={onLongPress} onDeadDown={config.hideSettings && !tileBack ? showTileAgain : undefined} onBack={openRecents} wake={homeResets} homeKey={config.homeFocus === 'last' && !bootFirst.current ? lastOpened.current : null} focus={focus} weather={weatherLine} moveMode={moveMode} tileKeys={keysRef.current} onMovePick={onMovePick} onMoveStep={onMoveStep} onMoveExit={onMoveExit} />
 			{recents && screen === 'home' && <Recents icons={recentIcons} known={recentKnown} edits={config.appEdits} inputs={allInputs} sourceEdits={config.sourceEdits} width={config.recentsW} height={config.recentsH} onClose={closeRecents} onOpen={noteOpened} onToast={showToast} />}
 			{/* Settings stays mounted under the picker so it keeps its tab. */}
-			{(screen !== 'home') && <Settings tabs={tabs} active={screen === 'settings' && !notice && !menu && !exporting && !locBusy && !saving && !restoring && !nextBusy && !themeBusy && !saverBusy && !showOnlineBusy} onToggle={onToggle} onRecent={onRecent} onOption={onOption} onRefresh={onRefresh} favourites={config.favourites} onFavourite={onFavourite} onUninstallPick={onUninstallPick} onEdit={(key) => { setEditKey(key); setScreen('source'); }} onLinks={(key) => { setLinkEdit(key); setScreen('links'); }} onAdjust={onAdjust} onTab={onTab} onCollapse={onCollapse} onClose={() => { onCollapse(); setScreen('home'); }} about={aboutText(versions, rootState(), lastFailure())} textSize={config.textSize || 'medium'} widgetPreview={appearance.clock.show ? () => <WidgetPreview now={previewNow} format={timeFormat} config={appearance.clock} weather={weatherLine} /> : undefined} homePreview={() => <HomePreview items={homeItems} favourites={config.favourites} appearance={appearance} timeFormat={timeFormat} weather={weatherLine} wallpaperUrl={videoStillUrl} blank={videoOn && !videoStillUrl} wallpaperRev={`${JSON.stringify(config.wallpaper)}|${config.background}|${config.wallpaperOpacity}|${config.fadeStrength}|${config.fadeHeight}`} />} />}
+			{(screen !== 'home') && <Settings tabs={tabs} active={screen === 'settings' && !notice && !menu && !videoSearch && !exporting && !locBusy && !saving && !restoring && !nextBusy && !themeBusy && !saverBusy && !showOnlineBusy} onToggle={onToggle} onRecent={onRecent} onOption={onOption} onRefresh={onRefresh} favourites={config.favourites} onFavourite={onFavourite} onUninstallPick={onUninstallPick} onEdit={(key) => { setEditKey(key); setScreen('source'); }} onLinks={(key) => { setLinkEdit(key); setScreen('links'); }} onAdjust={onAdjust} onTab={onTab} onCollapse={onCollapse} onClose={() => { onCollapse(); setScreen('home'); }} about={aboutText(versions, rootState(), lastFailure())} textSize={config.textSize || 'medium'} widgetPreview={appearance.clock.show ? () => <WidgetPreview now={previewNow} format={timeFormat} config={appearance.clock} weather={weatherLine} /> : undefined} homePreview={() => <HomePreview items={homeItems} favourites={config.favourites} appearance={appearance} timeFormat={timeFormat} weather={weatherLine} wallpaperUrl={videoStillUrl} blank={videoOn && !videoStillUrl} wallpaperRev={`${JSON.stringify(config.wallpaper)}|${config.background}|${config.wallpaperOpacity}|${config.fadeStrength}|${config.fadeHeight}`} />} />}
 			{menu && <AppMenu title={menu.title} hideDetail={menu.app ? tt('app.youCanAddItBack') : menu.link ? tt('app.youCanAddItBack3') : tt('app.youCanAddItBack2')} showUninstall={!!menu.app} blockedReason={menuBlocked} isFavourite={config.favourites.indexOf(menu.key) !== -1} onFavourite={() => { onFavourite('', menu.key); setMenu(null); }} onReorder={config.orderByRecent || menu.key === MISC.lgHome || menu.key === MISC.settings || menu.key === MISC.system ? undefined : () => startMoveMode(menu.key)} onHide={() => hideTile(menu)} onUninstall={() => { if (menu.app) removeApp(menu.app); }} onDeleteLink={menu.link ? () => deleteLinkTile(menu.key) : undefined} startAtConfirm={!!menu.direct} settingsDetail={menu.direct ? undefined : hidePractice ? tt('appmenu.settingsPractice') : config.hideSettings && !tileBack ? tt('appmenu.settingsDetail') : undefined} onSettings={onMenuSettings} onClose={() => setMenu(null)} />}
 			{screen === 'source' && (editedSource || editedApp) && (
 				<SourceEditor
@@ -2343,7 +2349,12 @@ export function App () {
 							iconFromFile(path).then((data) => changeEdit({iconData: data}), () => showToast(tt('app.couldnTUseThat') + whySuffix(), 'error'));
 							return;
 						}
-						onChooseWallpaper({mode: 'image', path});
+						if (phoneMode === 'saver') onChooseSaver({mode: 'image', path});
+						else onChooseWallpaper({mode: 'image', path}, true);
+					}}
+					onSetSlideshow={(path) => {
+						if (phoneMode === 'saver') onChooseSaver({mode: 'folder', path});
+						else onChooseWallpaper({mode: 'folder', path}, true);
 					}}
 					onSetVideo={(path, kind) => {          // p60c: the received file is set like a file chosen in the picker; a file that cannot play: VideoWallpaper shows the picture wallpaper again + error toast
 						if (kind === 'saver') { updateConfig({...config, screensaverSource: path, screensaverRecursive: false}); showToast(tt('app.screenSaverVideoSet')); }
@@ -2387,13 +2398,13 @@ export function App () {
 				/>
 			)}
 			{screen === 'homekey' && <HomeKey model={config.remoteModel} onModel={onRemoteModel} onClose={() => setScreen('settings')} onChanged={(code) => setSystemInfo((previous) => ({...previous, homeKey: code}))} onToast={showToast}  onAuto={onAutoMap} paused={!!notice} />}
-			{screen === 'videopicker' && <Picker forVideo videoPreview={pickerPreview} onPhoneUpload={() => { setPhoneMode('video'); setScreen('phoneupload'); }} onChoose={() => undefined} onClose={() => setScreen('settings')} onVideo={(path) => { updateConfig({...config, videoWall: true, videoWallPath: path}); setScreen('settings'); showToast(tt('app.videoWallpaperChosen')); return Promise.resolve(); }} />}
+			{screen === 'videopicker' && <Picker forVideo videoPreview={pickerPreview} onPhoneUpload={videoTrial ? undefined : () => { setPhoneMode('video'); setScreen('phoneupload'); }} onChoose={() => undefined} onClose={() => { setVideoTrial(false); setScreen('settings'); }} onVideo={(path) => { if (videoTrial) { setScreen('settings'); setProbe((p) => ({...p, [VIDEO_TRIALS_ID]: {state: 'running'}})); runVideoTrials(path).then((r) => { log(`probe ${VIDEO_TRIALS_ID}: ${r.ok ? 'ok' : 'failed'}: ${r.text}`); setProbe((p) => ({...p, [VIDEO_TRIALS_ID]: {state: 'done', result: r}})); setVideoTrial(false); }); return Promise.resolve(); } updateConfig({...config, videoWall: true, videoWallPath: path}); setScreen('settings'); showToast(tt('app.videoWallpaperChosen')); return Promise.resolve(); }} />}
 			{screen === 'saverpicker' && <Picker forSaver onPhoneUpload={() => { setPhoneMode('saver'); setScreen('phoneupload'); }} onBuiltinVideo={onChooseSaverVideo} onChoose={onChooseSaver} onClose={() => setScreen('settings')} />}
 			{WEATHER_ENABLED && screen === 'cities' && <CityPicker allowShell={isWebOS()} onChoose={onChooseCity} onClose={() => setScreen('settings')} />}
 			{/* W2: last, so a pop-up is in front of every screen (all screens share one layer; the later one is on top) */}
 			{notice && <Notice title={notice.title} text={notice.text} buttons={notice.buttons} onBack={notice.onBack} />}
-			{(exporting || locBusy || saving || restoring || nextBusy || themeBusy || saverBusy || showOnlineBusy) && <div class="busyblock" />}
-			{(exporting || locBusy || saving || restoring || nextBusy || themeBusy || saverBusy || showOnlineBusy) && <div class="busyspin"><div class="busyspin__ring" /><div class="busyspin__text">{saverBusy ? saverBusy : showOnlineBusy ? tt('app.saverGettingPicture') : themeBusy ? tt('app.themeBusy') : restoring ? tt('sysrestore.busy') : nextBusy ? tt('online.nextBusy') : saving ? tt('online.saving') : locBusy ? tt('themeexport.readingDrives') : tt('app.exportBusy')}</div></div>}
+			{(videoSearch || exporting || locBusy || saving || restoring || nextBusy || themeBusy || saverBusy || showOnlineBusy) && <div class="busyblock" />}
+			{(videoSearch || exporting || locBusy || saving || restoring || nextBusy || themeBusy || saverBusy || showOnlineBusy) && <div class="busyspin"><div class="busyspin__ring" /><div class="busyspin__text">{videoSearch ? tt('app.videoFinding') : saverBusy ? saverBusy : showOnlineBusy ? tt('app.saverGettingPicture') : themeBusy ? tt('app.themeBusy') : restoring ? tt('sysrestore.busy') : nextBusy ? tt('online.nextBusy') : saving ? tt('online.saving') : locBusy ? tt('themeexport.readingDrives') : tt('app.exportBusy')}</div></div>}
 			<Toast message={toast} />
 		</>
 	);

@@ -35,6 +35,7 @@ import {LANGUAGES, PACK_ID, languageLabel, languageOf} from './languages';
 import {hasPack, packName} from '../i18n/pack';
 import {td} from '../i18n';
 import {HEARTH_VERSION} from '../config/version';
+import {NAV_SOUND_LEVELS} from './navsound';
 
 export type PrefTab = 'essentials' | 'look' | 'clock' | 'wallpaper' | 'saver' | 'system';
 
@@ -73,7 +74,7 @@ export interface SystemInfo {
 
 /** The options that run shell commands, so they can't work without root. */
 /** System rows that stay while root has failed (P83). */
-export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'navSound', 'showEssentials', 'showDebug'];
+export const NO_ROOT_ROWS = ['textSize', 'updates', 'updateNotify', 'numberKeys', 'language', 'languageRemove', 'tvApps', 'noRootGuide', 'navSound', 'navSoundLevel', 'showEssentials', 'showDebug'];
 export const ROOT_OPTIONS = ['remap', 'replaceHome', 'backReopen', 'samHome', 'homeApp', 'homeKey', 'preload', 'keepReady', 'keepRelaunch', 'passiveHome', 'tvInput', 'powerOnApp', 'lgLogo', 'quietPowerOff', 'screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory', 'screensaverCare', 'screensaverFit', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow', 'undoAll'];
 
 
@@ -272,6 +273,7 @@ export function resetLook (c: UserConfig): UserConfig {
 	return {
 		...c,
 		essentials: [],          // p2 (user 2026-11-13, option C): Reset look empties Essentials (the pop-up says so first)
+		hideEssentials: true,    // 2.3.6 S2: and hides the tab
 		theme: 'black',
 		themeSel: '',
 		background: DEFAULT_CONFIG.background,   // P108: the default photo (shown as Photo: 1)
@@ -471,6 +473,8 @@ const BASE_PREFS: PrefDef[] = [
 		(c) => c.hideSettings, (c, v) => ({...c, hideSettings: v})),
 	toggle('navSound', 'system',
 		(c) => c.navSound, (c, v) => ({...c, navSound: v})),
+	{...choice('navSoundLevel', 'system',
+		NAV_SOUND_LEVELS, (c) => c.navSoundLevel, (c, v) => ({...c, navSoundLevel: v}), (v) => td(`val.navSoundLevel.${v}`)), visible: (c) => c.navSound},
 	range('sideMargin', 'look',
 		'sideMargin', (c) => c.sideMargin, (c, v) => ({...c, sideMargin: v}), (v) => `${v} px`),
 	range('bottomMargin', 'look',
@@ -740,7 +744,7 @@ const LAYOUT: [PrefTab, string, string[]][] = [
 	['wallpaper', '', ['wallpaper', 'onlineProvider', 'onlineCategory', 'onlineNext', 'onlineSave', 'wallpaperFit', 'interval', 'wallpaperInFront', 'shuffle', 'wallpaperOpacity', 'fadeStrength', 'videoWall']],          // p41: the video rows are no group any more (old: ['wallpaper', 'Video wallpaper', ['videoWall', 'videoFile']])
 	['saver', '', ['screensaver', 'screensaverPictures', 'screensaverInterval', 'screensaverShuffle', 'screensaverProvider', 'screensaverCategory', 'screensaverFit', 'screensaverCare', 'screensaverDim', 'screensaverPowerOff', 'screensaverShow']],
 	['system', 'Backup and updates', ['settingsExport', 'settingsImport', 'updates', 'updateNotify']],          // p3c (user 2026-12-27): the old group Hearth is split in two
-	['system', 'Hearth UI', ['textSize', 'language', 'languageRemove', 'navSound', 'showEssentials', 'showDebug']],
+	['system', 'Hearth UI', ['textSize', 'language', 'languageRemove', 'navSound', 'navSoundLevel', 'showEssentials', 'showDebug']],
 	['system', 'Remote control', ['homeKey', 'remap', 'numberKeys', 'passiveHome']],
 	['system', 'TV start', ['tvApps', 'noRootGuide', 'tvInput', 'replaceHome', 'backReopen', 'samHome', 'powerOnApp', 'lgLogo', 'homeApp']],
 	['system', 'Memory', ['preload', 'keepReady', 'keepRelaunch']],

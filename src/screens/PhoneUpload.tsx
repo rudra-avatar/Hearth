@@ -16,6 +16,8 @@ interface Props {
 	getLook: () => Look;
 	/** p26b: set uploaded photo as active wallpaper */
 	onSetWallpaper?: (path: string) => void;
+	/** 2.3.6 S6: several photos were sent as a slideshow: their folder */
+	onSetSlideshow?: (dir: string) => void;
 	/** p60c: a finished video: the file and what it is for (the screen asked for `video` or `saver`) */
 	onSetVideo?: (path: string, kind: 'video' | 'saver') => void;
 }
@@ -56,15 +58,15 @@ function problemText (s: PhoneState): string {
 
 /** p17: "Send pictures from your phone" (rooted TVs). A small web server runs on the TV only while this screen is open; the phone scans
  *  the code, picks pictures, and they land in the wallpaper folder. Back stops the server and closes. */
-export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, onSetVideo}: Props) {
-	const video = mode === 'video' || mode === 'saver';
-	const callbacks = useRef({onSetWallpaper, onSetVideo});
-	callbacks.current = {onSetWallpaper, onSetVideo};          // p60c: the poll loop lives from the first render: it must call the newest callbacks (they hold the newest settings)
+export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, onSetSlideshow, onSetVideo}: Props) {
+	const callbacks = useRef({onSetWallpaper, onSetSlideshow, onSetVideo});
+	callbacks.current = {onSetWallpaper, onSetSlideshow, onSetVideo};          // p60c: the poll loop lives from the first render: it must call the newest callbacks (they hold the newest settings)
 	const handledVideos = useRef(0);
 	const [state, setState] = useState<PhoneState | null>(null);
 	const [problem, setProblem] = useState('');
 	const [minutes, setMinutes] = useState(Math.round(SESSION_S / 60));
 	const handledSets = useRef(0);
+	const handledSlides = useRef(0);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -73,15 +75,19 @@ export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, o
 		const tick = () => {
 			pollPhoneUpload().then((s) => {
 				if (cancelled) return;
-				setState((old) => (old ? {...old, saved: s.saved, running: s.running, ended: s.ended || old.ended, setWallpaperPath: s.setWallpaperPath, setCount: s.setCount, videoActive: s.videoActive, videoName: s.videoName, total: s.total, recv: s.recv, videoCount: s.videoCount, videoPath: s.videoPath, videoKind: s.videoKind, videoFailed: s.videoFailed} : s));
+				setState((old) => (old ? {...old, saved: s.saved, running: s.running, ended: s.ended || old.ended, setWallpaperPath: s.setWallpaperPath, setCount: s.setCount, slidePath: s.slidePath, slideCount: s.slideCount, videoActive: s.videoActive, videoName: s.videoName, total: s.total, recv: s.recv, videoCount: s.videoCount, videoPath: s.videoPath, videoKind: s.videoKind, videoFailed: s.videoFailed} : s));
 				setMinutes(Math.max(1, Math.ceil((end - Date.now()) / 60000)));
 				if (s.setWallpaperPath && s.setCount > handledSets.current && callbacks.current.onSetWallpaper) {
 					handledSets.current = s.setCount;
 					callbacks.current.onSetWallpaper(s.setWallpaperPath);
 				}
-				if (s.videoPath && s.videoCount > handledVideos.current && callbacks.current.onSetVideo) {          // p60c: the finished video becomes the wallpaper / the saver
-					handledVideos.current = s.videoCount;
-					callbacks.current.onSetVideo(s.videoPath, mode === 'saver' ? 'saver' : 'video');
+				if (s.slidePath && s.slideCount > handledSlides.current && callbacks.current.onSetSlideshow) {
+					handledSlides.current = s.slideCount;
+					callbacks.current.onSetSlideshow(s.slidePath);
+				}
+				if (s.setVideoPath && s.setVideoCount > handledVideos.current && callbacks.current.onSetVideo) {          // p60c: the finished video becomes the wallpaper / the saver
+					handledVideos.current = s.setVideoCount;
+					callbacks.current.onSetVideo(s.setVideoPath, mode === 'saver' ? 'saver' : 'video');
 				}
 				if (s.running) timer = window.setTimeout(tick, s.videoActive ? VIDEO_POLL_MS : POLL_MS);
 			}, () => { if (!cancelled) timer = window.setTimeout(tick, POLL_MS * 2); });
@@ -91,8 +97,8 @@ export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, o
 			if (!shownUrl(s.url) || s.errors.length || s.noScript) { setProblem(problemText(s)); return; }
 			setState(s);
 			timer = window.setTimeout(tick, POLL_MS);
-			if (mode === 'wall') iconPictures(getLook()).then((look) => (cancelled ? undefined : writePhoneLook(lookJson(look))), () => undefined);          // p18: after the code shows; the phone asks for it only once a picture is chosen
-			if (video) loadVideoCaps().then((c) => (cancelled ? undefined : writePhoneCaps(JSON.stringify({modelName: c.modelName, sdkVersion: c.sdkVersion, source: c.source, summary: capsSummary(c), codecs: c.codecs}))), () => undefined);          // P2c: serve TV caps at /<code>/caps
+			if (mode === 'wall' || mode === 'video') iconPictures(getLook()).then((look) => (cancelled ? undefined : writePhoneLook(lookJson(look))), () => undefined);          // p18: after the code shows; the phone asks for it only once a picture is chosen
+			if (mode !== 'icon') loadVideoCaps().then((c) => (cancelled ? undefined : writePhoneCaps(JSON.stringify({modelName: c.modelName, sdkVersion: c.sdkVersion, source: c.source, summary: capsSummary(c), codecs: c.codecs}))), () => undefined);          // P2c: serve TV caps at /<code>/caps
 		}, (e) => { if (!cancelled) setProblem(failureText(e, tt('phoneup.cannotStart'))); });
 		return () => { cancelled = true; window.clearTimeout(timer); stopPhoneUpload(); };
 	}, []);
@@ -111,7 +117,7 @@ export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, o
 	return (
 		<div class="screen screen--picker">
 			<div class="settings phoneup">
-				<h1 class="settings__title">{video ? tt('phoneup.titleVideo') : mode === 'icon' ? tt('phoneup.titleIcon') : tt('phoneup.title')}</h1>
+				<h1 class="settings__title">{mode === 'icon' ? tt('phoneup.titleIcon') : tt('phoneup.titleFiles')}</h1>
 				<p class="settings__hint">{tt('phoneup.hint')}</p>
 				{problem && <div class="picker__status picker__status--error">{problem}</div>}
 				{!problem && !state && <div class="picker__status">{tt('phoneup.starting')}</div>}
@@ -122,18 +128,18 @@ export function PhoneUpload ({mode = 'wall', onClose, getLook, onSetWallpaper, o
 							<div class="phoneup__text">{tt('phoneup.step1Text')}</div>
 							<div class="phoneup__head">{tt('phoneup.step2')}</div>
 							<div class="phoneup__text">{tt('phoneup.step2Text', {url})}</div>
-							<div class="phoneup__head">{video ? tt('phoneup.step3Video') : tt('phoneup.step3')}</div>
-							<div class="phoneup__text">{mode === 'video' ? tt('phoneup.step3VideoWall') : mode === 'saver' ? tt('phoneup.step3VideoSaver') : mode === 'icon' ? tt('phoneup.step3IconText') : tt('phoneup.step3Text')}</div>
-							{!(video && state.videoActive) && <div class="phoneup__status">{video          /* p60c: while a video arrives the countdown is hidden (the listener does not close then); the progress line below shows instead */
-								? (closed ? tt('phoneup.closedVideo', {count: state.videoCount}) : tt('phoneup.openVideo', {minutes, count: state.videoCount}))
-								: (closed ? tt('phoneup.closed', {count: state.saved}) : tt('phoneup.open', {minutes, count: state.saved}))}</div>}
-							{video && state.videoActive && (
+							<div class="phoneup__head">{mode === 'icon' ? tt('phoneup.step3') : tt('phoneup.step3Files')}</div>
+							<div class="phoneup__text">{mode === 'icon' ? tt('phoneup.step3IconText') : tt('phoneup.step3FilesText')}</div>
+							{!state.videoActive && <div class="phoneup__status">{mode === 'icon'          /* p60c: while a video arrives the countdown is hidden (the listener does not close then); the progress line below shows instead */
+								? (closed ? tt('phoneup.closed', {count: state.saved}) : tt('phoneup.open', {minutes, count: state.saved}))
+								: (closed ? tt('phoneup.closedFiles', {count: state.saved + state.videoCount}) : tt('phoneup.openFiles', {minutes, count: state.saved + state.videoCount}))}</div>}
+							{state.videoActive && (
 								<div class="phoneup__prog">
 									<div class="phoneup__text">{tt('phoneup.receiving', {name: state.videoName, recv: sizeText(state.recv), total: sizeText(state.total), percent: progressPercent(state.recv, state.total)})}</div>
 									<div class="upd__bar"><div class="upd__fill" style={{width: `${progressPercent(state.recv, state.total)}%`}} /></div>
 								</div>
 							)}
-							{video && !state.videoActive && state.videoFailed && <div class="picker__status picker__status--error">{videoFailText(state.videoFailed)}</div>}
+							{!state.videoActive && state.videoFailed && <div class="picker__status picker__status--error">{videoFailText(state.videoFailed)}</div>}
 						</div>
 						{qr && !closed && (
 							<div class="phoneup__qr">

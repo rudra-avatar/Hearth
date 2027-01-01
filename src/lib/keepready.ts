@@ -6,7 +6,7 @@ import {loadRaw} from './rawasset';
 import {exec} from './apps';
 import {log} from './log';
 import {isWebOS} from './luna';
-import {KEEP_DIR, LIST_COMMAND, REMOVE_COMMAND, STATUS_COMMAND, installSteps, keepProblemText, parseListAnswer, parseStatus, type KeepStatus} from './keepreadycmd';
+import {KEEP_DIR, LIST_COMMAND, REMOVE_COMMAND, STATUS_COMMAND, installSteps, REPORT_COMMAND, keepProblemText, parseListAnswer, parseStatus, type KeepStatus} from './keepreadycmd';
 import {failureText} from './failure';
 import {t as tt} from '../i18n';
 
@@ -39,7 +39,7 @@ function waitForOutcome (): Promise<string> {
 		const bad = status ? keepProblemText(status.state) : null;
 		if (bad) return bad;
 		if (status && status.state === 'ok') return '';
-		return Date.now() - began > 45000 ? (keepProblemText('timeout') as string) : poll();
+		return Date.now() - began > 100000 ? (keepProblemText('timeout') as string) : poll();
 	});
 	return poll();
 }
@@ -73,7 +73,13 @@ function refreshNow (): Promise<void> {
 
 /** Turns it on or off on the TV (off removes everything). Resolves '' on success, else the reason in plain words. */
 export function applyKeepReady (on: boolean, relaunch = false): Promise<string> {
-	return inTurn(() => applyNow(on, relaunch));
+	return inTurn(() => applyNow(on, relaunch)).then((why) => { listKnown = null; return why; });
+}
+
+/** The keep-in-memory lines for the Debug report; empty when there are none. */
+export function readKeepReport (): Promise<string[]> {
+	if (!isWebOS()) return Promise.resolve([]);
+	return exec(REPORT_COMMAND, 6000).then((out) => out.split('\n').filter((l) => l !== '')).catch(() => []);
 }
 
 function applyNow (on: boolean, relaunch: boolean): Promise<string> {

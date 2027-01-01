@@ -51,8 +51,9 @@ Follow [Replace LG Home](https://rudra-avatar.github.io/Hearth/features/replace-
 - **Report a problem:** switch on **System, Show the Debug tab**, then send `/tmp/hearth-debug.txt` in a [GitHub issue](https://github.com/rudra-avatar/Hearth/issues).
 
 <details>
-<summary><b>The remote stopped answering after mapping buttons</b></summary>
+<summary><b>The remote does not work (Hold OK, pointer, or after mapping buttons)</b></summary>
 
+- **First, check the remote itself.** If holding OK does nothing or the pointer does not appear, take the batteries out of the remote and put them (or new ones) back. Then pair the remote again: hold **Home** and **Back** together for about 5 seconds, then point it at the TV and press **OK**. One user's remote worked again after pairing it anew. The keys can differ between remote models; see your TV's manual.
 - **The remote stops answering after you map buttons:** restart the TV (unplug it for 30 seconds). If that does not help, connect to the TV over SSH as `root` and remove Hearth's start-up links, then restart the TV again:
   ```
   sh /media/developer/launcher-remap/apply.sh off
@@ -108,6 +109,7 @@ Follow [Replace LG Home](https://rudra-avatar.github.io/Hearth/features/replace-
 - **wouzzie**, pull request #61: the Dutch language pack.
 - **meron1122**, pull requests #75, #76 and #77: the first online slideshow (reworked in Hearth's own code, now with providers and a kept next picture), the MET Norway weather source and the Polish texts for them.
 - **itsempty77**, issue #47: the report and photos of Hearth drawn too large on a 1280x720 TV, which led to the screen fit in 2.1.5.
+- **[batmanrises](https://github.com/batmanrises)**, author of Slopium: shared their code for a recent-apps panel. Thank you.
 - **James18232**, issue #36: the debugging on a webOS 3.4.3 TV that found how the LG Home tile and button job can work there (sending the Home key) and which remote device takes it.
 - **simbasjungles**, free-my-tv pull request #285: the fix for the "1008" error that newer LG firmware gives a web page's connection to the TV's remote-control service (SSAP): a small packaged service connects with the right origin. Hearth's helper service `tld.my.customlauncher.ssap` follows that idea and is written in Hearth's own code; it is what makes the app list work without root on webOS 11.2.
 - **nhsqr**, pull requests #85 and #87: *When the TV turns on, open…* on webOS 3 TVs without a list of power-on reasons (#85), and HDMI-CEC device names on webOS 3 (#87).

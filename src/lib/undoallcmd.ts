@@ -22,7 +22,8 @@ import {REMOVE_COMMAND as POWER_ON_OFF, OVERRIDE_FILE, LOADED_FILE} from './powe
 import {removeInputCommand} from './tvinput';
 import {REMOVE_COMMAND as TAKEOVER_OFF} from './takeovercmd';
 import {REMOVE_COMMAND as HOOK_OFF, writeFileCommands} from './homehookcmd';
-import {REMOVE_COMMAND as KEEP_OFF} from './keepreadycmd';
+import {STOP_SERVER_COMMAND} from './videotrials';
+import {REMOVE_COMMAND as KEEP_OFF, FORGET_COMMAND as KEEP_FORGET} from './keepreadycmd';
 import {REMOVE_COMMAND as PASSIVE_OFF} from './passivehomecmd';
 import {REMOVE_COMMAND as REMAP_OFF} from './remapcmd';
 import {REMOVE_COMMAND as SAVER_OFF} from './screensavercmd';
@@ -110,7 +111,9 @@ export function undoScript (pre: string[]): string {
 		// check noted what bootd loaded; read it BEFORE the temporary files go, and restart the TV at the very end.
 		`RB=0; LA=$(cat '${LOADED_FILE}' 2>/dev/null); case "$LA" in ""|stock) [ -f '${OVERRIDE_FILE}' ] && [ -z "$LA" ] && RB=1 ;; *) RB=1 ;; esac; echo "power-on app loaded by bootd: $LA (restart needed: $RB)" >> "$L"`,
 		stepLine('power-on app', POWER_ON_OFF),
+		stepLine('video wallpaper server', STOP_SERVER_COMMAND),
 		stepLine('keep ready', KEEP_OFF),
+		stepLine('keep ready: remembered method', KEEP_FORGET),
 		// 2.2.1 p35: the extra Home key reader (stops the python reader, removes its link and folder)
 		stepLine('Home key reader (extra)', PASSIVE_OFF),
 		// 2.2.1 p54d-2b: the non-root Home helper (separate ipk): its relay is stopped (the app itself stays installed; the user removes it like any app)

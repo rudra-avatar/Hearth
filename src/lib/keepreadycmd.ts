@@ -8,9 +8,15 @@ import {t as tt} from '../i18n';
 export const KEEP_DIR = '/media/developer/launcher-keepready';
 export const KEEP_LINK = '/var/lib/webosbrew/init.d/51-launcher-keepready';
 export const KEEP_LOG = '/tmp/hearth-keep.log';
+/** 2.3.6 S3: what the script remembers about the methods (method, proven, failed, history); outside KEEP_DIR, so Off keeps it. */
+export const KEEP_MARK = '/media/developer/launcher-keepmethod';
+/** For the Debug report: the method history (kept across restarts) and the end of this start's log. */
+export const REPORT_COMMAND = `tail -n 40 '${KEEP_MARK}/history' 2>/dev/null; tail -n 60 '${KEEP_LOG}' 2>/dev/null; true`;
+/** Uninstall: forget the marks, unless a config list could not be put back. */
+export const FORGET_COMMAND = `[ -f '${KEEP_MARK}/cfg' ] || rm -rf '${KEEP_MARK}'`;
 
 /** Shown before the switch is turned on (P73). */
-export const KEEP_WARNING = 'Hearth then stays in the TV\'s memory all the time, about 30-55 MB of the TV\'s RAM, so the TV may close other apps sooner or reload them more often. It also changes the TV\'s memory-manager list and restarts that service once at start-up (not permanent: Off or a restart of the TV undoes it). Experimental: turn it Off if the TV acts oddly.';
+export const KEEP_WARNING = 'Hearth then stays in the TV\'s memory all the time, about 30-55 MB of the TV\'s RAM, so the TV may close other apps sooner or reload them more often. It also changes the TV\'s memory-manager list and restarts that service, which can close open apps. Hearth may try several ways; one of them saves the change in the TV\'s settings until you turn this Off. Experimental: turn it Off if the TV acts oddly.';
 
 /** Writes the script and turns the switch on (the script's own `apply on` adds the start-up link and starts the watcher). */
 export function installSteps (scriptSh: string, relaunch = false): InstallStep[] {
@@ -28,8 +34,8 @@ export const REMOVE_COMMAND = `if [ -f '${KEEP_DIR}/keepready.sh' ]; then sh '${
 
 export const STATUS_COMMAND = `if [ -f '${KEEP_DIR}/keepready.sh' ]; then sh '${KEEP_DIR}/keepready.sh' status; else echo 'on=no watcher=stopped linked=no memlist=no relaunch=no state=ok'; fi`;
 
-/** K2: does this TV have a memory list that can be changed at all? Read-only; the same search as the script's `find_memfiles` (/etc/palm). */
-export const LIST_COMMAND = `if [ -n "$(grep -rIil -e KeepOnLaunchEx /etc/palm 2>/dev/null | head -n 1)" ]; then echo keep-list=yes; else echo keep-list=no; fi`;
+/** K2: is there anything any method could change, and has this firmware not already failed them all? Read-only. */
+export const LIST_COMMAND = `F='${KEEP_MARK}/failed'; W=$(md5sum 2>/dev/null </var/run/nyx/os_info.json | tr ' ' '-'); if [ -f "$F" ] && [ "$(cat "$F")" = "\${W:-none}" ]; then echo keep-list=no; elif [ -n "$(grep -rIil -e KeepOnLaunchEx /etc/palm /etc/memchute.conf /etc/configd 2>/dev/null | head -n 1)" ]; then echo keep-list=yes; elif luna-send -n 1 -f luna://com.webos.service.config/getConfigs '{"configNames":["com.webos.memorymanager.KeepOnLaunchEx","com.webos.memorymanager.KeepAlive"]}' 2>/dev/null </dev/null | tr -d '\\n' | grep -q -E 'memorymanager\\.Keep[A-Za-z]*"[[:space:]]*:[[:space:]]*\\['; then echo keep-list=yes; else echo keep-list=no; fi`;
 
 /** true: list found; false: no list on this TV; null: not an answer (nothing is greyed on a guess). */
 export function parseListAnswer (text: unknown): boolean | null {
@@ -59,6 +65,7 @@ const KEEP_PROBLEMS: {[code: string]: string} = {
 	'no-service': "the TV's memory manager service was not found, so the change would not be read",
 	'restart-failed': 'the memory manager did not start again after the restart; if the TV acts oddly, restart the TV',
 	'lost': 'the memory manager lost the change after restarting',
+	'no-method': 'none of the ways Hearth knows kept it in memory on this TV',
 	'timeout': `the TV did not finish in time (see ${KEEP_LOG})`
 };
 

@@ -71,6 +71,13 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 	edgeSpeedRef.current = edgeSpeed;
 	const free = useRef({raf: 0, dir: 0, offset: 0, t: 0, at: 0, settle: 0, pos: {x: -1, y: -1}});
 	const trackRef = useRef<HTMLDivElement>(null);
+	// 2.3.6 S2 (user 2026-12-31): after the pointer has scrolled to an end, the row stays still until the pointer goes to the opposite outer part
+	// or an arrow key is used. `dir` = the end reached (-1 first app, 1 last app, 0 none).
+	const latch = useRef({dir: 0, at: 0});
+	const latched = (): number => {
+		if (latch.current.dir && (live.current.fits || keyPressedSince(latch.current.at))) latch.current.dir = 0;
+		return latch.current.dir;
+	};
 	const [, bump] = useState(0);
 	// p12c: measured from the first TILE, not the track (a row that fits is centred inside a full-width track: the old origin was 1-2 places too far left, so the settle select picked a tile 1-2 places too far right)
 	const tileAt = (x: number): number => {
@@ -99,7 +106,7 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		const tr = trackRef.current;
 		const l = live.current;
 		let pick = -1;
-		if (how === 'end') pick = d > 0 ? l.count - 1 : 0;
+		if (how === 'end') { pick = d > 0 ? l.count - 1 : 0; latch.current = {dir: d, at: Date.now()}; log(`pointer: row stopped at the ${d > 0 ? 'right' : 'left'} end`); }
 		else if (how === 'pointer') pick = tileAt(pointerClientX());
 		if (tr) {
 			tr.style.transition = '';
@@ -136,7 +143,8 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		const vp = viewportRef.current;
 		const r = vp ? vp.getBoundingClientRect() : null;
 		const edge = fits || !r || !r.width || x < 0 || (x - r.left) / r.width < EDGE_SCROLL_FRAC || (x - r.left) / r.width > 1 - EDGE_SCROLL_FRAC;
-		if (edge) hold.current = null;
+		if (latched()) hold.current = {sel: i, offset: curOffset.current};          // at an end: the highlight moves, the row does not
+		else if (edge) hold.current = null;
 		else { hold.current = {sel: i, offset: curOffset.current}; hoverShortPause(); }
 		onSelect(i);
 	};
@@ -151,11 +159,12 @@ export function Row ({label, items, focused, selected, emptyText, onSelect, onAc
 		if (f.dir && d === f.dir) return;
 		if (f.dir) endFree('pointer');
 		if (!moved || pointerKeyQuiet(e)) return;
+		if (d && d === -latched()) latch.current.dir = 0;
 		if (f.settle) window.clearTimeout(f.settle);
 		f.settle = 0;
 		const max = Math.max(0, l.total - l.vw);
 		const cur = -shiftNow(tr);
-		if (d && !(d < 0 && cur <= 0.5) && !(d > 0 && cur >= max - 0.5)) {
+		if (d && d !== latched() && !(d < 0 && cur <= 0.5) && !(d > 0 && cur >= max - 0.5)) {
 			f.dir = d;
 			f.offset = clamp(cur, 0, max);
 			f.at = Date.now();

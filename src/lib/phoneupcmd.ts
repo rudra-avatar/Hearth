@@ -45,7 +45,7 @@ export const VIDEO_RESERVE = 64 * 1024 * 1024;
 export const PHONE_PAGE_JS = [
 	'var $=function(i){return document.getElementById(i)};',
 	'var MODE="@@MODE@@";',
-	'var files=[],cur=0,mode="fill",look=null,busy=false,pic=null,base=location.pathname;',
+	'var files=[],mode="fill",look=null,busy=false,pic=null,caps=null,base=location.pathname;',
 	'if(base.charAt(base.length-1)=="/")base=base.slice(0,-1);',
 	'function ld(f,cb){var im=new Image();im.onload=function(){cb(im)};im.onerror=function(){cb(null)};im.src=URL.createObjectURL(f)}',
 	'function put(cv,im,m,w,h){var x=cv.getContext("2d");cv.width=w;cv.height=h;x.fillStyle="#000";x.fillRect(0,0,w,h);if(!im)return;',
@@ -66,28 +66,28 @@ export const PHONE_PAGE_JS = [
 	'x.textAlign="left";x.font=c.weight+" "+z+"px sans-serif";x.fillText(c.time,x0+(bw-tw-pw)*off,Y);',
 	'if(c.period){x.font=c.weight+" "+pz+"px sans-serif";x.fillText(c.period,x0+(bw-tw-pw)*off+tw+z*0.12,Y+z*0.1)}',
 	'if(c.date){x.font=c.datePx*k+"px sans-serif";x.fillText(c.date,x0+(bw-dw)*off,Y+z*1.2+z*0.16)}x.restore()}}',
-	'function show(){var cv=$("cv");$("pv").style.display=files.length?"block":"none";$("box").style.display=files.length?"none":"block";if(!files.length)return;',
-	'$("pos").textContent=files.length>1?(cur+1)+" of "+files.length:"";$("nav").style.display=files.length>1?"flex":"none";',
-	'$("bf").className=mode=="fill"?"on":"";$("bt").className=mode=="fit"?"on":"";put(cv,pic,mode,960,540);over(cv);',
-	'$("cap").textContent=look?"Your widget and icons on this picture.":"The picture only: the TV did not give its look."}',
-	'function pick(){pic=null;show();ld(files[cur],function(im){pic=im;show()})}',
+	'function isVid(f){return/^video\\//.test(f.type||"")||/\\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name||"")}',
+	'function cnt(){var v=0;files.forEach(function(f){if(isVid(f))v++});return{v:v,p:files.length-v}}',
+	'function kind(){var c=cnt();if(!files.length||c.v>1||(c.v&&c.p))return"";if(c.v)return"video";return c.p>1?"slides":"photo"}',
+	'function label(k){var s=MODE=="saver";if(MODE=="icon")return"Set as icon";if(k=="slides")return s?"Set as screensaver slideshow":"Set as slideshow";if(s)return"Set as screensaver";return k=="video"?"Set as video wallpaper":"Set as Wallpaper"}',
+	'function show(){var k=kind(),c=cnt(),one=k=="photo";$("pv").style.display=one?"block":"none";$("box").style.display=one?"none":"block";$("setwall").style.display=k?"block":"none";$("setwall").textContent=label(k);',
+	'var n=[],z=0;files.forEach(function(f){z+=f.size||0});if(c.p)n.push(c.p+(c.p>1?" photos":" photo"));if(c.v)n.push(c.v+(c.v>1?" videos":" video"));$("box").textContent=files.length?n.join(", ")+" ("+sz(z)+")":"Nothing chosen";',
+	'if(!one)return;var cv=$("cv");$("bf").className=mode=="fill"?"on":"";$("bt").className=mode=="fit"?"on":"";put(cv,pic,mode,960,540);over(cv);',
+	'$("cap").textContent=look?"Your widget and icons on this picture.":"The picture only, without the Home screen."}',
 	'function getLook(){var r=new XMLHttpRequest();r.open("GET",base+"/look");r.onload=function(){if(r.status!=200)return;try{look=JSON.parse(r.responseText)}catch(e){look=null}',
 	'if(!look)return;look.rows.forEach(function(w){w.tiles.forEach(function(t){if(t.i){var m=new Image();m.onload=show;m.src=t.i;t.im=m}})});show()};r.send()}',
-	'$("f").onchange=function(){files=[].slice.call($("f").files);cur=0;if(!files.length){show();return}$("m").textContent="";if(!look&&MODE=="wall")getLook();pick()};',
+	'$("f").onchange=function(){files=[].slice.call($("f").files);pic=null;$("m").textContent="";$("vwarn").textContent="";show();var list=files;',
+	'if(kind()=="photo"){if(!look&&(MODE=="wall"||MODE=="video"))getLook();ld(files[0],function(im){if(files!==list)return;pic=im;show()})}',
+	'files.forEach(function(f){if(isVid(f))chkVid(f,function(w){if(files!==list||!w.length)return;$("vwarn").textContent+="Warning ("+f.name+"): "+w.join(" ")+" ";if(kind()=="video")$("setwall").textContent="Upload anyway"})})};',
 	'$("bf").onclick=function(){mode="fill";show()};$("bt").onclick=function(){mode="fit";show()};',
-	'$("pv2").onclick=function(){cur=(cur+files.length-1)%files.length;pick()};$("nx").onclick=function(){cur=(cur+1)%files.length;pick()};',
-	'function postPic(ep){if(busy||!files.length)return;busy=true;var m=$(\"m\"),f=files[cur],LIM=8388608;m.textContent=\"Preparing...\";',
-	'function end(t){busy=false;m.textContent=t}',
-	'function go(b,note){m.textContent=\"Sending \"+note+\" (\"+Math.round(b.size/1024)+\" KB)...\";',
-	'var r=new XMLHttpRequest();r.open(\"POST\",base+ep);r.onload=function(){if(r.status==200){files=[];$(\"f\").value=\"\";end(MODE==\"icon\"?\"Done: the TV now uses the picture as the icon.\":\"Done: the wallpaper is set on the TV.\");show()}else end(\"Refused (\"+r.status+\"): \"+r.responseText)};',
-	'r.onerror=function(){end(\"Failed: is the TV screen still open?\")};r.send(b)}',
-	'if(f.type==\"image/jpeg\"&&f.size<=LIM){go(f,\"the original\");return}',
-	'ld(f,function(im){if(!im){end(\"Cannot read this picture\");return}',
-	'var c=document.createElement(\"canvas\");c.width=im.width;c.height=im.height;c.getContext(\"2d\").drawImage(im,0,0);',
-	'function enc(q){c.toBlob(function(b){if(!b){end(\"Cannot convert this picture\");return}if(b.size>LIM&&q>0.5){enc(q-0.1)}else go(b,\"full size\")},\"image/jpeg\",q)}enc(0.95)})}',
-	'$("setwall").onclick=function(){postPic("/set")};',
+	'function end(t){busy=false;$("bar").style.display="none";$("m").textContent=t}',
+	'function post(url,body,prog,ok){var r=new XMLHttpRequest();r.open("POST",url);if(prog)r.upload.onprogress=prog;r.onload=function(){if(r.status==200)ok();else end("Refused ("+r.status+"): "+r.responseText)};',
+	'r.onerror=function(){end("Failed: is the TV screen still open?")};r.send(body)}',
+	'function prep(f,cb){var LIM=8388608;if(f.type=="image/jpeg"&&f.size<=LIM){cb(f);return}',
+	'ld(f,function(im){if(!im){end("Cannot read this picture: "+(f.name||""));return}',
+	'var c=document.createElement("canvas");c.width=im.width;c.height=im.height;c.getContext("2d").drawImage(im,0,0);',
+	'function enc(q){c.toBlob(function(b){if(!b){end("Cannot convert this picture");return}if(b.size>LIM&&q>0.5){enc(q-0.1)}else cb(b)},"image/jpeg",q)}enc(0.95)})}',
 	'function sz(n){return n>=1073741824?(n/1073741824).toFixed(2)+" GB":Math.round(n/1048576)+" MB"}',
-	'var vf=null,caps=null;if(MODE=="video"||MODE=="saver"){$("pics").style.display="none";$("vid").style.display="block";$("vt").textContent=MODE=="saver"?"Send a video to use as the screensaver":"Send a video to use as the video wallpaper";$("setvid").textContent=MODE=="saver"?"Set as screensaver":"Set as video wallpaper";var cr=new XMLHttpRequest();cr.open("GET",base+"/caps");cr.onload=function(){if(cr.status!=200)return;try{caps=JSON.parse(cr.responseText);$("vcaps").textContent="TV video support: "+(caps.summary||"")}catch(e){}};cr.send()}',
 	'function chkVid(f,cb){if(!caps||!f||!f.slice){cb([]);return}',
 	'function rd(o,l,fn){var r=new FileReader();r.onload=function(){fn(new Uint8Array(r.result||[]))};r.onerror=function(){fn(new Uint8Array(0))};r.readAsArrayBuffer(f.slice(o,o+l))}',
 	'function u16(b,o){return(b[o]<<8)|b[o+1]}',
@@ -129,18 +129,23 @@ export const PHONE_PAGE_JS = [
 	'return w}',
 	'function walkFar(off,hops){if(hops<=0||off>=f.size){cb([]);return}rd(off,16,function(hb){if(hb.length<8){cb([]);return}var z=u32(hb,0),t=s4(hb,4),h=8;if(z===1){if(hb.length<16){cb([]);return}z=u64(hb,8);h=16}if(t=="moov"){rd(off,z>0?Math.min(z,1048576):1048576,function(mb){cb(evalBuf(mb))});return}if(!z||z<h){cb([]);return}walkFar(off+z,hops-1)})}',
 	'rd(0,262144,function(b){if(b.length<12||s4(b,4)!="ftyp"){cb([]);return}var p=0;while(p+8<=b.length){var z=u32(b,p),t=s4(b,p+4),h=8;if(z===1){if(p+16>b.length){walkFar(p,64);return}z=u64(b,p+8);h=16}if(t=="moov"){if(z>0&&p+z<=b.length){cb(evalBuf(b));return}rd(p,z>0?Math.min(z,1048576):1048576,function(mb){cb(evalBuf(mb))});return}if(!z||z<h){cb([]);return}if(p+z>b.length){walkFar(p+z,64);return}p+=z}walkFar(p,64)})}',
-	'$("vf").onchange=function(){vf=$("vf").files[0]||null;var cf=vf;$("m").textContent="";$("vwarn").textContent="";$("vinfo").textContent=vf?vf.name+" ("+sz(vf.size)+")":"";$("setvid").textContent=MODE=="saver"?"Set as screensaver":"Set as video wallpaper";$("setvid").style.display=vf?"block":"none";if(vf)chkVid(vf,function(w){if(vf!==cf)return;if(w.length){$("vwarn").textContent="Warning: "+w.join(" ");$("setvid").textContent="Upload anyway"}})};',
-	'function postVid(){if(busy||!vf)return;busy=true;var m=$("m"),f=vf,b=$("bar"),bf=$("barf");m.textContent="Checking space on the TV...";',
-	'function end(t){busy=false;b.style.display="none";m.textContent=t}',
+	'function send(act){if(busy)return;var m=$("m");if(!files.length){m.textContent="Choose a file first.";return}if(files.length>20){m.textContent="Choose at most 20 files at a time.";return}',
+	'busy=true;var list=files,slides=act=="set"&&kind()=="slides",g=String(Date.now()),i=0;',
+	'function done(){end(act=="save"?"Saved on the TV.":MODE=="icon"?"Done: the TV now uses the picture as the icon.":"Done: the TV now sets it.");files=[];$("f").value="";$("vwarn").textContent="";show()}',
+	'function next(){if(i>=list.length){if(slides)post(base+"/slide?g="+g,null,null,done);else done();return}',
+	'var f=list[i],n=list.length>1?(i+1)+" of "+list.length+": ":"";i++;',
+	'if(isVid(f)){video(f,n,act,next);return}',
+	'm.textContent=n+"Preparing...";prep(f,function(b){m.textContent=n+"Sending ("+Math.round(b.size/1024)+" KB)...";post(base+"/set?act="+(slides?"slide&g="+g:act),b,null,next)})}',
+	'next()}',
+	'function video(f,n,act,ok){var m=$("m"),b=$("bar"),bf=$("barf");m.textContent=n+"Checking space on the TV...";',
 	'var q=new XMLHttpRequest();q.open("GET",base+"/room?size="+f.size);',
 	'q.onload=function(){if(q.status!=200){end(q.responseText||"The TV cannot take this video ("+q.status+")");return}',
-	'var r=new XMLHttpRequest();r.open("POST",base+"/video?n="+encodeURIComponent(f.name));b.style.display="block";bf.style.width="0";m.textContent="Sending 0%";',
-	'r.upload.onprogress=function(e){if(e.lengthComputable&&e.total){var p=Math.floor(e.loaded*100/e.total);bf.style.width=p+"%";m.textContent="Sending "+p+"% ("+sz(e.loaded)+" of "+sz(e.total)+")"}};',
-	'r.onload=function(){if(r.status==200){vf=null;$("vf").value="";$("vinfo").textContent="";$("setvid").style.display="none";end("Sent. The TV now sets the video.")}else end("Refused ("+r.status+"): "+r.responseText)};',
-	'r.onerror=function(){end("Failed: is the TV screen still open?")};r.send(f)};',
+	'b.style.display="block";bf.style.width="0";m.textContent=n+"Sending 0%";',
+	'post(base+"/video?n="+encodeURIComponent(f.name)+"&act="+act,f,function(e){if(e.lengthComputable&&e.total){var p=Math.floor(e.loaded*100/e.total);bf.style.width=p+"%";m.textContent=n+"Sending "+p+"% ("+sz(e.loaded)+" of "+sz(e.total)+")"}},function(){b.style.display="none";ok()})};',
 	'q.onerror=function(){end("Failed: is the TV screen still open?")};q.send()}',
-	'$("setvid").onclick=postVid;',
-	'if(MODE=="icon"){$("setwall").textContent="Use as icon";$("pt").textContent="Send a picture to use as the icon";$("row").style.display="none";$("cap").style.display="none";$("note").style.display="none"}else if(MODE=="wall")getLook();'
+	'$("setwall").onclick=function(){send("set")};$("save").onclick=function(){send("save")};',
+	'if(MODE=="video"||MODE=="saver"||MODE=="wall"){var cr=new XMLHttpRequest();cr.open("GET",base+"/caps");cr.onload=function(){if(cr.status!=200)return;try{caps=JSON.parse(cr.responseText);$("vcaps").textContent="TV video support: "+(caps.summary||"")}catch(e){}};cr.send()}',
+	'if(MODE=="icon"){$("f").accept="image/*";$("ft").textContent="Choose a picture";$("f").multiple=false;$("pt").textContent="Send a picture to use as the icon";$("row").style.display="none";$("cap").style.display="none";$("note").style.display="none"}else{if(MODE=="saver")$("row").style.display="none";if(MODE=="wall"||MODE=="video")getLook()}'
 ].join('');
 
 export const PHONE_PAGE = '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Hearth</title>'
@@ -148,16 +153,14 @@ export const PHONE_PAGE = '<!doctype html><meta charset=utf-8><meta name=viewpor
 	+ '#box{border:2px dashed #3a3f4a;border-radius:14px;padding:70px 10px;text-align:center;margin:18px 0}'
 	+ 'button,.b{display:block;width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:10px;background:#2b3038;color:#fff;font:600 18px sans-serif;text-align:center;margin:10px 0}'
 	+ '.b{background:#2b6cb0}#setwall{background:#2b6cb0}#bf.on,#bt.on{background:#2b6cb0}canvas{width:100%;border-radius:10px;display:block}'
-	+ '#row{display:flex;gap:10px}#row button{margin:6px 0}#nav{display:none;gap:10px;align-items:center}#nav button{width:auto;flex:0 0 auto;padding:10px 18px}#pv{display:none}small{color:#8a8f9a}#vid{display:none}#vbox{border:2px dashed #3a3f4a;border-radius:14px;padding:50px 10px;text-align:center;margin:18px 0}#setvid{display:none;background:#2b6cb0}#bar{display:none;height:14px;background:#2b3038;border-radius:7px;overflow:hidden;margin:12px 0}#barf{display:block;height:100%;width:0;background:#2b6cb0}</style>'
-	+ '<body><h2>Hearth</h2><div id=pics><p id=pt>Send pictures to your TV</p><div id=box>No picture chosen</div>'
-	+ '<label class=b>Choose pictures<input type=file accept="image/*" multiple id=f hidden></label>'
+	+ '#row{display:flex;gap:10px}#row button{margin:6px 0}#pv{display:none}small{color:#8a8f9a}#setwall{display:none}#bar{display:none;height:14px;background:#2b3038;border-radius:7px;overflow:hidden;margin:12px 0}#barf{display:block;height:100%;width:0;background:#2b6cb0}</style>'
+	+ '<body><h2>Hearth</h2><p id=pt>Send photos and videos to your TV</p><div id=box>Nothing chosen</div>'
+	+ '<label class=b><span id=ft>Choose photos or videos</span><input type=file accept="image/*,video/*,.mkv" multiple id=f hidden></label>'
 	+ '<div id=pv><h3>Preview on your TV</h3><canvas id=cv></canvas><p id=cap></p>'
-	+ '<div id=nav><button id=pv2>Back</button><span id=pos></span><button id=nx>Next</button></div>'
 	+ '<div id=row><button id=bf class=on>Fill</button><button id=bt>Fit</button></div>'
-	+ '<button id=setwall>Set as Wallpaper</button><small>Saves the file to the TV.</small>'
-	+ '<small id=note>Approximate preview: fonts and icons may differ slightly. The original picture is sent over your home network; the Fit/Fill setting of the TV decides how it shows (the buttons only change this preview).</small></div>'
-	+ '</div>'
-	+ '<div id=vid><p id=vt></p><p id=vcaps style="font-size:14px"></p><div id=vbox>No video chosen</div><label class=b>Choose video<input type=file accept=\"video/*,.mkv\" id=vf hidden></label><p id=vinfo></p><p id=vwarn style="color:#ff9b9b;font-size:15px"></p><div id=bar><i id=barf></i></div><button id=setvid></button></div>'
+	+ '<small id=note>Approximate preview: fonts and icons may differ slightly. The Fit/Fill setting of the TV decides how the picture shows (the buttons only change this preview).</small></div>'
+	+ '<p id=vcaps style="font-size:14px"></p><p id=vwarn style="color:#ff9b9b;font-size:15px"></p><div id=bar><i id=barf></i></div>'
+	+ '<button id=setwall></button><button id=save>Save file only</button>'
 	+ '<p id=m></p><script>' + PHONE_PAGE_JS + '</script>';
 
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
@@ -212,24 +215,32 @@ export const NODE_SCRIPT_TEXT = [
 	'if(fs.existsSync(f))f=vdir+"/"+nm[0]+"-"+id+"."+x;',
 	'try{fs.renameSync(tmp,f);}catch(e){log("WRITE ERROR "+e.message);kill("rename error",500,"The TV could not save the video");return;}',
 	'ok=true;active--;n++;prog(true);endAt=Math.max(endAt,Date.now()+60000);',
-	'log("VIDEO_OK "+f+" "+got+" bytes");log("SET_"+vkind.toUpperCase()+" "+f);',
+	'log("VIDEO_OK "+f+" "+got+" bytes");if(qs("act")!=="save")log("SET_"+vkind.toUpperCase()+" "+f);',
 	'out(r,200,"ok");});});',
 	'});',
 	'return;}',
 	'if(q.method==="POST"&&u==="/"+tok+"/set"){',
 	'if(q.headers.origin&&q.headers.origin!==origin){log("refused: wrong Origin");out(r,403,"no");return;}',
 	'if(n>=maxUp){log("refused: upload limit");out(r,409,"Upload limit reached ("+maxUp+")");return;}',
+	'var act=qs("act")||"set",g=qs("g");',
+	'if(act==="slide"&&!/^[0-9]{1,16}$/.test(g)){refuse(q,r,400,"Bad group");return;}',
+	'var sd=act==="slide"?dir+"/phone-slides-"+g:dir;',
 	'var len=0,ch=[],bad=false;',
 	'q.on("data",function(d){if(bad)return;len+=d.length;if(len>MAX){bad=true;log("refused: over 12 MiB");out(r,413,"Too big");return;}ch.push(d);});',
 	'q.on("end",function(){if(bad)return;var b=Buffer.concat(ch);',
 	'if(b.length<4||b[0]!==255||b[1]!==216||b[2]!==255){log("refused: not a JPEG ("+b.length+" bytes)");out(r,415,"Not a JPEG");return;}',
 	'var id=Math.round(Date.now()/1000)+"-"+(n+1);',
-	'var tmp=dir+"/.phone-"+id+".part";',
-	'var f=dir+"/phone-"+id+".jpg";',
-	'try{fs.writeFileSync(tmp,b);fs.renameSync(tmp,f);}catch(e){log("WRITE ERROR "+e.message);try{fs.unlinkSync(tmp);}catch(x){}out(r,500,"The TV could not save the picture");return;}',
-	'n++;log("SAVED "+f+" "+b.length+" bytes");log("SET_WALLPAPER "+f);',
+	'var tmp=sd+"/.phone-"+id+".part";',
+	'var f=sd+"/phone-"+id+".jpg";',
+	'try{if(!fs.existsSync(sd))fs.mkdirSync(sd);fs.writeFileSync(tmp,b);fs.renameSync(tmp,f);}catch(e){log("WRITE ERROR "+e.message);try{fs.unlinkSync(tmp);}catch(x){}out(r,500,"The TV could not save the picture");return;}',
+	'n++;endAt=Math.max(endAt,Date.now()+60000);log("SAVED "+f+" "+b.length+" bytes");if(act==="set")log("SET_WALLPAPER "+f);',
 	'out(r,200,"ok");});',
 	'return;}',
+	'if(q.method==="POST"&&u==="/"+tok+"/slide"){',
+	'if(q.headers.origin&&q.headers.origin!==origin){log("refused: wrong Origin");out(r,403,"no");return;}',
+	'var s=qs("g"),p=dir+"/phone-slides-"+s;',
+	'if(!/^[0-9]{1,16}$/.test(s)||!fs.existsSync(p)){log("refused: no slideshow");out(r,404,"no");return;}',
+	'log("SET_SLIDESHOW "+p);out(r,200,"ok");return;}',
 	'log("refused "+q.method+" "+u.slice(0,40));out(r,404,"no");});',
 	'srv.on("error",function(e){log("LISTEN ERROR "+e.message);process.exit(1);});',
 	'if(srv.setTimeout)srv.setTimeout(20000);',
@@ -375,6 +386,9 @@ export const PY_SCRIPT_TEXT = [
 	'        else:',
 	'            log("refused GET " + p)',
 	'            self.reply(404, b"no")',
+	'    def qs(self, k):',
+	'        m = re.search("[?&]" + k + "=([^&]*)", self.path)',
+	'        return m.group(1) if m else ""',
 	'    def do_video(self):',
 	'        o = self.headers.get("Origin")',
 	'        if o and o != origin:',
@@ -462,7 +476,8 @@ export const PY_SCRIPT_TEXT = [
 	'        prog(got, cl)',
 	'        endat[0] = max(endat[0], time.time() + 60)',
 	'        log("VIDEO_OK %s %d bytes" % (fn, got))',
-	'        log("SET_%s %s" % (vkind.upper(), fn))',
+	'        if self.qs("act") != "save":',
+	'            log("SET_%s %s" % (vkind.upper(), fn))',
 	'        self.reply(200, b"ok")',
 	'    def do_POST(self):',
 	'        if not self.gate():',
@@ -470,6 +485,20 @@ export const PY_SCRIPT_TEXT = [
 	'        p = self.path.split("?")[0].rstrip("/")',
 	'        if p == "/" + tok + "/video" and vdir:',
 	'            self.do_video()',
+	'            return',
+	'        if p == "/" + tok + "/slide":',
+	'            o = self.headers.get("Origin")',
+	'            g = self.qs("g")',
+	'            sd = "%s/phone-slides-%s" % (d, g)',
+	'            if o and o != origin:',
+	'                log("refused: wrong Origin")',
+	'                self.reply(403, b"no")',
+	'            elif not re.match("[0-9]{1,16}$", g) or not os.path.isdir(sd):',
+	'                log("refused: no slideshow")',
+	'                self.reply(404, b"no")',
+	'            else:',
+	'                log("SET_SLIDESHOW %s" % sd)',
+	'                self.reply(200, b"ok")',
 	'            return',
 	'        if p != "/" + tok + "/set":',
 	'            log("refused POST " + p)',
@@ -497,10 +526,18 @@ export const PY_SCRIPT_TEXT = [
 	'            log("refused: not a JPEG (%d bytes)" % len(b))',
 	'            self.reply(415, b"Not a JPEG")',
 	'            return',
+	'        act = self.qs("act") or "set"',
+	'        g = self.qs("g")',
+	'        if act == "slide" and not re.match("[0-9]{1,16}$", g):',
+	'            self.reply(400, b"Bad group")',
+	'            return',
+	'        sd = "%s/phone-slides-%s" % (d, g) if act == "slide" else d',
 	'        stamp = (int(time.time()), st["n"] + 1)',
-	'        tmp = "%s/.phone-%d-%d.part" % ((d,) + stamp)',
-	'        fn = "%s/phone-%d-%d.jpg" % ((d,) + stamp)',
+	'        tmp = "%s/.phone-%d-%d.part" % ((sd,) + stamp)',
+	'        fn = "%s/phone-%d-%d.jpg" % ((sd,) + stamp)',
 	'        try:',
+	'            if not os.path.isdir(sd):',
+	'                os.mkdir(sd)',
 	'            with open(tmp, "wb") as f:',
 	'                f.write(b)',
 	'            os.rename(tmp, fn)',
@@ -512,7 +549,9 @@ export const PY_SCRIPT_TEXT = [
 	'            return',
 	'        st["n"] += 1',
 	'        log("SAVED %s %d bytes" % (fn, len(b)))',
-	'        log("SET_WALLPAPER %s" % fn)',
+	'        endat[0] = max(endat[0], time.time() + 60)',
+	'        if act == "set":',
+	'            log("SET_WALLPAPER %s" % fn)',
 	'        self.reply(200, b"ok")',
 	'try:',
 	'    srv = HTTPServer((ip, port), H)',
@@ -545,7 +584,7 @@ export const PU_SCRIPT_TEXT = [
 	`MODE=$(cat '${PU_MODE}' 2>/dev/null); VD=''; VK=''`,
 	`[ "$MODE" = icon ] && W='${PU_ICONS}'`,
 	'mkdir -p "$W"',
-	`if [ "$MODE" = video ]; then VD='${PU_VIDEO_DIR}'; VK=video; elif [ "$MODE" = saver ]; then VD='${PU_SAVER_DIR}'; VK=saver; elif [ "$MODE" = icon ]; then VK=icon; fi`,
+	`if [ "$MODE" = video ]; then VD='${PU_VIDEO_DIR}'; VK=video; elif [ "$MODE" = saver ]; then VD='${PU_SAVER_DIR}'; VK=saver; elif [ "$MODE" = icon ]; then VK=icon; else VD='${PU_VIDEO_DIR}'; VK=wall; fi`,
 	'[ -n "$VD" ] && mkdir -p "$VD"',
 	FIND_IP,
 	'[ -z "$IP" ] && { echo "NOIP no private network address found" >> "$LOG"; exit 1; }',
@@ -604,6 +643,12 @@ export interface PhoneState {
 	/** p28: the newest picture the phone set as wallpaper, and how many were set (a count, so the same path twice cannot be missed) */
 	setWallpaperPath?: string;
 	setCount: number;
+	/** 2.3.6 S6: the newest folder of several photos to set as a slideshow */
+	slidePath?: string;
+	slideCount: number;
+	/** 2.3.6 S6: videos the phone asked to set (a *Save file only* video is counted in videoCount only) */
+	setVideoPath?: string;
+	setVideoCount: number;
 	/** p60a: video received (not a picture): a video is being received now, name and total bytes, bytes so far (from the progress file), finished videos, the newest finished file and what it is for, the newest failure */
 	videoActive: boolean;
 	videoName: string;
@@ -617,7 +662,7 @@ export interface PhoneState {
 
 export function parsePhoneLog (out: string): PhoneState {
 	const text = out.replace(/\r\n?/g, '\n');
-	const s: PhoneState = {engine: '', url: '', listening: false, pages: 0, saved: 0, refused: [], errors: [], ended: '', running: /@@running/.test(text), noScript: /@@noscript/.test(text), setCount: 0, videoActive: false, videoName: '', total: 0, recv: 0, videoCount: 0};
+	const s: PhoneState = {engine: '', url: '', listening: false, pages: 0, saved: 0, refused: [], errors: [], ended: '', running: /@@running/.test(text), noScript: /@@noscript/.test(text), setCount: 0, slideCount: 0, setVideoCount: 0, videoActive: false, videoName: '', total: 0, recv: 0, videoCount: 0};
 	text.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => {
 		let m: RegExpExecArray | null;
 		if ((m = /^ENGINE (\S+)/.exec(l))) s.engine = m[1];
@@ -629,7 +674,8 @@ export function parsePhoneLog (out: string): PhoneState {
 		else if ((m = /VIDEO_START (.+) (\d+)$/.exec(l))) { s.videoActive = true; s.videoName = m[1]; s.total = +m[2]; s.recv = 0; s.videoFailed = undefined; }
 		else if ((m = /VIDEO_OK (.+) (\d+) bytes/.exec(l))) { s.videoActive = false; s.videoPath = m[1]; s.videoCount++; s.recv = s.total = +m[2]; }
 		else if ((m = /VIDEO_FAIL (.+)$/.exec(l))) { s.videoActive = false; s.videoFailed = m[1]; }
-		else if ((m = /SET_(VIDEO|SAVER) .+/.exec(l))) s.videoKind = m[1] === 'SAVER' ? 'saver' : 'video';
+		else if ((m = /SET_SLIDESHOW (\S+)/.exec(l))) { s.slidePath = m[1]; s.slideCount++; }
+		else if ((m = /SET_(VIDEO|SAVER|WALL) (.+)/.exec(l))) { s.videoKind = m[1] === 'SAVER' ? 'saver' : 'video'; s.setVideoPath = m[2]; s.setVideoCount++; }
 		else if ((m = /^@@prog (\d+) (\d+)/.exec(l))) { s.recv = +m[1]; s.total = +m[2] || s.total; }
 		else if (/refused/.test(l)) s.refused.push(l.replace(/^\d+s /, ''));
 		else if (/ERROR|^NOIP|^NOENGINE/.test(l)) s.errors.push(l.replace(/^\d+s /, ''));

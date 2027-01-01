@@ -22,6 +22,8 @@ Then close and reopen Hearth. After updating Hearth, restart the TV or run the l
 
 ## The remote stops answering
 
+**First, check the remote itself.** If holding OK does nothing or the pointer does not appear, take the batteries out of the remote and put them (or new ones) back. Then pair the remote again: hold **Home** and **Back** together for about 5 seconds, then point it at the TV and press **OK**. One user's remote worked again after pairing it anew. The keys can differ between remote models; see your TV's manual.
+
 Hearth can change what remote buttons do (**Map home button** and **Map additional keys**). If the remote stops answering after that, repair it in small steps. Do the next step only if the one before did not help.
 
 1. **Restart the TV.** Unplug it for 30 seconds, then plug it in again. Sometimes this is enough. Hearth's button changes come back by themselves when the TV starts, so if the remote is still wrong after the restart, go on with step 2.
@@ -50,7 +52,7 @@ rm -f /home/root/.config/lginputhook/keybinds.json
 - **Check for updates says *Could not check*.** The TV could not reach the internet or the list. Check the TV's internet and press OK again. It never looks by itself.
 - **The update bar stays at 0 or the install fails.** Wait a minute first; the TV can be slow. If it fails, nothing is changed and a button opens the Homebrew Channel, where you can update by hand.
 - **The Settings tile is gone.** You hid it on purpose. Hold OK on any app and choose **Hearth Settings**, or press Down five times on the Home screen to show the tile until Hearth restarts. Then turn off **Hide the Hearth Settings tile** in Look -> Home row.
-- **Hold OK does nothing.** Turn the TV off and on again (unplug it for a minute). That fixed it for users. The cause is not known.
+- **Hold OK does nothing.** Take the batteries out of the remote, put them back and pair the remote again (see [The remote stops answering](#the-remote-stops-answering)); that fixed it for one user whose pointer had stopped too. If not, unplug the TV for a minute.
 - **The LG Home tile does not open on webOS 3.** Reported on one TV; the cause is not known.
 - **A picture will not show.** The message says why: over 8 MB, over 25 megapixels, or not a picture.
 - **The USB stick is missing in the picker.** Plug it in, then open the picker again.

@@ -34,7 +34,8 @@ export const KEY = {
  *  late result still applies, so the settings keep matching the TV. */
 export const SPINNER_LIMIT_MS = {
 	onlineShow: 10000, drives: 10000, nextPicture: 15000, savePicture: 20000, saverShow: 20000,
-	saverOnline: 30000, theme: 30000, themeExport: 60000, restore: 60000
+	saverOnline: 30000, theme: 30000, themeExport: 60000, restore: 60000,
+	videoSearch: 90000
 };
 
 export const TIMING = {

@@ -34,8 +34,10 @@ for (const v of ['2.2.0', '2.3.0', '2.3.1', '2.3.2']) {
 	const nested = changed.filter((k) => !(old[k] && typeof old[k] === 'object' && Object.keys(old[k]).every((n) => JSON.stringify(saved[k][n]) === JSON.stringify(old[k][n]))));
 	eq(nested, [], `${v}: every saved value is restored`);
 	// settings the old file does not have take their defaults
-	const added = Object.keys(h.DEFAULT_CONFIG).filter((k) => !(k in old) && h.TV_STATE_KEYS.indexOf(k) === -1);
+	const added = Object.keys(h.DEFAULT_CONFIG).filter((k) => !(k in old) && k !== 'hideEssentials' && h.TV_STATE_KEYS.indexOf(k) === -1);
 	eq(added.filter((k) => JSON.stringify(saved[k]) !== JSON.stringify(h.DEFAULT_CONFIG[k])), [], `${v}: ${added.length} newer settings get their defaults`);
+	// S2: hidden only on a fresh install; a backup without the key keeps the tab shown
+	if (!('hideEssentials' in old)) eq(saved.hideEssentials, false, `${v}: Essentials tab stays shown`);
 }
 if (fail) { console.log(fail, 'failed'); process.exit(1); }
 console.log('all ok');

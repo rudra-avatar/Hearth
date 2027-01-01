@@ -7,6 +7,12 @@
 
 export type NavSoundKind = 'move' | 'open';
 
+export const NAV_SOUND_LEVELS = ['low', 'medium', 'high'] as const;
+export type NavSoundLevel = typeof NAV_SOUND_LEVELS[number];
+// Low = the only level up to 2.3.5. High keeps both samples below clipping (peaks -15 dB move, -8 dB open).
+const LEVEL_GAIN: Record<NavSoundLevel, number> = {low: 1, medium: 1.6, high: 2.5};
+let levelGain = LEVEL_GAIN.low;
+
 interface AudioWin {
 	AudioContext?: new () => AudioContext;
 	webkitAudioContext?: new () => AudioContext;
@@ -243,7 +249,7 @@ function playFallbackTone (audio: AudioContext, kind: NavSoundKind): void {
 		osc.frequency.setValueAtTime(isMove ? 420 : 540, now);
 		osc.frequency.linearRampToValueAtTime(isMove ? 180 : 320, now + (isMove ? 0.02 : 0.035));
 		gain.gain.setValueAtTime(0.001, now);
-		gain.gain.linearRampToValueAtTime(isMove ? 0.06 : 0.08, now + 0.003);
+		gain.gain.linearRampToValueAtTime((isMove ? 0.06 : 0.08) * levelGain, now + 0.003);
 		gain.gain.linearRampToValueAtTime(0.001, now + (isMove ? 0.025 : 0.04));
 		osc.connect(gain);
 		gain.connect(audio.destination);
@@ -260,7 +266,7 @@ function playDecoded (audio: AudioContext, buffer: AudioBuffer, kind: NavSoundKi
 		const src = audio.createBufferSource();
 		const gain = audio.createGain();
 		src.buffer = buffer;
-		gain.gain.value = kind === 'move' ? 0.85 : 0.9;
+		gain.gain.value = (kind === 'move' ? 0.85 : 0.9) * levelGain;
 		src.connect(gain);
 		gain.connect(audio.destination);
 		src.onended = () => {
@@ -319,8 +325,9 @@ export function playNavSound (enabled: boolean, kind: NavSoundKind): void {
 
 /** Installs capture-phase listeners (remote keys + Magic Remote pointer) across all of Hearth while `enabled` is true.
  *  Returns a cleanup function (or undefined when off: zero listeners attached). */
-export function startNavSounds (enabled: boolean): (() => void) | undefined {
+export function startNavSounds (enabled: boolean, level: NavSoundLevel = 'low'): (() => void) | undefined {
 	if (!enabled || typeof window === 'undefined') return undefined;
+	levelGain = LEVEL_GAIN[level];
 	let lastHover: Element | null = null;
 	const onKey = (e: KeyboardEvent) => {
 		const code = e.keyCode;

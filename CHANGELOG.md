@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.6
+
+A release about the video wallpaper, keeping Hearth in memory and sending files from your phone. Parts of it could not be tried on a TV that needs them (webOS 25 and newer): please report what you see.
+
+### Changes
+
+- **Video wallpaper and screen saver.** Hearth tries several ways to play a video and remembers the one that works on your TV.
+- **Keep Hearth ready.** Several methods are tried in turn and the working one is remembered. Turning it off removes only Hearth's entry. The Debug report shows the history.
+- **Sound level** for navigation sounds: Low (as before), Medium or High.
+- **Send from your phone.** Photos and videos, up to 20 at once. *Save file only* keeps them on the TV; the other button also sets them as wallpaper, slideshow, video wallpaper or screen saver. A mix of photos and videos, or several videos, can only be saved.
+- **Icons from your phone:** the button is now *Set as icon*, with *Save file only* beside it.
+- New texts are in the twelve included languages (machine translated).
+
+### Fixes
+
+- **Video wallpaper on webOS 26:** a video refused with a URL safety error is opened another way.
+- **Video wallpaper:** a stale play error is ignored.
+- **Essentials tab** is hidden on a new install and after *Reset visual settings*.
+- **Home row** stays still after you scroll to an end with the pointer.
+- **Clock:** AM/PM follows the thickness of the time.
+
 ## 2.3.5
 
 A release about online pictures, the video wallpaper and screen saver, navigation sounds, and fixes for updating and HDMI.

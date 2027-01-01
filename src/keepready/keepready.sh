@@ -12,6 +12,15 @@
 #   - a watcher that logs what is in front and whether Hearth is still in memory (no memory figures).
 # Everything is logged to /tmp/hearth-keep.log. A reboot undoes the mount (the start-up link does it again); Off undoes it at once.
 #
+# 2.3.6 S3: a chain of methods, tried in order; the one in use is remembered in $MARK (outside $DIR, so Off/On keeps it):
+#   palm   the list file under /etc/palm (above)
+#   temp   the config service's lists KeepOnLaunchEx/KeepAlive, a "volatile" change (gone after a restart, set again at start)
+#   perm   the same lists, saved by the TV until Off removes Hearth's entry
+#   files  a list file in other places, mounted over like palm
+# Only lists the TV already has are changed. A method that cannot be applied is skipped at once. One that applies is judged by
+# the checks after other apps came to the front: two "IS in memory" in a row prove it; two "NOT" in a row move on to the next
+# method at the NEXT start (restarting the memory manager can close the app being watched). A new firmware forgets the marks.
+#
 # The outcome of the last run is in the file "state" (working, ok, or a failure code: no-list, no-home-entry, bad-copy,
 # bad-json, mount-failed, not-applied, no-service, restart-failed, lost); the launcher reads it and shows plain text.
 #
@@ -37,6 +46,11 @@ MOUNT_CMD="${MOUNT_CMD:-mount}"
 UMOUNT_CMD="${UMOUNT_CMD:-umount}"
 SYSTEMCTL="${SYSTEMCTL:-systemctl}"
 MEM_RESTART="${MEM_RESTART:-1}"
+MARK="${MARK:-/media/developer/launcher-keepmethod}"
+FILE_DIRS="${FILE_DIRS:-/etc/memchute.conf /etc/configd}"
+OSINFO="${OSINFO:-/var/run/nyx/os_info.json}"
+CFG_URI="luna://com.webos.service.config"
+CFG_KEYS="com.webos.memorymanager.KeepOnLaunchEx com.webos.memorymanager.KeepAlive"
 DISCOVERED="${DISCOVERED:-/tmp/hearth-keep-discovered}"   # once per start: the search of the system files
 FRONT_URI="luna://com.webos.applicationManager/getForegroundAppInfo"
 RUNNING_URI="luna://com.webos.applicationManager/running"
@@ -81,7 +95,7 @@ app_id_of () { printf '%s' "$1" | sed -n 's/.*"appId":"\([^"]*\)".*/\1/p' | head
 
 find_memfiles () {
     for d in $SEARCH_DIRS; do
-        [ -d "$d" ] || continue
+        [ -d "$d" ] || [ -f "$d" ] || continue
         grep -rIil -e KeepOnLaunchEx "$d" 2>/dev/null
     done | head -n 3
 }
@@ -191,6 +205,120 @@ unpatch_memlist () {
     restart_mem
 }
 
+# ----- 2.3.6 S3: the config service's lists, and the chain of methods -----
+
+note () { log "$*"; mkdir -p "$MARK" 2>/dev/null; echo "$(date '+%Y-%m-%d %H:%M') $*" >> "$MARK/history"; }   # kept across restarts, for the Debug report
+
+cfg_get () {                             # the list under key $1 as a flat JSON array, or nothing
+    "$LUNA" -n 1 -f "$CFG_URI/getConfigs" "{\"configNames\":[\"$1\"]}" 2>/dev/null </dev/null | tr -d '\n\r' |
+        sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\(\[[^][{}]*]\).*/\1/p"
+}
+
+cfg_set () {                             # key, JSON value, true = volatile
+    "$LUNA" -n 1 -f "$CFG_URI/setConfigs" "{\"configs\":{\"$1\":$2},\"volatile\":$3}" 2>/dev/null </dev/null | grep -q '"returnValue": *true'
+}
+
+apply_cfg () {                           # $1 = temp|perm
+    vol=false; [ "$1" = temp ] && vol=true
+    found=0; changed=0
+    for k in $CFG_KEYS; do
+        l=$(cfg_get "$k")
+        [ -n "$l" ] || { log "config list: $k is not on this TV"; continue; }
+        case "$l" in *"\"$LAUNCHER_ID\""*) found=1; continue ;; esac
+        mkdir -p "$MARK" || continue
+        [ -f "$MARK/before.$k" ] || echo "$l" > "$MARK/before.$k"
+        new=$(printf '%s' "$l" | sed "s/[[:space:]]*]\$/,\"$LAUNCHER_ID\"]/; s/^\[[[:space:]]*,/[/")
+        echo "$1" > "$MARK/cfg"
+        if cfg_set "$k" "$new" "$vol"; then
+            case "$(cfg_get "$k")" in *"\"$LAUNCHER_ID\""*) found=1; changed=1; note "config list: Hearth added to $k ($1)" ;; *) note "config list: $k did not keep the change ($1)" ;; esac
+        else note "config list: the TV refused $k ($1)"; fi
+    done
+    [ "$found" = 1 ] || { set_state no-list; return 1; }
+    echo "$1" > "$MARK/cfg"
+    [ "$changed" = 1 ] || return 0
+    restart_mem
+}
+
+undo_cfg () {                            # takes only Hearth's own entry out again; other entries stay as they are now
+    [ -f "$MARK/cfg" ] || return 0
+    mode=$(cat "$MARK/cfg"); left=0; took=0
+    for k in $CFG_KEYS; do
+        l=$(cfg_get "$k")
+        case "$l" in *"\"$LAUNCHER_ID\""*) ;; *) continue ;; esac
+        took=1
+        if [ "$mode" = temp ]; then cfg_set "$k" null true
+        else cfg_set "$k" "$(printf '%s' "$l" | sed "s/\"$LAUNCHER_ID\"//; s/,[[:space:]]*,/,/; s/\[[[:space:]]*,/[/; s/,[[:space:]]*]/]/")" false; fi
+        case "$(cfg_get "$k")" in *"\"$LAUNCHER_ID\""*) note "config list: could NOT take Hearth out of $k"; left=1 ;; *) note "config list: Hearth taken out of $k" ;; esac
+    done
+    [ "$left" = 0 ] && rm -f "$MARK/cfg" "$MARK"/before.*
+    [ "$took" = 0 ] || restart_mem
+}
+
+apply_method () {
+    case "$1" in
+        palm) patch_memlist ;;
+        temp|perm) apply_cfg "$1" ;;
+        files) _sd="$SEARCH_DIRS"; SEARCH_DIRS="$FILE_DIRS"; patch_memlist; _rc=$?; SEARCH_DIRS="$_sd"; return $_rc ;;
+    esac
+}
+
+method_after () { case "$1" in palm) echo temp ;; temp) echo perm ;; perm) echo files ;; *) echo end ;; esac; }
+
+try_from () {                            # applies the first method from $1 on that can be applied
+    m="$1"; why=no-list
+    while [ "$m" != end ]; do
+        set_state working
+        log "method $m: trying"
+        if apply_method "$m"; then
+            mkdir -p "$MARK"; echo "$m" > "$MARK/method"; rm -f "$MARK/failed"; note "method $m: applied, waiting for the checks"; return 0
+        fi
+        st=$(cat "$DIR/state" 2>/dev/null); note "method $m: not applied ($st)"
+        case "$st" in no-service|restart-failed) return 1 ;; esac    # the memory manager itself: no other method can do better
+        [ "$st" = no-list ] || why="$st"
+        set_state working                # the launcher is polling: a skipped method is not the outcome
+        undo_method
+        m=$(method_after "$m")
+    done
+    [ "$1" = palm ] || why=no-method
+    give_up "$why"
+}
+
+give_up () { set_state "$1"; mkdir -p "$MARK"; fw_now > "$MARK/failed"; rm -f "$MARK/method" "$MARK/proven"; note "no method left ($1)"; return 1; }
+
+undo_method () { unpatch_memlist; undo_cfg; }
+
+fw_now () { if [ -f "$OSINFO" ]; then sum_of "$OSINFO"; else echo none; fi; }
+
+check_firmware () {
+    mkdir -p "$MARK" || return 0
+    if [ -f "$MARK/fw" ] && [ "$(cat "$MARK/fw")" != "$(fw_now)" ]; then note "firmware changed: methods are tried again"; rm -f "$MARK/method" "$MARK/proven" "$MARK/failed" "$MARK/next" "$MARK/hits" "$MARK/misses"; fi
+    fw_now > "$MARK/fw"
+}
+
+choose_method () {
+    check_firmware
+    m=$(cat "$MARK/method" 2>/dev/null)
+    nx=$(cat "$MARK/next" 2>/dev/null)
+    rm -f "$MARK/next"
+    if [ -n "$nx" ]; then
+        undo_method; rm -f "$MARK/hits" "$MARK/misses"
+        [ "$nx" != end ] || { give_up no-method; return 1; }
+        m="$nx"
+    fi
+    case "$m" in palm|temp|perm|files) ;; *) m=palm ;; esac
+    try_from "$m"
+}
+
+judge () {                               # $1 = is|not
+    [ -f "$MARK/method" ] && [ ! -f "$MARK/proven" ] && [ ! -f "$MARK/next" ] || return 0
+    m=$(cat "$MARK/method")
+    if [ "$1" = is ]; then f=hits; rm -f "$MARK/misses"; else f=misses; rm -f "$MARK/hits"; fi
+    n=$(( $(cat "$MARK/$f" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$MARK/$f"
+    [ "$n" -ge 2 ] || return 0
+    if [ "$1" = is ]; then echo "$m" > "$MARK/proven"; note "method $m: works on this TV"
+    else method_after "$m" > "$MARK/next"; note "method $m: Hearth was closed twice, the next method is tried at the next start"; fi
+}
+
 # ----- opening Hearth once after the change (only with the file "relaunch") -----
 
 relaunch_hearth () {
@@ -219,11 +347,12 @@ check_job () {
     case "$front" in *"\"appId\":\"$LAUNCHER_ID\""*) log "check: Hearth is in front again"; return 0 ;; esac
     running=$("$LUNA" -n 1 "$RUNNING_URI" '{}' 2>/dev/null | tr -d '\n')
     case "$running" in
-        *"$LAUNCHER_ID"*) log "check: ${DELAY}s after $x came to the front: Hearth IS in memory"; return 0 ;;
+        *"$LAUNCHER_ID"*) log "check: ${DELAY}s after $x came to the front: Hearth IS in memory"; judge is; return 0 ;;
     esac
     case "$running" in *'"returnValue":false'*|"") log "check: the TV did not list running apps"; return 0 ;; esac
     log "check: ${DELAY}s after $x came to the front: Hearth is NOT in memory"
     log_why
+    judge not
 }
 
 handle () {
@@ -274,7 +403,7 @@ watcher_running () {
 
 remove_all () {
     stop_watcher
-    unpatch_memlist
+    undo_method
     rm -f "$LINK"
     rm -rf "$DIR"
 }
@@ -284,7 +413,7 @@ run () {
     is_on || return 0
     log "run: on ($(fdnote))"
     set_state working
-    patch_memlist || { log "run: the memory list was not changed (state $(cat "$DIR/state" 2>/dev/null)), no watcher"; return 1; }
+    choose_method || { log "run: the memory list was not changed (state $(cat "$DIR/state" 2>/dev/null)), no watcher"; return 1; }
     is_on || { log "run: switched off meanwhile, this run ends"; return 0; }   # P70c: two runs started side by side
     set_state ok
     relaunch_hearth
@@ -315,7 +444,7 @@ case "${1:-boot}" in
     status)
         if watcher_running; then w=running; else w=stopped; fi
         if [ -L "$LINK" ] || [ -f "$LINK" ]; then k=yes; else k=no; fi
-        if [ -f "$DIR/mem-target" ]; then m=changed; else m=no; fi
+        if [ -f "$DIR/mem-target" ] || [ -f "$MARK/cfg" ]; then m=changed; else m=no; fi
         if is_on; then o=yes; else o=no; fi
         if [ -f "$DIR/relaunch" ]; then rl=yes; else rl=no; fi
         st=$(cat "$DIR/state" 2>/dev/null | tr -dc 'a-z-'); st="${st:-ok}"

@@ -101,9 +101,9 @@ export function debugPages (s: DebugSnapshot, okLines: string[] = []): DebugPage
 }
 
 /** The pages as plain text, for the report file. */
-export function reportText (pages: DebugPage[], allEvents?: string[], beforeRestart?: string[], bootTrace?: string[]): string {
+export function reportText (pages: DebugPage[], allEvents?: string[], beforeRestart?: string[], bootTrace?: string[], keep?: string[]): string {
 	const base = pages.map((p) => p.title + '\n' + p.lines.join('\n') + (p.right ? '\n\n' + p.right.title + '\n' + p.right.lines.join('\n') : '')).join('\n\n') + '\n';
 	const earlier = beforeRestart && beforeRestart.length ? '\nBefore the last restart (end of the old file)\n' + beforeRestart.join('\n') + '\n' : '';
 	const trace = bootTrace && bootTrace.length ? '\nBoot trace of the webOS 3 guard (oldest first)\n' + bootTrace.join('\n') + '\n' : '';
-	return (allEvents && allEvents.length ? base + '\nAll events since this start (oldest first)\n' + allEvents.join('\n') + '\n' : base) + earlier + trace;
+	return (allEvents && allEvents.length ? base + '\nAll events since this start (oldest first)\n' + allEvents.join('\n') + '\n' : base) + earlier + trace + (keep && keep.length ? '\nKeep in memory (method history, then this start)\n' + keep.join('\n') + '\n' : '');
 }

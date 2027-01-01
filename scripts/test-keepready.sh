@@ -18,7 +18,7 @@ cat > "$S/etc/mm/memchute.json" <<'EOT'
 EOT
 cat > "$S/bin/luna" <<'EOT'
 #!/bin/sh
-if [ "$1" = -n ]; then U="$3"; B="$4"; else U="$2"; B="$3"; fi
+if [ "$1" = -n ]; then shift 2; [ "$1" = -f ] && shift; U="$1"; B="$2"; else U="$2"; B="$3"; fi
 case "$U" in
  *getForegroundAppInfo) cat "$FAKE/front" ;;
  *running) cat "$FAKE/running" ;;
@@ -41,7 +41,7 @@ cat > "$S/bin/systemctl" <<'EOT'
 case "$1" in list-units) [ -f "$FAKE/no_unit" ] || echo "memorymanager.service loaded active running x" ;; restart) echo "$2" >> "$FAKE/restarts" ;; is-active) if [ -f "$FAKE/inactive" ]; then echo failed; else echo active; fi ;; esac
 EOT
 chmod +x "$S"/bin/*
-export FAKE="$S" DIR="$S/dir" LINK="$S/init/51" APPS="$S/apps" LUNA_SEND="$S/bin/luna" NAP=true DELAY=0 LOG="$S/log" PIDFILE="$S/pid" CHECKPID="$S/cpid" SYSLOG="$S/syslog" SEARCH_DIRS="$S/etc" MOUNT_CMD="$S/bin/mount" UMOUNT_CMD="$S/bin/umount" SYSTEMCTL="$S/bin/systemctl" DISCOVERED="$S/discovered"
+export FAKE="$S" DIR="$S/dir" LINK="$S/init/51" APPS="$S/apps" LUNA_SEND="$S/bin/luna" NAP=true DELAY=0 LOG="$S/log" PIDFILE="$S/pid" CHECKPID="$S/cpid" MARK="$S/mark" FILE_DIRS="$S/nofiles" OSINFO="$S/osinfo" SYSLOG="$S/syslog" SEARCH_DIRS="$S/etc" MOUNT_CMD="$S/bin/mount" UMOUNT_CMD="$S/bin/umount" SYSTEMCTL="$S/bin/systemctl" DISCOVERED="$S/discovered"
 fail () { echo "FAIL: $*"; echo "--- log"; cat "$S/log" 2>/dev/null; exit 1; }
 ok () { echo "ok: $*"; }
 has () { grep -q -- "$2" "$1" 2>/dev/null; }
@@ -69,6 +69,7 @@ sh "$SH" status | grep -q 'on=yes .*memlist=changed relaunch=no state=ok' || fai
 grep -q -i -E 'free|VmRSS|MemAvailable| MB' "$S/log" && fail "memory figures in the log"; ok "no memory figures logged"
 
 # Hearth still in memory: left alone, no numbers
+rm -rf "$S/mark"   # S3: the run above may have moved past palm
 rm -f "$S/launches"
 echo '{"returnValue":true,"running":[{"id":"tld.my.customlauncher","pid":"9","keepAlive":true}]}' > "$S/running"
 echo '{"returnValue":true,"appId":"com.webos.app.hdmi1"}' > "$S/front"
@@ -100,7 +101,7 @@ sh "$SH" run >/dev/null 2>&1 </dev/null
 [ ! -d "$DIR" ] && [ ! -e "$LINK" ] || fail "no cleanup"; ok "uninstalled Hearth: cleaned up"
 
 # P74: every failure writes a code the launcher turns into plain words
-restore_list () { printf '{\n  "KeepOnLaunchEx": [\n    "com.webos.app.home"\n  ]\n}\n' > "$S/etc/mm/memchute.json"; echo '{}' > "$S/apps/tld.my.customlauncher/appinfo.json"; rm -f "$S/mounted_src" "$S/restarts" "$S/mount_fail" "$S/no_unit" "$S/inactive" "$S/launches"; rm -rf "$DIR" "$LINK" "$S/discovered"; mkdir -p "$DIR"; echo on > "$DIR/on"; }
+restore_list () { rm -rf "$S/mark"; printf '{\n  "KeepOnLaunchEx": [\n    "com.webos.app.home"\n  ]\n}\n' > "$S/etc/mm/memchute.json"; echo '{}' > "$S/apps/tld.my.customlauncher/appinfo.json"; rm -f "$S/mounted_src" "$S/restarts" "$S/mount_fail" "$S/no_unit" "$S/inactive" "$S/launches"; rm -rf "$DIR" "$LINK" "$S/discovered"; mkdir -p "$DIR"; echo on > "$DIR/on"; }
 state_is () { [ "$(cat "$DIR/state" 2>/dev/null)" = "$1" ]; }
 restore_list; touch "$S/mount_fail"; sh "$SH" run >/dev/null 2>&1 </dev/null; sleep 1
 state_is mount-failed || fail "mount failure state: $(cat "$DIR/state")"; ok "state mount-failed"
@@ -163,4 +164,23 @@ echo '{"KeepOnLaunchEx":["x.y"]}' > "$S/etc/mm/memchute.json"; echo '{}' > "$S/a
 mkdir -p "$DIR"; echo on > "$DIR/on"; rm -f "$S/mounted_src"
 sh "$SH" run >/dev/null 2>&1 </dev/null; sleep 1
 [ ! -f "$S/mounted_src" ] && has "$S/log" "no LG Home entry" || fail "unknown list was changed"; ok "unknown list format: nothing changed"
+# 2.3.6 S3: no list file: the config lists are used, two closes move on, Off takes only Hearth out
+rm -rf "$S/etc/mm" "$S/mark" "$DIR"; mkdir -p "$S/etc/mm" "$DIR"; echo on > "$DIR/on"
+echo '["com.webos.app.home"]' > "$S/cfg.KeepOnLaunchEx"; echo '["com.webos.app.home"]' > "$S/cfg.KeepAlive"
+cat > "$S/bin/luna" <<'EOT'
+#!/bin/sh
+if [ "$1" = -n ]; then shift 2; [ "$1" = -f ] && shift; U="$1"; B="$2"; else U="$2"; B="$3"; fi
+case "$U" in
+ *getConfigs) k=$(echo "$B" | sed 's/.*memorymanager\.\([A-Za-z]*\).*/\1/'); echo "{\"configs\":{\"com.webos.memorymanager.$k\":$(cat "$FAKE/cfg.$k")},\"returnValue\":true}" ;;
+ *setConfigs) k=$(echo "$B" | sed 's/.*memorymanager\.\([A-Za-z]*\).*/\1/'); v=$(echo "$B" | sed 's/.*":\(.*\)},"volatile".*/\1/'); if [ "$v" = null ]; then echo '["com.webos.app.home"]' > "$FAKE/cfg.$k"; else echo "$v" > "$FAKE/cfg.$k"; fi; echo '{"returnValue":true}' ;;
+ *getForegroundAppInfo) cat "$FAKE/front" ;;
+ *running) cat "$FAKE/running" ;;
+esac
+EOT
+sh "$SH" run >/dev/null 2>&1 </dev/null; sleep 1
+[ "$(cat "$MARK/method")" = temp ] && has "$S/cfg.KeepAlive" tld.my.customlauncher && state_is ok || fail "temp method: $(tail -5 "$S/log")"; ok "no list file: the temporary config change is used"
+echo perm > "$MARK/next"; sh "$SH" run >/dev/null 2>&1 </dev/null; sleep 1
+[ "$(cat "$MARK/method")" = perm ] && has "$S/cfg.KeepOnLaunchEx" tld.my.customlauncher || fail "next method"; ok "the next method is taken at the next start"
+sh "$SH" apply off >/dev/null
+[ "$(cat "$S/cfg.KeepAlive")" = '["com.webos.app.home"]' ] && [ ! -f "$MARK/cfg" ] || fail "off left: $(cat "$S/cfg.KeepAlive")"; ok "off takes only Hearth out of the lists"
 echo "all ok"

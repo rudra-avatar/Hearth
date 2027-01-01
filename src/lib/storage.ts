@@ -25,6 +25,7 @@ import type {HomeFocus} from './homefocus';
 import {DEFAULT_CITY} from './cities';
 import {validCoords, type City, type TempUnit, type WeatherSource} from './weather';
 import {DEFAULT_LANGUAGE, languageId} from './languages';
+import {NAV_SOUND_LEVELS, type NavSoundLevel} from './navsound';
 
 export type WallpaperMode = 'gradient' | 'image' | 'folder';
 export type ClockFormat = 'tv' | '12h' | '24h';
@@ -313,6 +314,8 @@ export interface UserConfig {
 	hideSettings: boolean;
 	/** p3c (#89): navigation sounds in all of Hearth (additive, default off) */
 	navSound: boolean;
+	/** 2.3.6 S5: loudness of the navigation sounds (additive; 'low' = the earlier only level) */
+	navSoundLevel: NavSoundLevel;
 	/** 2.3.2 p5a: the Essentials tab is left out of Settings (the chosen rows stay saved) */
 	hideEssentials: boolean;
 	/** w1: also change the wallpaper slideshow while Hearth is in front (off: only after being away and at a restart) */
@@ -472,7 +475,8 @@ export const DEFAULT_CONFIG: UserConfig = {
 	showSystem: false,                // P41c: same
 	hideSettings: false,              // R10: additive, off
 	navSound: false,                  // p3c (#89): additive, off
-	hideEssentials: false,            // 2.3.2 p5a: additive, off (the tab shows)
+	navSoundLevel: 'low',
+	hideEssentials: true,             // 2.3.6 S2: hidden on a fresh install; saved settings without the key stay shown (read as === true)
 	wallpaperInFront: false,          // 2.3.2 w1: additive, off (no change while in front)
 	orderByRecent: false,
 	remap: DEFAULT_REMAP,
@@ -515,7 +519,7 @@ export const TV_STATE_KEYS: readonly (keyof UserConfig)[] = [
 
 /** Fields left alone by the P41f reset: the user's own apps, order, names and favourites, and everything installed on the TV (TV_STATE_KEYS). p28 (W-J): `favAlign` is a Look row, so the reset now resets it too; `textSize` (System) stays. */
 const KEPT_ON_RESET: readonly (keyof UserConfig)[] = (['appIds', 'hiddenIds', 'sourceIds', 'tileOrder', 'essentials', 'favourites', 'sourceEdits', 'appEdits', 'links', 'closeHome', 'tvApps', 'showDebug', 'language', 'hideSettings', 'hideEssentials'] as (keyof UserConfig)[])
-	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize', 'navSound']);          // p3c: Reset look leaves navigation sounds as they are
+	.concat(TV_STATE_KEYS as (keyof UserConfig)[]).concat(['textSize', 'navSound', 'navSoundLevel']);          // p3c: Reset look leaves navigation sounds as they are
 
 /** P41f: the saved settings with every look, widget, wallpaper, home-row and quiet-mode value at its default. */
 export function withDefaultLook (c: UserConfig): UserConfig {
@@ -687,6 +691,7 @@ export function sanitiseConfig (parsed: ParsedConfig): UserConfig {
 		showSystem: parsed.showSystem !== false,
 		hideSettings: parsed.hideSettings === true,
 		navSound: parsed.navSound === true,
+		navSoundLevel: NAV_SOUND_LEVELS.indexOf(parsed.navSoundLevel as NavSoundLevel) >= 0 ? parsed.navSoundLevel as NavSoundLevel : 'low',
 		hideEssentials: parsed.hideEssentials === true,
 		wallpaperInFront: parsed.wallpaperInFront === true,
 		orderByRecent: parsed.orderByRecent === true,

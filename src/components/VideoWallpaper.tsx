@@ -3,12 +3,13 @@ import {log} from '../lib/log';
 import {ensureNetFolder} from '../lib/netfolder';
 import {inNetFolder} from '../lib/netfoldercmd';
 import {applyVideoFrame, buildVideoFrame, readFramePath} from '../lib/videoframe';
+import {methodQueue, saveMethod, savedMethod, stopVideoServer, videoAddress} from '../lib/videomethod';
 import {showSaver} from '../lib/screensaver';
 import {mediaErrorDetail} from '../lib/probevideocmd';
 import {CLIP_SETTLE_MS, clipBaseName, emptyRun, wallpaperLine} from '../lib/testclips';
 import {measureVideo} from '../lib/videoquality';
 import type {WindowHandle} from '../lib/videoquality';
-import {LAUNCH_FAILED_EVENT, LEAVE_BACK_MS, LEAVE_KEY_GRACE_MS, LEAVING_EVENT, SAVER_SHOW_EVENT, SAVER_SHOW_FAILED_EVENT, SAVER_SHOW_HOLD_MS, VIDEO_IDLE_PAUSE_MS, VIDEO_MOVING_CHECK_MS, VIDEO_REBUILD_AFTER_MS, VIDEO_RESUME_MS, VIDEO_SAVER_AFTER_PAUSE_MS, VIDEO_START_MS, VIDEO_START_TIMEOUT_MS, isVideoPath, videoFileUrl} from '../lib/videowall';
+import {LAUNCH_FAILED_EVENT, LEAVE_BACK_MS, LEAVE_KEY_GRACE_MS, LEAVING_EVENT, SAVER_SHOW_EVENT, SAVER_SHOW_FAILED_EVENT, SAVER_SHOW_HOLD_MS, VIDEO_IDLE_PAUSE_MS, VIDEO_MOVING_CHECK_MS, VIDEO_REBUILD_AFTER_MS, VIDEO_RESUME_MS, VIDEO_SAVER_AFTER_PAUSE_MS, VIDEO_START_MS, VIDEO_START_TIMEOUT_MS, isVideoPath} from '../lib/videowall';
 
 interface Props {
 	/** Home video wallpaper on (saved `videoWall`) */
@@ -19,13 +20,16 @@ interface Props {
 	onProblem: (kind: 'play' | 'load', detail?: string, keep?: boolean) => void;
 	/** p42b: the custom screen saver is on: pause the video after VIDEO_IDLE_PAUSE_MS without a key so the TV's idle timer can start the saver */
 	saverOn?: boolean;
+	/** 2.3.6 S4: true while the first search for a playing method goes on (spinner) */
+	onSearch?: (searching: boolean) => void;
 }
 
 /** p15: ONE looping muted video on the TV's video plane under the page. The picture wallpaper stays as it is until the video really plays; then the
  *  page background and the picture layers go see-through (class `videowall` on <html>, global.css), the shade for the text stays. On an error the class is
  *  taken off again and the picture shows. Nothing is made at start-up: the element comes VIDEO_START_MS later. While Hearth is hidden nothing is
  *  called (the TV pauses the video itself); after the return a still video gets play(). */
-export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
+export function VideoWallpaper ({on, path, onProblem, saverOn, onSearch}: Props) {
+	useEffect(() => { if (!on) stopVideoServer(); }, [on]);
 	useEffect(() => {
 		if (!on || !isVideoPath(path)) return undefined;
 		const html = document.documentElement;
@@ -34,6 +38,11 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 		let startupTimer = 0;
 		let resumeTimer = 0;
 		let told = false;
+		const saved = savedMethod();          // 2.3.6 S4: the method that played before on this TV comes first
+		const queue = methodQueue(saved);
+		let at = 0;
+		let tvSilent = false;          // a method could not be prepared: the setting then stays on
+		const search = (yes: boolean) => { if (onSearch) onSearch(yes); };
 		let played = false;
 		let disposed = false;
 		let idleTimer = 0;
@@ -60,6 +69,20 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 			log(`video wallpaper: FAILED ${name}: ${detail || (kind === 'play' ? 'file cannot be played' : 'file could not be loaded')}`);          // p54k-1: the file name and the web view's own reason
 			if (!told) { told = true; onProblem(kind, detail, keep); }
 		};
+		// One method failed: take the next one; after the last, give up as before.
+		const miss = (kind: 'play' | 'load', detail: string, keep = false) => {
+			log(`video wallpaper: method ${queue[at]} did not play ${name}: ${detail}`);
+			window.clearTimeout(startupTimer);
+			if (at + 1 < queue.length) {
+				at++;
+				if (!saved) search(true);
+				rebuild(`trying method ${queue[at]}`);
+				return;
+			}
+			if (!tvSilent) saveMethod(null);          // the TV not answering (early at start-up) says nothing about the saved method
+			search(false);
+			fail(kind, detail, keep || tvSilent);
+		};
 		const isPauseOrAbort = (err: unknown): boolean => {
 			const n = err && typeof (err as {name?: unknown}).name === 'string' ? (err as {name: string}).name : '';
 			const m = err && typeof (err as {message?: unknown}).message === 'string' ? (err as {message: string}).message : String(err || '');
@@ -67,25 +90,28 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 		};
 		const armStartup = () => {
 			window.clearTimeout(startupTimer);
-			if (played || told || document.hidden) return;
+			if (played || told || document.hidden || !video || !video.getAttribute('src')) return;
 			startupTimer = window.setTimeout(() => {
 				if (disposed || played || told || document.hidden) return;
-				fail('load', `no picture after ${Math.round(VIDEO_START_TIMEOUT_MS / 1000)} s`);
+				miss('load', `no picture after ${Math.round(VIDEO_START_TIMEOUT_MS / 1000)} s`);
 			}, VIDEO_START_TIMEOUT_MS);
 		};
 		const poke = () => {
-			if (!video) return;
+			if (!video || !video.getAttribute('src')) return;
+			const el = video;
 			try {
-				const p = video.play();
+				const p = el.play();
 				if (p && p.catch) {
 					p.catch((err: unknown) => {
-						if (disposed || document.hidden || isPauseOrAbort(err)) return;
+						// 2.3.6 S2: a refused address also rejects play(). The element's `error` handler decides then (it may retry through a link), and a rejection
+						// from an element that was already replaced says nothing about the new one.
+						if (disposed || el !== video || el.error || document.hidden || isPauseOrAbort(err)) return;
 						const msg = err && typeof (err as {message?: unknown}).message === 'string' ? (err as {message: string}).message : String(err || 'play rejected');
-						fail('play', msg);
+						miss('play', msg);
 					});
 				}
 			} catch (e) {
-				if (!disposed && !document.hidden && !isPauseOrAbort(e)) fail('play', String(e || 'play failed'));
+				if (!disposed && !document.hidden && !isPauseOrAbort(e)) miss('play', String(e || 'play failed'));
 			}
 		};
 		const make = () => {
@@ -101,7 +127,11 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 			let counted = false;
 			v.addEventListener('timeupdate', () => { if (covered && video === v && !document.hidden && v.currentTime !== coveredAt) uncover(); });
 			v.addEventListener('playing', () => {
+				if (video !== v) return;
 				played = true;
+				search(false);
+				if (savedMethod() !== queue[at]) { saveMethod(queue[at]); log(`video wallpaper: method ${queue[at]} works on this TV`); }
+				if (queue[at] !== 'server') stopVideoServer();
 				window.clearTimeout(startupTimer);
 				if (document.hidden) { covered = true; coveredAt = v.currentTime; } else uncover();
 				if (readFramePath() !== path) { buildVideoFrame(path).then((ok) => { if (ok && !disposed) applyVideoFrame(true, path, true); }); }
@@ -125,23 +155,30 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 				}, CLIP_SETTLE_MS);
 			});
 			v.addEventListener('error', () => {
+				if (video !== v) return;          // an element already replaced
 				const code = v.error ? v.error.code : 0;
 				const detail = mediaErrorDetail(code, v.error ? v.error.message : '');
-				// P2a: errors 1 (aborted) / 2 (network) or hidden page do not switch off
-				if (document.hidden || code === 1 || code === 2) {
-					window.clearTimeout(startupTimer);          // errors 1 / 2 must not switch the wallpaper off 15 s later either
+				// P2a: error 1 (aborted) or a hidden page is no verdict on the method
+				if (document.hidden || code === 1) {
+					window.clearTimeout(startupTimer);
 					log(`video wallpaper: error ignored (${name}): ${detail}`);
 					return;
 				}
-				// P2a: error 3 (decode) and error 4 (format) both count as 'play' and fall back
-				fail(code === 3 || code === 4 ? 'play' : 'load', detail);
+				miss(code === 3 || code === 4 ? 'play' : 'load', detail, code === 2);
 			});
 			log(`video wallpaper: starting ${name}`);
-			v.src = videoFileUrl(path);
 			if (document.body.firstChild) document.body.insertBefore(v, document.body.firstChild); else document.body.appendChild(v);
 			video = v;
-			armStartup();
-			poke();
+			videoAddress(queue[at], path).then((url) => {
+				if (disposed || video !== v) return;
+				v.src = url;
+				armStartup();
+				if (!document.hidden) poke();
+			}, (e: Error) => {
+				if (disposed || video !== v) return;
+				tvSilent = true;
+				miss('load', e && e.message ? e.message : `${queue[at]} could not be prepared`);
+			});
 		};
 		// p54a (user: after the saver the video stayed black until the file was chosen again): the TV drops the video pipeline while the saver or another app has the video plane,
 		// and play() on that element does nothing. Rebuild the element (the same as choosing the file again) when the video does not move after the return.
@@ -158,7 +195,7 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 			make();
 		};
 		const checkMoving = (why: string) => {
-			if (!video) return;
+			if (!video || !video.getAttribute('src')) return;
 			const before = video.currentTime;
 			window.clearTimeout(checkTimer);
 			checkTimer = window.setTimeout(() => {
@@ -268,6 +305,7 @@ export function VideoWallpaper ({on, path, onProblem, saverOn}: Props) {
 		startTimer = window.setTimeout(start, VIDEO_START_MS);
 		return () => {
 			disposed = true;
+			search(false);
 			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener(LEAVING_EVENT, onLeaving);
 			window.removeEventListener(LAUNCH_FAILED_EVENT, stayed);

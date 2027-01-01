@@ -58,7 +58,7 @@ eq([c.shownUrl('http://192.168.29.55:23379/AbCd1234'), c.shownUrl('http://evil.e
 // ---- p18: phone preview page, look route, look builder (written in p18, NOT run yet)
 tryRun('node', ['--check', put('page.js', c.PHONE_PAGE_JS)], 'phone page script: syntax');
 eq([c.PU_LOOK, /\/look/.test(c.PHONE_PAGE_JS), c.START_COMMAND.indexOf(c.PU_LOOK) !== -1, c.PU_SCRIPT_TEXT.indexOf(c.PU_LOOK) !== -1], ['/media/developer/launcher-phoneup/look.json', true, true, true], 'look file: page asks for it, start removes the old one, listeners get its path');
-eq(['bf', 'bt', 'setwall', 'cv', 'nx', 'pv2'].every((id) => c.PHONE_PAGE.indexOf('id=' + id) !== -1), true, 'page has preview canvas, Fill, Fit, the one wallpaper button, Next, Back (p28: no separate Send button)');
+eq(['bf', 'bt', 'setwall', 'cv', 'save'].every((id) => c.PHONE_PAGE.indexOf('id=' + id) !== -1), true, 'page has preview canvas, Fill, Fit, the set button and Save file only (S6)');
 // p28: both listeners (node and python3) over a real socket: Host check (W-G), no bare route, the wallpaper route
 {
 	const {spawn} = await import('node:child_process');
@@ -179,47 +179,54 @@ eq(['bf', 'bt', 'setwall', 'cv', 'nx', 'pv2'].every((id) => c.PHONE_PAGE.indexOf
 	const vm = await import('node:vm');
 	const run = (mode) => {
 		const els = {}; const reqs = [];
-		const el = (id) => els[id] || (els[id] = {id, style: {}, textContent: '', value: '', files: [], className: ''});
+		const el = (id) => els[id] || (els[id] = {id, style: {}, textContent: '', value: '', files: [], className: '', getContext: () => new Proxy({}, {get: (t, k) => k in t ? t[k] : () => ({addColorStop () {}, width: 0})})});
 		class XHR { constructor () { reqs.push(this); this.upload = {}; } open (m, u) { this.m = m; this.u = u; } send (b) { this.body = b; } }
 		const ctx = {document: {getElementById: el, createElement: () => ({getContext: () => ({})})}, location: {pathname: '/Tok12345/'}, XMLHttpRequest: XHR, URL: {createObjectURL: () => ''}, Image: function () {}, encodeURIComponent};
 		vm.runInNewContext(c.PHONE_PAGE_JS.replace('@@MODE@@', mode), ctx);
 		return {els, reqs};
 	};
-	for (const [mode, btn] of [['video', 'Set as video wallpaper'], ['saver', 'Set as screensaver']]) {
-		const {els, reqs} = run(mode);
-		eq([els.pics.style.display, els.vid.style.display, els.setvid.textContent, reqs.length, reqs[0] && reqs[0].m, reqs[0] && reqs[0].u], ['none', 'block', btn, 1, 'GET', '/Tok12345/caps'], `page (${mode}): picture part hidden, video part shown, button "${btn}", asks /caps (no /look)`);
-		els.vf.files = [{name: 'a b.mp4', size: 5 * 1048576}]; els.vf.onchange();
-		eq([els.vinfo.textContent, els.setvid.style.display], ['a b.mp4 (5 MB)', 'block'], `page (${mode}): name and size shown, button appears`);
-		els.setvid.onclick();
-		eq([reqs.length, reqs[1].m, reqs[1].u], [2, 'GET', '/Tok12345/room?size=5242880'], `page (${mode}): asks /room first`);
-		reqs[1].status = 200; reqs[1].onload();
-		eq([reqs.length, reqs[2].m, reqs[2].u, reqs[2].body.size], [3, 'POST', '/Tok12345/video?n=a%20b.mp4', 5 * 1048576], `page (${mode}): then posts the file (name encoded)`);
-		reqs[2].upload.onprogress({lengthComputable: true, loaded: 2621440, total: 5242880});
-		eq([els.barf.style.width, els.bar.style.display, /Sending 50%/.test(els.m.textContent)], ['50%', 'block', true], `page (${mode}): progress bar 50%`);
-		reqs[2].status = 200; reqs[2].onload();
-		eq([els.bar.style.display, els.setvid.style.display, /^Sent/.test(els.m.textContent)], ['none', 'none', true], `page (${mode}): done: bar hidden, button hidden`);
+	const jpg = {name: 'a.jpg', type: 'image/jpeg', size: 1000};
+	const mp4 = {name: 'a b.mp4', type: 'video/mp4', size: 5 * 1048576};
+	const choose = (els, files) => { els.f.files = files; els.f.onchange(); };
+	for (const [mode, urls] of [['wall', ['/Tok12345/caps', '/Tok12345/look']], ['video', ['/Tok12345/caps', '/Tok12345/look']], ['saver', ['/Tok12345/caps']]]) {
+		eq(run(mode).reqs.map((r) => r.u), urls, `page (${mode}): requests on load`);
+	}
+	for (const [files, shown, text] of [[[jpg], 'block', 'Set as Wallpaper'], [[jpg, jpg], 'block', 'Set as slideshow'], [[mp4], 'block', 'Set as video wallpaper'], [[jpg, mp4], 'none'], [[mp4, mp4], 'none']]) {
+		const {els} = run('wall'); choose(els, files);
+		eq([els.setwall.style.display, shown === 'block' ? els.setwall.textContent : undefined], [shown, text], `page: button for ${files.map((x) => x.name).join(' + ')}`);
+	}
+	for (const [files, text] of [[[jpg], 'Set as screensaver'], [[mp4], 'Set as screensaver'], [[jpg, jpg], 'Set as screensaver slideshow']]) {
+		const {els} = run('saver'); choose(els, files);
+		eq(els.setwall.textContent, text, `page (saver): button for ${files.map((x) => x.name).join(' + ')}`);
 	}
 	{
-		const {els, reqs} = run('video');
-		els.vf.files = [{name: 'b.mp4', size: 100}]; els.vf.onchange(); els.setvid.onclick();
-		reqs[1].status = 507; reqs[1].responseText = 'Not enough space on the TV (10 MB free)'; reqs[1].onload();
-		eq([reqs.length, els.m.textContent, els.bar.style.display], [2, 'Not enough space on the TV (10 MB free)', 'none'], 'page (video): no room: the TV text shows, nothing is sent');
-		els.setvid.onclick();
-		eq(reqs.length, 3, 'page (video): after a refusal the button works again');
+		const {els, reqs} = run('wall'); choose(els, [mp4]); els.save.onclick();
+		const q = reqs[reqs.length - 1];
+		eq(q.u, '/Tok12345/room?size=5242880', 'page: asks /room first');
+		q.status = 200; q.onload();
+		const p = reqs[reqs.length - 1];
+		eq(p.u, '/Tok12345/video?n=a%20b.mp4&act=save', 'page: Save file only marks the upload');
+		p.status = 200; p.onload();
+		eq(els.m.textContent, 'Saved on the TV.', 'page: saved text');
 	}
 	{
-		const {els, reqs} = run('wall');
-		eq([els.pics, els.vid, reqs.length, reqs[0] && reqs[0].u], [undefined, undefined, 1, '/Tok12345/look'], 'page (pictures): unchanged: both parts untouched, asks for the look');
+		const {els, reqs} = run('wall'); choose(els, [jpg, jpg]); els.setwall.onclick();
+		for (let i = 0; i < 3; i++) { const r = reqs[reqs.length - 1]; r.status = 200; r.onload(); }
+		eq(reqs.slice(-3).map((r) => r.u.replace(/g=\d+/, 'g=N')), ['/Tok12345/set?act=slide&g=N', '/Tok12345/set?act=slide&g=N', '/Tok12345/slide?g=N'], 'page: two photos, then the slideshow request');
 	}
 	{
-		// p60c: icon mode: the picture page without the Home preview; no look request, button and texts for an icon, /set unchanged
-		const {els, reqs} = run('icon');
-		eq([els.setwall.textContent, els.row.style.display, els.cap.style.display, els.note.style.display, els.pics, els.vid, reqs.length], ['Use as icon', 'none', 'none', 'none', undefined, undefined, 0], 'page (icon): button Use as icon, preview texts hidden, picture part kept, no look request');
-		eq([c.PHONE_PAGE_JS.indexOf('if(!look&&MODE=="wall")getLook()') > 0, c.PHONE_PAGE_JS.indexOf('Done: the TV now uses the picture as the icon.') > 0], [true, true], 'page: choosing a picture asks the look only in picture mode; icon done text present');
-		eq(c.PU_SCRIPT_TEXT.indexOf('VK=icon') > 0 && c.PU_SCRIPT_TEXT.indexOf('VK=icon; fi') > 0, true, 'launcher script: mode icon sets the page mode and no video folder');
+		const {els, reqs} = run('icon'); choose(els, [jpg]);
+		eq([els.setwall.textContent, els.save.style.display, els.row.style.display, reqs.length], ['Set as icon', undefined, 'none', 0], 'page (icon): Set as icon, Save file only stays, no requests');
+		els.save.onclick();
+		eq(reqs.map((r) => r.u), ['/Tok12345/set?act=save'], 'page (icon): Save file only does not set');
+		eq(c.PU_SCRIPT_TEXT.indexOf('VK=icon;') > 0 && c.PU_SCRIPT_TEXT.indexOf('VK=wall; fi') > 0, true, 'launcher script: icon has no video folder, pictures mode takes videos');
+	}
+	{
+		const sl = c.parsePhoneLog('1s SET_SLIDESHOW /media/developer/wallpapers/phone-slides-1\n2s SET_WALL /media/developer/hearth-videos/a.mp4\n3s VIDEO_OK /media/developer/hearth-videos/b.mp4 5 bytes');
+		eq([sl.slideCount, sl.slidePath, sl.setVideoCount, sl.setVideoPath, sl.videoCount], [1, '/media/developer/wallpapers/phone-slides-1', 1, '/media/developer/hearth-videos/a.mp4', 1], 'log: slideshow, set video, saved-only video');
 	}
 	eq([c.sizeText(5 * 1048576), c.sizeText(1610612736), c.progressPercent(250, 1000), c.progressPercent(5, 0), c.progressPercent(2000, 1000)], ['5 MB', '1.50 GB', 25, 0, 100], 'size text and percent');
-	eq(/MODE@@/.test(c.PHONE_PAGE_JS) && c.PHONE_PAGE.indexOf('id=vid') !== -1 && ['vf', 'setvid', 'bar', 'barf', 'vinfo', 'pics'].every((id) => c.PHONE_PAGE.indexOf('id=' + id) !== -1), true, 'page has the video part and the mode placeholder');
+	eq(/MODE@@/.test(c.PHONE_PAGE_JS) && ['f', 'save', 'setwall', 'bar', 'barf', 'vwarn'].every((id) => c.PHONE_PAGE.indexOf('id=' + id) !== -1), true, 'page has both buttons and the mode placeholder');
 }
 const pl = await bundle('phonelook');
 eq([pl.shapeRadius('circle', 1), pl.shapeRadius('rounded', 1)], [[0.5, 0.5, 0.5, 0.5], [24 / 144, 24 / 144, 24 / 144, 24 / 144]], 'shape radii as fractions of the tile');

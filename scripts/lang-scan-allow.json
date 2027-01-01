@@ -570,5 +570,37 @@
  {
   "file": "lib/videoframe.ts",
   "text": "open(sys.argv[2], 'wb').write(png)"
+ },
+ {
+  "text": "video/mp4; codecs=\"avc1.640029\"",
+  "file": "lib/videotrials.ts"
+ },
+ {
+  "text": "address refused",
+  "file": "components/VideoWallpaper.tsx"
+ },
+ {
+  "text": "the TV refused the file address and {}",
+  "file": "components/VideoWallpaper.tsx"
+ },
+ {
+  "text": "the link failed",
+  "file": "components/VideoWallpaper.tsx"
+ },
+ {
+  "file": "components/VideoWallpaper.tsx",
+  "text": "trying method {}"
+ },
+ {
+  "file": "components/VideoWallpaper.tsx",
+  "text": "{} could not be prepared"
+ },
+ {
+  "file": "components/VideoWallpaper.tsx",
+  "text": "trying method {}"
+ },
+ {
+  "file": "components/VideoWallpaper.tsx",
+  "text": "{} could not be prepared"
  }
 ]

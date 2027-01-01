@@ -145,7 +145,14 @@ export function runClip (label: string, src: string): Promise<ClipReport> {
 	});
 }
 
+export const VIDEO_TRIALS_ID = 'vid-methods';
+
 export const VIDEO_TESTS: ProbeTest[] = [
+	{
+		id: VIDEO_TRIALS_ID, manual: true, label: '148. Video wallpaper: try every way to play a file (about 2 min)',
+		description: 'Opens the video picker. Choose the video that does not play: Hearth tries nine ways to play it and shows the result on screen (take a photo). Look for a moving picture while it runs. Back stops. Your wallpaper setting is not changed. Needs a rooted TV.',
+		run: () => Promise.resolve({ok: false, text: 'Open this test with OK to choose a video.'})          // app.tsx opens the picker instead
+	},
 	{
 		id: 'vid-caps', label: '29. Video wallpaper: what this TV says',
 		description: 'Asks the web view which video formats it plays, asks the TV whether it is a 4K model (UHD) and reads the screen size. Reads only.',

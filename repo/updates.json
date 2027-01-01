@@ -2,6 +2,18 @@
   "format": 1,
   "versions": [
     {
+      "version": "2.3.6",
+      "date": "2026-12-31",
+      "summary": [
+        "Video wallpaper tries more ways to play, including a fix for webOS 26; Keep Hearth ready works with several methods.",
+        "Send several photos and videos from your phone; sound level for navigation sounds.",
+        "Fixes: Essentials tab hidden on new installs, Home row pointer scrolling, AM/PM thickness."
+      ],
+      "ipkUrl": "https://github.com/rudra-avatar/Hearth/releases/download/v2.3.6/tld.my.customlauncher_2.3.6_all.ipk",
+      "sha256": "99ca732f35945d270c10e7aa1dc83ab5f46f27a5c07e1347b9074f9989c5b788",
+      "size": 21007970
+    },
+    {
       "version": "2.3.5",
       "date": "2026-12-30",
       "summary": [

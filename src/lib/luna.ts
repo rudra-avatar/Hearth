@@ -22,12 +22,17 @@ export interface LunaResponse {
 	[key: string]: unknown;
 }
 
+/** What a refused call rejects with: the TV's text, and its errorCode when it gave one. */
+export interface LunaError extends Error {
+	code?: number | string;
+}
+
 export function isWebOS (): boolean {
 	return typeof window.PalmServiceBridge === 'function';
 }
 
 /** One-shot call. Resolves with the parsed payload; rejects on returnValue:false,
- *  a bridge error, malformed JSON or timeout. */
+ *  a bridge error, malformed JSON or timeout (0: no time limit). */
 export function lunaCall<T extends LunaResponse = LunaResponse> (uri: string, params: object = {}, timeoutMs: number = TIMING.lunaTimeoutMs): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
 		const Bridge = window.PalmServiceBridge;
@@ -42,14 +47,16 @@ export function lunaCall<T extends LunaResponse = LunaResponse> (uri: string, pa
 			try { bridge.cancel && bridge.cancel(); } catch { /* ignore */ }
 			fn();
 		};
-		const timer = window.setTimeout(() => finish(() => reject(new Error(`Timed out: ${uri}`))), timeoutMs);
+		const timer = timeoutMs ? window.setTimeout(() => finish(() => reject(new Error(`Timed out: ${uri}`))), timeoutMs) : 0;
 
 		bridge.onservicecallback = (message) => {
 			let data: T;
 			try { data = JSON.parse(message) as T; }
 			catch (e) { finish(() => reject(e as Error)); return; }
 			if (data.returnValue === false) {
-				finish(() => reject(new Error(data.errorText || `${uri} failed`)));
+				const error: LunaError = new Error(data.errorText || `${uri} failed`);
+				error.code = data.errorCode;
+				finish(() => reject(error));
 			} else {
 				finish(() => resolve(data));
 			}

@@ -63,13 +63,14 @@ function inputs (subList) {
   ]};
 }
 let cases = 0;
-async function check (name, status, expected, {id = hdmi(3), params = {}, replies = [], fails = false} = {}) {
+async function check (name, status, expected, {id = hdmi(3), params = {}, replies = [], fails = false, asks = []} = {}) {
   fake.calls.length = 0;
   fake.replies = status === null ? [...replies] : [status, ...replies];
   const result = launch.launchApp(id, params);
   if (fails) await assert.rejects(result, undefined, name);
   else await result;
-  const calls = expected.map(p => ({uri: LUNA.launch, params: {id, params: p}}));
+  // asks[i]: that launch lets the TV ask about an update
+  const calls = expected.map((p, i) => ({uri: LUNA.launch, params: {id, params: p, ...(asks[i] ? {checkUpdateOnLaunch: true} : {})}}));
   if (status !== null) calls.unshift({uri: LUNA.inputStatus, params: {}});
   assert.deepEqual(fake.calls, calls, name);
   cases++;
@@ -121,15 +122,27 @@ for (const reply of [denied, 'not JSON', {}, timeout, {devices: [{appId: hdmi(1)
   {devices: [status.devices[2], status.devices[2]]}])
   await check('missing or ambiguous input ' + String(reply), reply, [{}]);
 
-for (const id of ['com.webos.app.livetv', 'youtube', 'com.webos.app.browser'])
+for (const id of ['com.webos.app.livetv', 'com.palm.app.settings', 'com.webos.app.browser'])
   await check('skip discovery for ' + id, null, [{}], {id});
 await check('preserve explicit HDMI arguments', null, [idOnly], {params: idOnly});
-await check('preserve app arguments', null, [{preset: 2}], {id: 'youtube', params: {preset: 2}});
+await check('preserve app arguments', null, [{preset: 2}], {id: 'youtube', params: {preset: 2}, asks: [true]});
+
+// An app with an update waiting: the TV asks about it, and answers the launch only after the question
+const app = {id: 'youtube', asks: [true]};
+const cancelled = {returnValue: false, errorCode: -313, errorText: 'canceled to launch'};
+await check('the TV may ask about an app update', null, [{}], app);
+await check('Cancel in the question is not an error', null, [{}], {...app, replies: [cancelled]});
+await check('a TV that refuses the question: plain launch', null, [{}, {}], {...app, replies: [denied]});
+await check('plain launch refused too', null, [{}, {}], {...app, replies: [denied, denied], fails: true});
 await check('address rejected', status, [route, idOnly], {replies: [denied]});
 await check('address and ID rejected', status, [route, idOnly, {}], {replies: [denied, denied]});
 await check('ID rejected without address', noAddress, [idOnly, {}], {replies: [denied]});
 await check('plain launch failure propagates', noAddress, [idOnly, {}], {replies: [denied, denied], fails: true});
 await check('no second launch after timeout', status, [route], {replies: [timeout], fails: true});
 await check('no third launch after ID timeout', status, [route, idOnly], {replies: [denied, timeout], fails: true});
+// While the question is open there is no answer: no error and no second launch, however long it takes
+fake.calls.length = 0; fake.replies = [timeout];
+const waiting = await Promise.race([launch.launchApp('youtube').then(() => 'opened', () => 'error'), new Promise((r) => setTimeout(r, 50, 'waiting'))]);
+eq([waiting, fake.calls.length], ['waiting', 1], 'question still open: no error, no second launch');
 console.log('ok  ', cases, 'input and app launch cases');
 process.exit(fail ? 1 : 0);

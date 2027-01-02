@@ -1,5 +1,5 @@
 import {LUNA, SYSTEM_APP} from '../config/constants';
-import {lunaCall, type LunaResponse} from './luna';
+import {lunaCall, type LunaError, type LunaResponse} from './luna';
 import {log} from './log';
 import {LAUNCH_FAILED_EVENT, LEAVING_EVENT} from './videowall';
 
@@ -64,18 +64,36 @@ function downstreamSource (list: EimPeer[], port: string): CecSource | undefined
 	return source;
 }
 
-/** Launch an app or switch to an input (HDMI inputs are apps too: com.webos.app.hdmiN). */
+/** errorCode of a launch when *Cancel* was chosen in the TV's question about an app update. */
+const LAUNCH_CANCELLED = -313;
+
+/** Launch an app or switch to an input (HDMI inputs are apps too: com.webos.app.hdmiN).
+ *  *Cancel* in the TV's update question is the user's choice, not a failure: it resolves. */
 export function launchApp (id: string, params: object = {}): Promise<void> {
 	if (typeof window !== 'undefined') window.dispatchEvent(new Event(LEAVING_EVENT));
-	return openApp(id, params).then(undefined, (error) => {
+	return openApp(id, params).then(undefined, (error: LunaError) => {
 		if (typeof window !== 'undefined') window.dispatchEvent(new Event(LAUNCH_FAILED_EVENT));
+		if (error && Number(error.code) === LAUNCH_CANCELLED) { log(`launch ${id}: cancelled in the TV's update question`); return; }
 		throw error;
+	});
+}
+
+/** LG Home launches apps with `checkUpdateOnLaunch`: when a newer version is waiting, the TV asks whether to update
+ *  first, launch as it is or cancel. Without it an app too old for the TV's webOS just fails to open.
+ *  The launch is answered only after the question, however long that takes, so there is no time limit.
+ *  A TV that refuses the request gets the plain launch. */
+function openAskingForUpdate (id: string, params: object): Promise<void> {
+	return lunaCall(LUNA.launch, {id, params, checkUpdateOnLaunch: true}, 0).then(() => undefined, (err: LunaError) => {
+		if (err && Number(err.code) === LAUNCH_CANCELLED) throw err;
+		return lunaCall(LUNA.launch, {id, params}).then(() => undefined);
 	});
 }
 
 /** LG's source picker passes the device ID to the HDMI app. Look it up on each
  *  selection because a device can be assigned a new ID after a reconnect. */
 function openApp (id: string, params: object): Promise<void> {
+	// Not for the TV's own screens and inputs: those open at once, as before
+	if (!/^com\.(webos|palm)\./.test(id)) return openAskingForUpdate(id, params);
 	const launch = (args: object) => lunaCall(LUNA.launch, {id, params: args}).then(() => undefined);
 	const hdmi = /^com\.webos\.app\.hdmi([1-9])$/.exec(id);
 	if (!hdmi || Object.keys(params).length) return launch(params);
